@@ -245,7 +245,7 @@ export function OrderDetail({
                     row={freightRow}
                     dispatchEstimateAmountVnd={dispatchEstimateAmountVnd}
                     loading={freightLoading}
-                    canQuote={canQuoteFreight}
+                    canQuote={canQuoteFreight && order.dispatchReviewState !== 'AWAITING_INITIAL'}
                     onLookupOrder={() => onLookupFreight?.()}
                   />
                 </div>

@@ -975,8 +975,6 @@
       "chooseService": "Select another service",
       "reviewParcelAction": "{action} for parcel {number}",
       "awaitingOffer": "Awaiting a new quote",
-      "enterAndQuote": "Enter details & quote",
-      "quote": "Get quote",
       "freightStates": {
         "ESTIMATED": "Estimated",
         "APPROVED": "Approved",
