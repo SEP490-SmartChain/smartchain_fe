@@ -83,7 +83,10 @@ export class HttpFreightEstimateClient implements OrderFreightClient {
 
   async orderStatus(orderIds: readonly string[], signal: AbortSignal): Promise<OrderFreightRow[]> {
     try {
-      const payload = orderStatusRequestSchema.parse({ orderIds: [...orderIds] });
+      const payload = orderStatusRequestSchema.parse({
+        orderIds: [...orderIds],
+        includeDispatchReview: true,
+      });
       const response = await apiClient.post<ApiResponse<unknown>>(
         '/v1/seller/freight-estimates/order-status',
         payload,
@@ -101,6 +104,7 @@ export class HttpFreightEstimateClient implements OrderFreightClient {
   ): Promise<OrderFreightRow[]> {
     try {
       const payload = orderLookupRequestSchema.parse({
+        includeDispatchReview: true,
         items: items.map((item) => ({
           orderId: item.orderId,
           ...(item.assumptions ? { assumptions: [...item.assumptions] } : {}),

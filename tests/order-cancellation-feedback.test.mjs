@@ -39,6 +39,7 @@ async function render(
   cancellationStatus = null,
   holdReason = null,
   failStatusRead = false,
+  showFreightCancellation = false,
 ) {
   auth.getState().clear();
   auth.getState().setSession({
@@ -129,6 +130,7 @@ async function render(
     return exports.OrderCancellationActions({
       order: { id: 'order-a', version: 5, status, holdReason },
       onChanged: () => {},
+      showFreightCancellation,
     });
   }
   tree();
@@ -145,8 +147,17 @@ async function render(
   return {
     alerts: nodes.filter((node) => node.type === 'Alert'),
     form: nodes.find((node) => node.type === 'form'),
+    summary: nodes.find((node) => node.type === 'summary'),
   };
 }
+
+test('seller freight review offers the existing whole-order cancellation before handover', async () => {
+  const awaiting = await render('ALLOCATED', 'NOT_REQUESTED', null, false, true);
+  assert.equal(text(awaiting.summary), 'declineFreightAndCancel');
+  assert.ok(awaiting.form);
+  const dispatched = await render('DISPATCHED', 'NOT_REQUESTED', null, false, true);
+  assert.equal(dispatched.form, undefined);
+});
 function text(node) {
   if (typeof node === 'string') return node;
   return (node?.children ?? []).map(text).join(' ');

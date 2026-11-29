@@ -46,9 +46,12 @@ export function useOrderFreight(options: {
 
   useEffect(() => () => coordinatorRef.current?.cancelInFlight(), []);
 
-  const refreshStatus = useCallback(async (orderIds: readonly string[]) => {
-    await coordinatorRef.current?.refreshStatus(orderIds);
-  }, []);
+  const refreshStatus = useCallback(
+    async (orderIds: readonly string[], approvedIds?: readonly string[]) => {
+      await coordinatorRef.current?.refreshStatus(orderIds, Date.now(), approvedIds);
+    },
+    [],
+  );
 
   const lookupOrders = useCallback(async (items: readonly OrderLookupItem[]) => {
     await coordinatorRef.current?.lookupOrders(items);

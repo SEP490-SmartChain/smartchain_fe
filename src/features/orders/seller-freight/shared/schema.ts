@@ -18,7 +18,7 @@ export type QuoteReason = z.infer<typeof quoteReasonSchema>;
 export const inputVndSchema = z.string().regex(/^(0|[1-9]\d{0,11})$/);
 
 /** Positive integer VND string (> 0) required for valid carrier freight quotes. */
-export const positiveQuoteVndSchema = z.string().regex(/^[1-9]\d{0,11}$/);
+export const positiveQuoteVndSchema = z.string().regex(/^[1-9]\d{0,12}$/);
 
 /** Unbounded nonnegative integer VND string for recorded ledger/aggregate totals. */
 export const recordedVndSchema = z.string().regex(/^(0|[1-9]\d*)$/);
@@ -127,6 +127,7 @@ export type OrderLookupItem = z.infer<typeof orderLookupItemSchema>;
 
 export const orderStatusRequestSchema = z
   .object({
+    includeDispatchReview: z.boolean().optional(),
     orderIds: z
       .array(z.uuid({ version: 'v4' }))
       .min(1)
@@ -139,6 +140,7 @@ export const orderStatusRequestSchema = z
 
 export const orderLookupRequestSchema = z
   .object({
+    includeDispatchReview: z.boolean().optional(),
     items: z.array(orderLookupItemSchema).min(1).max(5),
   })
   .strict()
@@ -158,6 +160,18 @@ export const orderParcelUnavailableReasonSchema = z.enum([
 export type OrderParcelUnavailableReason = z.infer<typeof orderParcelUnavailableReasonSchema>;
 
 export const parcelFreightSchema = z.discriminatedUnion('state', [
+  z.strictObject({
+    state: z.literal('APPROVED'),
+    amountVnd: recordedVndSchema,
+    bookingState: z.enum(['BOOKING_PENDING', 'RECORDED_FEE_MISSING']).optional(),
+  }),
+  z.strictObject({
+    state: z.literal('REVIEW_REQUIRED'),
+    reason: z.enum(['PRICE_CHANGED', 'SERVICE_UNAVAILABLE']),
+    previousAmountVnd: recordedVndSchema,
+    newAmountVnd: recordedVndSchema.nullable(),
+    canChoose: z.boolean(),
+  }),
   z
     .object({
       state: z.literal('RECORDED'),
@@ -225,6 +239,7 @@ export const orderFreightRowSchema = z.discriminatedUnion('state', [
         z
           .object({
             fulfillmentOrderId: z.uuid({ version: 'v4' }).nullable(),
+            parcelNumber: z.number().int().positive().optional(),
             trackingNumber: z.string().trim().min(1).max(128).nullable().optional(),
             carrierCode: z.string().trim().min(1).max(32).nullable().optional(),
             freight: parcelFreightSchema,

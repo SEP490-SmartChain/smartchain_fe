@@ -71,11 +71,13 @@ export function resolveOrderLifecycleTone(status: string): OrderBadgeTone {
 
 function resolveFreightStateTone(state: ParcelFreight['state']): OrderBadgeTone {
   switch (state) {
+    case 'APPROVED':
     case 'RECORDED':
       return 'success';
     case 'ESTIMATED':
     case 'BOOKING_PENDING':
       return 'info';
+    case 'REVIEW_REQUIRED':
     case 'NEEDS_INPUT':
     case 'UNAVAILABLE':
       return 'warning';
@@ -184,7 +186,7 @@ export function WaybillTrackingChip({
     <span
       data-testid={`waybill-chip-${trackingNumber}`}
       className={cn(
-        'inline-flex max-w-full items-center gap-1.5 rounded-md border border-[var(--sc-border-default)] bg-[var(--sc-bg-secondary)]',
+        'inline-flex max-w-full items-center gap-1.5 whitespace-nowrap rounded-md border border-[var(--sc-border-default)] bg-[var(--sc-bg-secondary)]',
         compact ? 'px-2 py-0.5' : 'px-2.5 py-1',
       )}
     >
@@ -193,7 +195,13 @@ export function WaybillTrackingChip({
           {carrierCode} ·
         </span>
       )}
-      <span className="truncate font-mono text-xs font-medium text-[var(--sc-text-primary)]">
+      <span
+        title={trackingNumber}
+        className={cn(
+          'min-w-0 truncate font-mono text-xs font-medium text-[var(--sc-text-primary)]',
+          compact ? 'max-w-[128px]' : 'max-w-[220px]',
+        )}
+      >
         {trackingNumber}
       </span>
       <button

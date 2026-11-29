@@ -1,4 +1,5 @@
 import { FreightApiError } from '../../lookup/api/freightEstimateApi';
+
 import type {
   OrderFreightClient,
   OrderFreightRow,
@@ -32,6 +33,8 @@ function parcelKey(fulfillmentOrderId: string | null): string {
 
 function isProtectedDbState(freight: ParcelFreight): boolean {
   return (
+    freight.state === 'APPROVED' ||
+    freight.state === 'REVIEW_REQUIRED' ||
     freight.state === 'RECORDED' ||
     freight.state === 'RECORDED_FEE_MISSING' ||
     freight.state === 'BOOKING_PENDING' ||
@@ -76,6 +79,15 @@ export function mergeStatusRow(
     return incoming;
   }
   if (
+    existing?.state === 'VISIBLE' &&
+    (existing.orderVersion > incoming.orderVersion ||
+      (existing.orderVersion === incoming.orderVersion &&
+        existing.sourceRevision !== incoming.sourceRevision &&
+        Date.parse(existing.asOf) > Date.parse(incoming.asOf)))
+  ) {
+    return existing;
+  }
+  if (
     !existing ||
     existing.state !== 'VISIBLE' ||
     existing.sourceRevision !== incoming.sourceRevision ||
@@ -85,14 +97,14 @@ export function mergeStatusRow(
   }
 
   const existingByParcel = new Map(
-    existing.parcels.map((p) => [parcelKey(p.fulfillmentOrderId), p.freight]),
+    existing.parcels.map((p) => [parcelKey(p.fulfillmentOrderId), p]),
   );
 
   const mergedParcels = incoming.parcels.map((parcel) => {
     if (parcel.freight.state === 'NOT_QUOTED' || parcel.freight.state === 'NEEDS_INPUT') {
       const prev = existingByParcel.get(parcelKey(parcel.fulfillmentOrderId));
-      if (prev?.state === 'ESTIMATED' && isEstimateUnexpired(prev, nowMs)) {
-        return { fulfillmentOrderId: parcel.fulfillmentOrderId, freight: prev };
+      if (prev?.freight.state === 'ESTIMATED' && isEstimateUnexpired(prev.freight, nowMs)) {
+        return { ...parcel, freight: prev.freight };
       }
     }
     return parcel;
@@ -148,19 +160,22 @@ export function mergeLookupRow(
   }
 
   const existingByParcel = new Map(
-    existing.parcels.map((p) => [parcelKey(p.fulfillmentOrderId), p.freight]),
+    existing.parcels.map((p) => [parcelKey(p.fulfillmentOrderId), p]),
   );
 
   const mergedParcels = incoming.parcels.map((parcel) => {
     const prev = existingByParcel.get(parcelKey(parcel.fulfillmentOrderId));
     if (
       prev &&
-      isProtectedDbState(prev) &&
-      (parcel.freight.state === 'ESTIMATED' ||
+      isProtectedDbState(prev.freight) &&
+      (prev.freight.state === 'RECORDED' ||
+        (existing.sourceRevision === incoming.sourceRevision && options?.statusUpdatedSinceStart) ||
+        parcel.freight.state === 'ESTIMATED' ||
         parcel.freight.state === 'NOT_QUOTED' ||
+        parcel.freight.state === 'NEEDS_INPUT' ||
         parcel.freight.state === 'UNAVAILABLE')
     ) {
-      return { fulfillmentOrderId: parcel.fulfillmentOrderId, freight: prev };
+      return prev;
     }
     return parcel;
   });
@@ -203,6 +218,7 @@ export class OrderFreightCoordinator {
   private lookupAbort: AbortController | null = null;
   private statusSeq = 0;
   private lookupSeq = 0;
+  private readonly invalidatedLookupIds = new Set<string>();
   private statusAppliedEpoch = 0;
   private readonly supersededRevisionsByOrderId = new Map<string, Set<string>>();
   private readonly listeners = new Set<(state: OrderFreightStoreState) => void>();
@@ -269,7 +285,11 @@ export class OrderFreightCoordinator {
     }
   }
 
-  async refreshStatus(orderIds: readonly string[], nowMs = Date.now()): Promise<void> {
+  async refreshStatus(
+    orderIds: readonly string[],
+    nowMs = Date.now(),
+    approvedIds: readonly string[] = [],
+  ): Promise<void> {
     const uniqueIds = [...new Set(orderIds.filter((id) => id.trim().length > 0))];
     if (uniqueIds.length === 0) return;
 
@@ -279,7 +299,16 @@ export class OrderFreightCoordinator {
     const abort = new AbortController();
     this.statusAbort = abort;
 
-    this.state = { ...this.state, statusLoading: true };
+    let rowsByOrderId = this.state.rowsByOrderId;
+    if (approvedIds.length) {
+      const remaining = { ...rowsByOrderId };
+      for (const id of approvedIds) {
+        delete remaining[id];
+        if (this.lookupAbort) this.invalidatedLookupIds.add(id);
+      }
+      rowsByOrderId = remaining;
+    }
+    this.state = { ...this.state, rowsByOrderId, statusLoading: true };
     this.emit();
 
     const chunks = chunkArray(uniqueIds, ORDER_STATUS_CHUNK_SIZE);
@@ -324,6 +353,7 @@ export class OrderFreightCoordinator {
     if (uniqueItems.length === 0) return;
 
     const scopeAtStart = this.state.scope;
+    this.invalidatedLookupIds.clear();
     const seq = ++this.lookupSeq;
     this.lookupAbort?.abort();
     const abort = new AbortController();
@@ -364,6 +394,7 @@ export class OrderFreightCoordinator {
           const nextMap = { ...this.state.rowsByOrderId };
           const rowById = new Map<string, OrderFreightRow>();
           for (const row of rows) {
+            if (this.invalidatedLookupIds.has(row.orderId)) continue;
             const prev = nextMap[row.orderId];
             const merged = mergeLookupRow(prev, row, {
               supersededRevisions: this.supersededRevisionsByOrderId.get(row.orderId),

@@ -402,7 +402,7 @@ export function QuickFreightLookupModal({
           <Alert variant="warning">{copy.emptyOriginsTitle}</Alert>
         )}
 
-        <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid min-w-0 grid-cols-1 items-start gap-3 sm:grid-cols-2">
           <Select
             label={copy.originLabel}
             isRequired
@@ -459,7 +459,7 @@ export function QuickFreightLookupModal({
           </div>
         </div>
 
-        <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid min-w-0 grid-cols-1 items-start gap-3 sm:grid-cols-2">
           <Select
             label={copy.provinceLabel}
             isRequired
@@ -524,7 +524,7 @@ export function QuickFreightLookupModal({
             )}
 
             {skuRows.length === 0 && submitAttempted && (
-              <Alert variant="error" compact>
+              <Alert variant="error" compact notify={false}>
                 Chọn ít nhất 1 SKU trong danh mục hoặc chuyển sang &ldquo;{copy.parcelModeManual}
                 &rdquo;.
               </Alert>
@@ -601,7 +601,7 @@ export function QuickFreightLookupModal({
           </div>
         )}
 
-        <div className="grid min-w-0 grid-cols-2 gap-3 sm:grid-cols-5">
+        <div className="grid min-w-0 grid-cols-2 items-start gap-3 sm:grid-cols-5">
           <Input
             label={copy.weightLabel}
             isRequired
@@ -659,7 +659,7 @@ export function QuickFreightLookupModal({
           />
         </div>
 
-        <div className="grid min-w-0 grid-cols-1 gap-3 sm:grid-cols-2">
+        <div className="grid min-w-0 grid-cols-1 items-start gap-3 sm:grid-cols-2">
           <div className="space-y-1">
             <Input
               label={copy.declaredValueLabel}
@@ -719,7 +719,7 @@ export function QuickFreightLookupModal({
         </div>
 
         {showSummaryError && (
-          <Alert variant="error">
+          <Alert variant="error" notify={false}>
             Vui lòng kiểm tra các trường được đánh dấu lỗi hoặc còn trống trước khi tra cước.
           </Alert>
         )}

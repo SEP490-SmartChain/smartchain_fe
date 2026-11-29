@@ -395,3 +395,80 @@ test('Finding #8: late ESTIMATED response from older sourceRevision never overwr
   assert.equal(finalRow.estimated.count, 0);
   assert.equal(finalRow.parcels[0].freight.state, 'NOT_QUOTED');
 });
+
+test('D11 status and lookup races keep an approved or pending review and recorded freight wins', () => {
+  const approved = { state: 'APPROVED', amountVnd: '23000' };
+  const pending = {
+    state: 'REVIEW_REQUIRED',
+    reason: 'PRICE_CHANGED',
+    previousAmountVnd: '23000',
+    newAmountVnd: '26000',
+    canChoose: true,
+  };
+  const recorded = { state: 'RECORDED', amountVnd: '26000', recordedAt: '2026-11-28T12:03:00Z' };
+  const row = (freight, sourceRevision, asOf) => ({
+    state: 'VISIBLE',
+    orderId: 'o',
+    orderVersion: 3,
+    sourceRevision,
+    asOf,
+    recorded: { count: 0, subtotalVnd: null },
+    estimated: { count: 0, subtotalVnd: null },
+    parcels: [{ fulfillmentOrderId: 'p', freight }],
+  });
+  const estimate = row({ state: 'ESTIMATED', amountVnd: '21000' }, 's0', '2026-11-28T12:00:00Z');
+  const a = row(approved, 's1', '2026-11-28T12:01:00Z');
+  const b = row(pending, 's2', '2026-11-28T12:02:00Z');
+  const c = row(recorded, 's3', '2026-11-28T12:03:00Z');
+  assert.deepEqual(selectionModel.mergeStatusRow(estimate, a), a);
+  assert.deepEqual(selectionModel.mergeStatusRow(b, a), b);
+  assert.deepEqual(selectionModel.mergeLookupRow(b, a, { statusUpdatedSinceStart: true }), b);
+  assert.deepEqual(
+    selectionModel.mergeLookupRow(a, { ...estimate, sourceRevision: a.sourceRevision }).parcels,
+    a.parcels,
+  );
+  assert.deepEqual(selectionModel.mergeStatusRow(b, c).parcels, c.parcels);
+  assert.deepEqual(selectionModel.mergeLookupRow(c, b).parcels, c.parcels);
+});
+
+test('D11 confirming one order removes its stale quote even when refresh fails and an older lookup completes', async () => {
+  const row = (orderId) => ({
+    state: 'VISIBLE',
+    orderId,
+    orderVersion: 1,
+    sourceRevision: 'old',
+    asOf: '2026-11-28T12:00:00Z',
+    estimated: { count: 1, subtotalVnd: '20000' },
+    recorded: { count: 0, subtotalVnd: null },
+    parcels: [
+      {
+        fulfillmentOrderId: 'p',
+        freight: { state: 'ESTIMATED', amountVnd: '20000', refreshAfter: '2026-11-28T12:05:00Z' },
+      },
+    ],
+  });
+  let release;
+  let fail = false;
+  const coord = new selectionModel.OrderFreightCoordinator(
+    {
+      orderStatus: async (ids) => {
+        if (fail) throw new Error('reader temporarily unavailable');
+        return ids.map(row);
+      },
+      orderLookup: () =>
+        new Promise((resolve) => {
+          release = resolve;
+        }),
+    },
+    'seller',
+  );
+  await coord.refreshStatus(['reviewed', 'other']);
+  const pending = coord.lookupOrders([{ orderId: 'reviewed' }, { orderId: 'other' }]);
+  fail = true;
+  await coord.refreshStatus(['reviewed', 'other'], Date.now(), ['reviewed']);
+  assert.equal(coord.getState().rowsByOrderId.reviewed, undefined);
+  release([row('reviewed'), row('other')]);
+  await pending;
+  assert.equal(coord.getState().rowsByOrderId.reviewed, undefined);
+  assert.equal(coord.getState().rowsByOrderId.other.estimated.subtotalVnd, '20000');
+});

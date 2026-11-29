@@ -51,6 +51,7 @@ export function InvoiceDetail({
     [busy, setBusy] = useState(false),
     [payment, setPayment] = useState<InvoicePayment | null>(null);
   const abort = useRef(new AbortController());
+  const loadRevision = useRef(0);
 
   useEffect(() => {
     const current = new AbortController();
@@ -60,51 +61,48 @@ export function InvoiceDetail({
     };
   }, []);
 
-  const load = useCallback(async () => {
-    const current = abort.current;
-    setLoading(true);
-    setPayment(null);
-    setError(null);
-    try {
-      const [header, page] = await Promise.all([
-        invoiceApi.detail(id, tenantId, current.signal),
-        invoiceApi.lines(id, { tenantId, limit: 100 }, current.signal),
-      ]);
-      if (!current.signal.aborted) {
-        setInvoice(header);
-        setLines(page.items);
-        setCursor(page.pagination.nextCursor);
+  const load = useCallback(
+    async (background = false) => {
+      const current = abort.current;
+      const revision = ++loadRevision.current;
+      const isCurrent = () => !current.signal.aborted && revision === loadRevision.current;
+      if (!background) {
+        setLoading(true);
+        setError(null);
       }
-    } catch (failure) {
-      if (!current.signal.aborted) {
-        setError(failure instanceof Error ? failure.message : t('loadError'));
+      try {
+        const [header, page] = await Promise.all([
+          invoiceApi.detail(id, tenantId, current.signal),
+          invoiceApi.lines(id, { tenantId, limit: 100 }, current.signal),
+        ]);
+        if (isCurrent()) {
+          setInvoice(header);
+          setLines(page.items);
+          setCursor(page.pagination.nextCursor);
+          if (!header.paymentRequired || header.paymentStatus === 'PAID') setPayment(null);
+          setError(null);
+        }
+      } catch (failure) {
+        if (isCurrent() && !background) {
+          setError(failure instanceof Error ? failure.message : t('loadError'));
+        }
+      } finally {
+        if (isCurrent()) setLoading(false);
       }
-    } finally {
-      if (!current.signal.aborted) setLoading(false);
-    }
-  }, [id, tenantId, t]);
+    },
+    [id, tenantId, t],
+  );
 
   useEffect(() => {
     void load();
   }, [load]);
 
-  const syncCommercial = useCallback(async () => {
-    await load();
-    await onChanged();
-  }, [load, onChanged]);
-
-  const refreshProfileAndInvoice = useCallback(async () => {
-    if (scope === 'TENANT') {
-      await apiClient.currentUser();
-    }
-    await load();
-    await onChanged();
-  }, [load, onChanged, scope]);
-
   const live = useCommercialLiveSync({
     subscribeUiSync,
-    onRefetchCommercial: syncCommercial,
-    onRefreshUser: refreshProfileAndInvoice,
+    onRefetchCommercial: () => load(true),
+    onRefreshUser: async () => {
+      if (scope === 'TENANT') await apiClient.currentUser(abort.current.signal);
+    },
   });
   const liveMatchesThisInvoice = Boolean(
     invoice &&
@@ -178,7 +176,7 @@ export function InvoiceDetail({
             </Button>
           </Alert>
         )}
-        {loading && (
+        {loading && !invoice && (
           <p role="status" className="text-sm text-[var(--sc-text-secondary)]">
             {t('loading')}
           </p>
@@ -241,7 +239,7 @@ export function InvoiceDetail({
                     <Download size={14} />
                     {t('pdf')}
                   </Button>
-                  {scope === 'TENANT' && invoice.paymentRequired && (
+                  {scope === 'TENANT' && invoice.paymentRequired && !liveMatchesThisInvoice && (
                     <Button
                       size="sm"
                       disabled={busy}

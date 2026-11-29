@@ -1,156 +1,167 @@
-import { Calculator, PackagePlus } from 'lucide-react';
+import type { ReactNode } from 'react';
+
+import { useTranslations } from 'next-intl';
 
 import { Button } from '@/components/Common';
 
-import {
-  DEFAULT_FREIGHT_TIER_COPY,
-  formatFreightVnd,
-} from '../../lookup/components/FreightTierCards';
-import type { OrderFreightRow, ParcelFreight } from '../../shared';
+import { formatFreightVnd } from '../../lookup/components/FreightTierCards';
 
-import { FreightStateBadge } from './OrderStatusBadges';
+import type { DispatchFreightEstimate, OrderFreightRow, ParcelFreight } from '../../shared';
 
-function parcelSummaryLine(freight: ParcelFreight): string {
-  switch (freight.state) {
-    case 'RECORDED':
-      return `Đã ghi: ${formatFreightVnd(freight.amountVnd)}`;
-    case 'ESTIMATED':
-      return `Dự kiến${freight.basis === 'ASSUMED' ? ' (1 kiện)' : ''}: ${formatFreightVnd(freight.amountVnd)}`;
-    case 'BOOKING_PENDING':
-      return 'Đang tạo vận đơn';
-    case 'RECORDED_FEE_MISSING':
-      return 'Đã xác nhận, chờ phí';
-    case 'NOT_APPLICABLE':
-      return 'Không áp dụng';
-    case 'NEEDS_INPUT':
-      return 'Cần nhập kiện/kho';
-    case 'NOT_QUOTED':
-      return 'Chưa tra cước';
-    case 'UNAVAILABLE':
-      if (freight.reason === 'ORIGIN_UNAVAILABLE') return 'Kho ngoài hợp đồng';
-      if (freight.reason === 'ORDER_DATA_CHANGED') return 'Đơn vừa thay đổi';
-      if (freight.reason === 'ORDER_DATA_INCOMPLETE') return 'Thiếu thông tin đơn';
-      return DEFAULT_FREIGHT_TIER_COPY.reasonLabels[freight.reason];
-  }
+type ReviewFreight = Extract<ParcelFreight, { state: 'REVIEW_REQUIRED' }>;
+type Parcel = Extract<OrderFreightRow, { state: 'VISIBLE' }>['parcels'][number];
+
+export function OrderShippingAmounts({
+  customer,
+  shop,
+}: {
+  customer: ReactNode;
+  shop?: ReactNode;
+}) {
+  const t = useTranslations('Orders.collectionList');
+  return (
+    <dl className="m-0 space-y-1 text-right">
+      <div className="flex flex-wrap items-baseline justify-end gap-x-2">
+        <dt className="text-xs text-[var(--sc-text-secondary)]">{t('customerShipping')}</dt>
+        <dd className="m-0">{customer}</dd>
+      </div>
+      {shop && (
+        <div className="flex flex-wrap items-baseline justify-end gap-x-2">
+          <dt className="text-xs text-[var(--sc-text-secondary)]">{t('shopFreight')}</dt>
+          <dd className="m-0">{shop}</dd>
+        </div>
+      )}
+    </dl>
+  );
+}
+
+export function ReviewFreightPrice({ freight }: { freight: ReviewFreight }) {
+  const t = useTranslations('Orders.collectionList');
+  return (
+    <span className="tabular-nums">
+      {t('approvedPrice', { amount: formatFreightVnd(freight.previousAmountVnd) })}
+      {freight.reason === 'PRICE_CHANGED' && freight.newAmountVnd !== null && (
+        <> → {t('newPrice', { amount: formatFreightVnd(freight.newAmountVnd) })}</>
+      )}
+    </span>
+  );
+}
+
+export function validDispatchEstimate(
+  estimate: DispatchFreightEstimate | undefined,
+  row: OrderFreightRow | undefined,
+  now = Date.now(),
+): boolean {
+  return (
+    !!estimate &&
+    row?.state === 'VISIBLE' &&
+    row.sourceRevision === estimate.sourceRevision &&
+    Date.parse(estimate.expiresAt) > now &&
+    row.parcels.length > 0 &&
+    row.parcels.every(({ freight }) =>
+      ['ESTIMATED', 'NOT_QUOTED', 'NEEDS_INPUT', 'UNAVAILABLE'].includes(freight.state),
+    )
+  );
 }
 
 export function OrderFreightCell({
-  row,
+  parcels,
   loading,
-  canQuote,
-  onQuickLookup,
+  onReviewParcel,
+  estimateAmountVnd,
+  estimatedSubtotalVnd,
 }: {
-  readonly row: OrderFreightRow | undefined;
+  readonly parcels?: readonly Parcel[];
   readonly loading: boolean;
-  readonly canQuote: boolean;
-  readonly onQuickLookup?: () => void;
+  readonly estimateAmountVnd?: string;
+  readonly estimatedSubtotalVnd?: string | null;
+  readonly onReviewParcel?: (parcelId: string) => void;
 }) {
-  if (!row) {
+  const t = useTranslations('Orders.collectionList');
+  if (estimateAmountVnd !== undefined) {
     return (
-      <div className="flex flex-col items-start gap-1.5 text-xs text-[var(--sc-text-secondary)]">
-        <span>{loading ? 'Đang kiểm tra...' : 'Chưa tra cước'}</span>
-        {canQuote && onQuickLookup && !loading && (
-          <Button
-            type="button"
-            variant="secondary"
-            size="sm"
-            className="h-7 px-2.5 text-xs"
-            onClick={onQuickLookup}
-          >
-            <Calculator size={13} aria-hidden="true" />
-            Tra cước
-          </Button>
-        )}
-      </div>
+      <span className="text-xs tabular-nums">
+        {formatFreightVnd(estimateAmountVnd)} · {t('dispatchEstimate')}
+      </span>
     );
   }
-
-  if (row.state === 'NOT_FOUND') {
-    return <span className="text-xs text-[var(--sc-text-tertiary)]">—</span>;
+  if (!parcels?.length) {
+    return <span className="text-xs">{loading ? t('freightLoading') : '—'}</span>;
   }
 
-  const hasRecorded = row.recorded.count > 0 && row.recorded.subtotalVnd !== null;
-  const hasEstimated = row.estimated.count > 0 && row.estimated.subtotalVnd !== null;
-  const isMixed = hasRecorded && hasEstimated;
-  const allRecordedKnown =
-    row.parcelCount !== null && row.parcelCount > 0 && row.recorded.count === row.parcelCount;
-  const needsQuoteAction =
-    canQuote &&
-    onQuickLookup &&
-    row.parcels.some(
-      (p) =>
-        p.freight.state === 'NOT_QUOTED' ||
-        p.freight.state === 'NEEDS_INPUT' ||
-        p.freight.state === 'UNAVAILABLE',
-    );
-  const firstNeedsInput = row.parcels.find((p) => p.freight.state === 'NEEDS_INPUT');
+  const groups = new Map<ParcelFreight['state'], { count: number; amount: bigint | null }>();
+  for (const { freight } of parcels) {
+    const group = groups.get(freight.state) ?? { count: 0, amount: null };
+    group.count++;
+    if (
+      'amountVnd' in freight &&
+      (freight.state !== 'ESTIMATED' || estimatedSubtotalVnd === undefined)
+    ) {
+      group.amount = (group.amount ?? BigInt(0)) + BigInt(freight.amountVnd);
+    }
+    groups.set(freight.state, group);
+  }
+  const reviewCount = groups.get('REVIEW_REQUIRED')?.count ?? 0;
 
   return (
-    <div
-      className="flex flex-col items-start gap-1.5 text-xs"
-      data-testid={`order-freight-cell-${row.orderId}`}
-    >
-      {hasRecorded && row.recorded.subtotalVnd !== null && (
-        <div className="flex flex-col items-start gap-0.5">
-          <FreightStateBadge
-            variant="dot"
-            state="RECORDED"
-            label={
-              isMixed || !allRecordedKnown
-                ? `Đã ghi (${row.recorded.count}/${row.parcelCount ?? row.parcels.length} kiện)`
-                : 'Đã ghi nhận'
-            }
-          />
-          <span className="whitespace-nowrap text-[13px] font-semibold tabular-nums text-[var(--sc-text-primary)]">
-            {formatFreightVnd(row.recorded.subtotalVnd)}
+    <div className="flex flex-col items-end gap-1 text-xs text-[var(--sc-text-secondary)]">
+      {[...groups].map(([state, group]) => {
+        if (state === 'REVIEW_REQUIRED') return null;
+        const amountVnd =
+          state === 'ESTIMATED' && estimatedSubtotalVnd !== undefined
+            ? estimatedSubtotalVnd
+            : (group.amount?.toString() ?? null);
+        return (
+          <span key={state}>
+            {amountVnd !== null && (
+              <strong className="whitespace-nowrap font-semibold tabular-nums text-[var(--sc-text-primary)]">
+                {formatFreightVnd(amountVnd)} ·{' '}
+              </strong>
+            )}
+            {t('freightStates.' + state)}
+            {group.count < parcels.length && (
+              <> · {t('parcelCount', { count: group.count, total: parcels.length })}</>
+            )}
           </span>
-        </div>
+        );
+      })}
+      {reviewCount > 0 && parcels.length > 1 && (
+        <span>{t('reviewCount', { count: reviewCount })}</span>
       )}
-
-      {hasEstimated && row.estimated.subtotalVnd !== null && (
-        <div className="flex flex-col items-start gap-0.5">
-          <FreightStateBadge
-            variant="dot"
-            state="ESTIMATED"
-            label={
-              row.parcelCount === null
-                ? 'Dự kiến (1 kiện)'
-                : isMixed
-                  ? `Ước tính (${row.estimated.count}/${row.parcelCount} kiện)`
-                  : 'Ước tính'
-            }
-          />
-          <span className="whitespace-nowrap text-[13px] font-semibold tabular-nums text-[var(--sc-text-primary)]">
-            {formatFreightVnd(row.estimated.subtotalVnd)}
+      {parcels.map(({ freight, fulfillmentOrderId, parcelNumber }, index) => {
+        if (freight.state !== 'REVIEW_REQUIRED') return null;
+        const action = t(freight.reason === 'PRICE_CHANGED' ? 'reviewPrice' : 'chooseService');
+        return (
+          <span
+            key={fulfillmentOrderId ?? index}
+            className="flex flex-wrap items-baseline justify-end gap-x-1"
+          >
+            {parcels.length > 1 && parcelNumber !== undefined && (
+              <span>{t('parcelNumber', { number: parcelNumber })} · </span>
+            )}
+            <ReviewFreightPrice freight={freight} />
+            {freight.reason === 'SERVICE_UNAVAILABLE' && <span>{t('serviceUnavailable')}</span>}
+            {freight.canChoose && onReviewParcel && fulfillmentOrderId ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="ghost"
+                className="h-auto px-1 py-0 text-xs"
+                aria-label={
+                  parcelNumber !== undefined
+                    ? t('reviewParcelAction', { action, number: parcelNumber })
+                    : action
+                }
+                onClick={() => onReviewParcel(fulfillmentOrderId)}
+              >
+                {action}
+              </Button>
+            ) : (
+              <span>{freight.canChoose ? action : t('awaitingOffer')}</span>
+            )}
           </span>
-        </div>
-      )}
-
-      {!hasRecorded && !hasEstimated && row.parcels[0] && (
-        <FreightStateBadge
-          variant="dot"
-          state={row.parcels[0].freight.state}
-          label={parcelSummaryLine(row.parcels[0].freight)}
-        />
-      )}
-
-      {needsQuoteAction && (
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          isLoading={loading}
-          className="h-7 px-2.5 text-xs"
-          onClick={onQuickLookup}
-        >
-          {firstNeedsInput ? (
-            <PackagePlus size={13} aria-hidden="true" />
-          ) : (
-            <Calculator size={13} aria-hidden="true" />
-          )}
-          {firstNeedsInput ? 'Nhập kiện & tra' : 'Tra cước'}
-        </Button>
-      )}
+        );
+      })}
     </div>
   );
 }

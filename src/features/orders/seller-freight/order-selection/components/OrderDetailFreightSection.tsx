@@ -1,28 +1,26 @@
+import { useTranslations } from 'next-intl';
+
 import { Alert, Badge, Button } from '@/components/Common';
 
+import { ReviewFreightPrice } from './OrderFreightCell';
+import { FreightStateBadge, WaybillTrackingChip } from './OrderStatusBadges';
 import {
   DEFAULT_FREIGHT_TIER_COPY,
   formatFreightVnd,
   formatOriginDisplayName,
   formatVietnamTime,
 } from '../../lookup/components/FreightTierCards';
+
 import type { OrderFreightRow, ParcelFreight } from '../../shared';
-
-import { FreightStateBadge, WaybillTrackingChip } from './OrderStatusBadges';
-
-const PARCEL_STATE_SHORT_LABELS: Readonly<Record<ParcelFreight['state'], string>> = {
-  RECORDED: 'Đã ghi nhận',
-  ESTIMATED: 'Dự kiến',
-  BOOKING_PENDING: 'Đang tạo vận đơn',
-  RECORDED_FEE_MISSING: 'Chờ chứng từ phí',
-  NOT_APPLICABLE: 'Không áp dụng',
-  NEEDS_INPUT: 'Cần nhập số đo',
-  NOT_QUOTED: 'Chưa tra cước',
-  UNAVAILABLE: 'Chưa khả dụng',
-};
 
 function renderParcelDetails(freight: ParcelFreight) {
   switch (freight.state) {
+    case 'APPROVED':
+      return (
+        <span className="font-semibold tabular-nums">{formatFreightVnd(freight.amountVnd)}</span>
+      );
+    case 'REVIEW_REQUIRED':
+      return <ReviewFreightPrice freight={freight} />;
     case 'RECORDED':
       return (
         <div className="flex flex-wrap items-center justify-between gap-2">
@@ -40,18 +38,10 @@ function renderParcelDetails(freight: ParcelFreight) {
     case 'ESTIMATED':
       return (
         <div className="space-y-1">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="font-semibold text-[var(--sc-text-primary)]">
-              {freight.basis === 'ASSUMED' ? 'Dự kiến cho 1 kiện: ' : 'Ước tính kiện đã đóng: '}
-              <span className="whitespace-nowrap tabular-nums">
-                {formatFreightVnd(freight.amountVnd)}
-              </span>
-            </span>
-            <span className="text-xs text-[var(--sc-text-secondary)]">
-              {formatOriginDisplayName(freight.origin.name, freight.origin.code)} ·{' '}
-              {DEFAULT_FREIGHT_TIER_COPY.tierLabels[freight.tier]}
-            </span>
-          </div>
+          <p className="text-xs text-[var(--sc-text-secondary)]">
+            {formatOriginDisplayName(freight.origin.name, freight.origin.code)} ·{' '}
+            {DEFAULT_FREIGHT_TIER_COPY.tierLabels[freight.tier]}
+          </p>
           <p className="text-xs text-[var(--sc-text-secondary)]">
             Cập nhật lúc {formatVietnamTime(freight.quotedAt)} (chỉ mang tính ước tính trước vận
             đơn).
@@ -102,31 +92,44 @@ function renderParcelDetails(freight: ParcelFreight) {
 
 export function OrderDetailFreightSection({
   row,
+  dispatchEstimateAmountVnd,
   loading,
   canQuote,
   onLookupOrder,
 }: {
   readonly row: OrderFreightRow | undefined;
+  readonly dispatchEstimateAmountVnd?: string;
   readonly loading: boolean;
   readonly canQuote: boolean;
   readonly onLookupOrder: () => void;
 }) {
-  const visibleRow = row?.state === 'VISIBLE' ? row : null;
+  const t = useTranslations('Orders.collectionList');
+  const hasDispatchEstimate = dispatchEstimateAmountVnd !== undefined;
+  const visibleRow = !hasDispatchEstimate && row?.state === 'VISIBLE' ? row : null;
+  const estimatedSubtotalVnd =
+    visibleRow && visibleRow.estimated.count > 0 ? visibleRow.estimated.subtotalVnd : null;
+  const estimateAmountVnd = dispatchEstimateAmountVnd ?? estimatedSubtotalVnd;
+  const estimateLabel = hasDispatchEstimate
+    ? t('dispatchEstimate')
+    : visibleRow && visibleRow.parcelCount !== null
+      ? `Phần ước tính (${visibleRow.estimated.count}/${visibleRow.parcelCount} kiện)`
+      : 'Dự kiến cho 1 kiện';
   const isAllRecorded =
     visibleRow !== null &&
     visibleRow.parcels.length > 0 &&
     visibleRow.parcels.every((p) => p.freight.state === 'RECORDED');
   const hasNeedsInput = visibleRow?.parcels.some((p) => p.freight.state === 'NEEDS_INPUT') ?? false;
   const hasQuotableParcel =
-    !row ||
-    (visibleRow !== null &&
-      visibleRow.parcels.some(
-        (p) =>
-          p.freight.state === 'NOT_QUOTED' ||
-          p.freight.state === 'NEEDS_INPUT' ||
-          p.freight.state === 'UNAVAILABLE' ||
-          p.freight.state === 'ESTIMATED',
-      ));
+    !hasDispatchEstimate &&
+    (!row ||
+      (visibleRow !== null &&
+        visibleRow.parcels.some(
+          (p) =>
+            p.freight.state === 'NOT_QUOTED' ||
+            p.freight.state === 'NEEDS_INPUT' ||
+            p.freight.state === 'UNAVAILABLE' ||
+            p.freight.state === 'ESTIMATED',
+        )));
   const lookupButtonLabel = hasNeedsInput
     ? 'Nhập số đo & tra cước'
     : visibleRow !== null &&
@@ -137,7 +140,7 @@ export function OrderDetailFreightSection({
 
   return (
     <section
-      className="space-y-3 rounded-xl border border-[var(--sc-border-default)] bg-[var(--sc-bg-surface)] p-4"
+      className="min-w-0 space-y-3 rounded-xl border border-[var(--sc-border-default)] bg-[var(--sc-bg-surface)] p-4"
       data-testid="order-detail-freight-section"
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -154,17 +157,18 @@ export function OrderDetailFreightSection({
         )}
       </div>
 
-      {!row && (
+      {!row && !hasDispatchEstimate && (
         <p className="text-sm text-[var(--sc-text-secondary)]">
           {loading ? 'Đang tải trạng thái cước...' : 'Chưa có dữ liệu cước.'}
         </p>
       )}
 
-      {visibleRow && (
-        <>
-          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {visibleRow.recorded.count > 0 && visibleRow.recorded.subtotalVnd !== null && (
-              <div className="rounded-lg border border-[var(--sc-border-default)] border-l-2 border-l-[var(--sc-primary)] bg-[var(--sc-bg-secondary)] p-3 text-sm">
+      {(visibleRow || hasDispatchEstimate) && (
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {visibleRow &&
+            visibleRow.recorded.count > 0 &&
+            visibleRow.recorded.subtotalVnd !== null && (
+              <div className="min-w-0 rounded-lg border border-[var(--sc-border-default)] border-l-2 border-l-[var(--sc-primary)] bg-[var(--sc-bg-secondary)] p-3 text-sm">
                 <span className="text-xs font-medium text-[var(--sc-text-secondary)]">
                   {visibleRow.parcelCount !== null &&
                   visibleRow.recorded.count === visibleRow.parcelCount
@@ -177,20 +181,21 @@ export function OrderDetailFreightSection({
               </div>
             )}
 
-            {visibleRow.estimated.count > 0 && visibleRow.estimated.subtotalVnd !== null && (
-              <div className="rounded-lg border border-[var(--sc-border-default)] border-l-2 border-l-[var(--sc-info)] bg-[var(--sc-bg-secondary)] p-3 text-sm">
-                <span className="text-xs font-medium text-[var(--sc-text-secondary)]">
-                  {visibleRow.parcelCount === null
-                    ? 'Dự kiến cho 1 kiện'
-                    : `Phần ước tính (${visibleRow.estimated.count}/${visibleRow.parcelCount} kiện)`}
-                </span>
-                <p className="mt-0.5 whitespace-nowrap text-base font-bold tabular-nums text-[var(--sc-text-primary)]">
-                  {formatFreightVnd(visibleRow.estimated.subtotalVnd)}
-                </p>
-              </div>
-            )}
-          </div>
+          {estimateAmountVnd !== null && (
+            <div className="min-w-0 rounded-lg border border-[var(--sc-border-default)] border-l-2 border-l-[var(--sc-info)] bg-[var(--sc-bg-secondary)] p-3 text-sm">
+              <span className="text-xs font-medium text-[var(--sc-text-secondary)]">
+                {estimateLabel}
+              </span>
+              <p className="mt-0.5 whitespace-nowrap text-base font-bold tabular-nums text-[var(--sc-text-primary)]">
+                {formatFreightVnd(estimateAmountVnd)}
+              </p>
+            </div>
+          )}
+        </div>
+      )}
 
+      {visibleRow && (
+        <>
           {visibleRow.recorded.count > 0 && visibleRow.estimated.count > 0 && (
             <Alert variant="info">
               Đơn có kiện đã xác nhận vận đơn và kiện chưa có vận đơn nên hiển thị hai phần riêng
@@ -202,13 +207,15 @@ export function OrderDetailFreightSection({
             {visibleRow.parcels.map((parcel, idx) => (
               <li
                 key={parcel.fulfillmentOrderId ?? `unallocated-${idx}`}
-                className="space-y-2 rounded-lg border border-[var(--sc-border-default)] bg-[var(--sc-bg-surface)] p-3 text-sm"
+                className="min-w-0 space-y-2 rounded-lg border border-[var(--sc-border-default)] bg-[var(--sc-bg-surface)] p-3 text-sm"
               >
                 <div className="flex flex-wrap items-center justify-between gap-2">
-                  <div className="flex flex-wrap items-center gap-2">
+                  <div className="flex min-w-0 max-w-full flex-wrap items-center gap-2">
                     <span className="text-xs font-semibold text-[var(--sc-text-primary)]">
                       {parcel.fulfillmentOrderId
-                        ? `Kiện #${idx + 1}`
+                        ? parcel.parcelNumber
+                          ? t('parcelNumber', { number: parcel.parcelNumber })
+                          : t('parcel')
                         : 'Giả định 1 kiện (chưa phân bổ kho)'}
                     </span>
                     {parcel.trackingNumber ? (
@@ -227,7 +234,7 @@ export function OrderDetailFreightSection({
                   </div>
                   <FreightStateBadge
                     state={parcel.freight.state}
-                    label={PARCEL_STATE_SHORT_LABELS[parcel.freight.state]}
+                    label={t('freightStates.' + parcel.freight.state)}
                   />
                 </div>
                 {renderParcelDetails(parcel.freight)}

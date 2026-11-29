@@ -264,15 +264,15 @@ export function OrderFormFreightSection({
 
   return (
     <section
-      className="space-y-3 rounded-lg border border-[var(--sc-border-default)] bg-[var(--sc-bg-surface)] p-4"
+      className="space-y-4 rounded-lg border border-[var(--sc-border-default)] bg-[var(--sc-bg-secondary)] p-4"
       data-testid="order-form-freight-section"
     >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <div>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div className="min-w-0 flex-1 space-y-0.5">
           <h3 className="text-base font-semibold text-[var(--sc-text-primary)]">
             Cước ORCA dự kiến
           </h3>
-          <p className="text-xs text-[var(--sc-text-secondary)]">
+          <p className="text-xs leading-4 text-[var(--sc-text-secondary)]">
             Dự kiến cho 1 kiện từ kho hợp đồng giả định. Số tiền này tách biệt với phí giao hàng thu
             khách.
           </p>
@@ -280,6 +280,7 @@ export function OrderFormFreightSection({
         <Button
           type="button"
           variant="secondary"
+          className="shrink-0"
           isLoading={lookup.state.loading}
           disabled={!context.estimateInput || lookup.state.origins.length === 0}
           onClick={handleEstimate}
@@ -306,7 +307,7 @@ export function OrderFormFreightSection({
         </Alert>
       )}
 
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 items-start gap-4 sm:grid-cols-2">
         <Select
           label="Kho gửi giả định (chỉ để tra cước)"
           value={lookup.state.selectedOriginId}
@@ -317,29 +318,33 @@ export function OrderFormFreightSection({
             label: `${origin.name} (${origin.code})`,
           }))}
         />
-        <div className="rounded border border-[var(--sc-border-default)] bg-[var(--sc-bg-secondary)] px-3 py-2 text-xs text-[var(--sc-text-secondary)]">
-          <div>
-            Kiện tạm tính:{' '}
-            <span className="font-medium tabular-nums text-[var(--sc-text-primary)]">
-              {context.parcel.weightG}g
-            </span>{' '}
-            ·{' '}
-            <span className="tabular-nums">
-              {context.parcel.lengthCm}×{context.parcel.widthCm}×{context.parcel.heightCm} cm
-            </span>{' '}
-            · <span>{context.parcel.itemCount} món</span>
-          </div>
-          <div>
-            COD hỏi hãng:{' '}
-            <span className="font-medium tabular-nums text-[var(--sc-text-primary)]">
-              {context.codVnd !== null ? formatFreightVnd(context.codVnd) : 'Chưa đủ'}
+        <div className="w-full">
+          <span className="mb-2 block text-sm font-medium text-[var(--sc-text-primary)]">
+            Thông số kiện &amp; COD hỏi hãng
+          </span>
+          <div className="flex min-h-[42px] flex-wrap items-center justify-between gap-x-3 gap-y-1 rounded-lg border border-[var(--sc-border-default)] bg-[var(--sc-bg-surface)] px-3 py-2 text-xs text-[var(--sc-text-secondary)]">
+            <span>
+              <span className="font-medium tabular-nums text-[var(--sc-text-primary)]">
+                {context.parcel.weightG}g
+              </span>{' '}
+              ·{' '}
+              <span className="tabular-nums">
+                {context.parcel.lengthCm}×{context.parcel.widthCm}×{context.parcel.heightCm} cm
+              </span>{' '}
+              · {context.parcel.itemCount} món
+            </span>
+            <span>
+              COD:{' '}
+              <span className="font-semibold tabular-nums text-[var(--sc-text-primary)]">
+                {context.codVnd !== null ? formatFreightVnd(context.codVnd) : 'Chưa đủ'}
+              </span>
             </span>
           </div>
         </div>
       </div>
 
       {(context.needsParcelBoxReview || useCustomParcelOverride) && (
-        <div className="grid grid-cols-2 gap-2 rounded border border-[var(--sc-border-default)] p-2.5 sm:grid-cols-4">
+        <div className="grid grid-cols-2 items-start gap-3 sm:grid-cols-4">
           <Input
             label="Cân nặng (g)"
             isRequired
