@@ -97,15 +97,12 @@ export function useSellerCommercial() {
     setSigningNotice(null);
   }, []);
 
-  const handleRefreshUser = useCallback(async () => {
-    await apiClient.currentUser();
-    await reload(controller.current?.signal);
-  }, [reload]);
-
   const live = useCommercialLiveSync({
     subscribeUiSync,
     onRefetchCommercial: () => reload(controller.current?.signal),
-    onRefreshUser: handleRefreshUser,
+    onRefreshUser: async () => {
+      await apiClient.currentUser(controller.current?.signal);
+    },
     onSigningCompleted: handleSigningCompleted,
   });
 

@@ -1,3 +1,4 @@
+import { catalogUnitPrice } from '../../../lib/catalogUnitPrice';
 import {
   isQuoteExpired,
   normalizeInput,
@@ -10,19 +11,11 @@ import {
   type FreightDraftSeed,
   type Origin,
   type ParcelDimensions,
+  type QuickParcelSkuOption,
   type Tier,
 } from '../../shared';
 
-export interface QuickParcelSkuOption {
-  readonly id: string;
-  readonly sku: string;
-  readonly name: string;
-  readonly weightG: number;
-  readonly lengthCm: string | number;
-  readonly widthCm: string | number;
-  readonly heightCm: string | number;
-  readonly declaredValue: string | number;
-}
+export type { QuickParcelSkuOption } from '../../shared';
 
 export interface QuickLookupSkuLine {
   readonly product: QuickParcelSkuOption;
@@ -111,8 +104,8 @@ export function summarizeSkuLinesForParcel(
       maxHeight = Math.max(maxHeight, h);
     }
 
-    const rawDeclared = normalizeMoneyForQuote(String(line.product.declaredValue || '0'));
-    if (/^\d+$/.test(rawDeclared)) {
+    const rawDeclared = catalogUnitPrice(line.product.declaredValue);
+    if (rawDeclared) {
       totalDeclaredValue += BigInt(rawDeclared) * BigInt(qty);
     }
   }
@@ -256,6 +249,7 @@ export function buildFreightDraftSeed(params: {
       .map((line) => ({
         productId: line.product.id,
         qty: Math.trunc(line.qty),
+        product: line.product,
       })),
     assumedParcel: normalized.parcel,
     assumedOriginWarehouseId: normalized.originWarehouseId,

@@ -22,10 +22,15 @@ import {
   type ManualDraft,
 } from '../api/ordersApi';
 import { useOrderLocations } from '../hooks/useOrderLocations';
+import { catalogUnitPrice } from '../lib/catalogUnitPrice';
 import { orderErrorKey } from '../lib/orderFeedback';
 import { orderScope, sellerFreightAccess, sellerOrderAccess } from '../lib/orderScope';
 import { OrderFormFreightSection } from '../seller-freight/form';
-import { consumeFreightDraftSeed, type FreightDraftSeed } from '../seller-freight/shared';
+import {
+  consumeFreightDraftSeed,
+  type FreightDraftSeed,
+  type QuickParcelSkuOption,
+} from '../seller-freight/shared';
 
 export function ManualOrderForm({
   scope,
@@ -58,14 +63,19 @@ export function ManualOrderForm({
   );
   const products = useProducts(filters);
   const addresses = useOrderLocations(scope);
-  const [cachedProducts, setCachedProducts] = useState<typeof products.products>([]);
+  const [cachedProducts, setCachedProducts] = useState<QuickParcelSkuOption[]>([]);
   useEffect(() => {
+    if (products.products.length === 0) return;
     setCachedProducts((previous) => [
       ...new Map(
         [...previous, ...products.products].map((product) => [product.id, product]),
       ).values(),
     ]);
   }, [products.products]);
+  const productsById = useMemo(
+    () => new Map(cachedProducts.map((product) => [product.id, product])),
+    [cachedProducts],
+  );
   const automaticCode = useRef(
     `ORCA-${createUuid().replaceAll('-', '').slice(0, 12).toUpperCase()}`,
   );
@@ -144,12 +154,20 @@ export function ManualOrderForm({
       form.setValue('collectionAmount', seed.referenceCodVnd, { shouldDirty: true });
     }
     if (seed.items.length > 0) {
+      setCachedProducts((previous) => [
+        ...new Map(
+          [...previous, ...seed.items.map(({ product }) => product)].map((product) => [
+            product.id,
+            product,
+          ]),
+        ).values(),
+      ]);
       form.setValue(
         'items',
-        seed.items.map((item) => ({
-          productId: item.productId,
-          qty: item.qty,
-          unitPrice: '',
+        seed.items.map(({ productId, qty, product }) => ({
+          productId,
+          qty,
+          unitPrice: catalogUnitPrice(product.declaredValue),
         })),
         { shouldDirty: true },
       );
@@ -238,26 +256,29 @@ export function ManualOrderForm({
   }
   const options = cachedProducts
     .filter(
-      (product) =>
-        selectedIds.includes(product.id) ||
-        products.products.some((current) => current.id === product.id),
+      ({ id }) =>
+        selectedIds.includes(id) || products.products.some((current) => current.id === id),
     )
-    .map((product) => ({ value: product.id, label: `${product.sku} · ${product.name}` }));
+    .map(({ id, sku, name }) => ({ value: id, label: `${sku} · ${name}` }));
+  const priceFor = (productId: string) =>
+    catalogUnitPrice(productsById.get(productId)?.declaredValue ?? '');
   const addProduct = (productId: string) => {
     if (selectedIds.includes(productId)) return;
+    const unitPrice = priceFor(productId);
     const emptyIndex = draft.items.findIndex((item) => !item.productId);
     if (emptyIndex >= 0) {
       form.setValue(`items.${emptyIndex}.productId`, productId, {
         shouldValidate: true,
         shouldDirty: true,
       });
-      form.setValue(`items.${emptyIndex}.unitPrice`, '', { shouldDirty: true });
-      form.setFocus(`items.${emptyIndex}.${direct ? 'qty' : 'unitPrice'}`);
+      form.setValue(`items.${emptyIndex}.unitPrice`, unitPrice, { shouldDirty: true });
+      form.clearErrors(`items.${emptyIndex}.unitPrice`);
+      form.setFocus(`items.${emptyIndex}.qty`);
     } else if (draft.items.length < 100) {
       lines.append(
-        { productId, qty: 1, unitPrice: '' },
+        { productId, qty: 1, unitPrice },
         {
-          focusName: `items.${draft.items.length}.${direct ? 'qty' : 'unitPrice'}`,
+          focusName: `items.${draft.items.length}.qty`,
         },
       );
     } else {
@@ -613,16 +634,7 @@ export function ManualOrderForm({
                 const rawUnitPrice = draft.items[index]?.unitPrice ?? '';
                 const unitPriceInvalid =
                   Boolean(form.formState.errors.items?.[index]?.unitPrice) ||
-                  (interactedInOpen &&
-                    (Boolean(form.formState.touchedFields.items?.[index]?.unitPrice) ||
-                      submittedOnce) &&
-                    !direct &&
-                    !isMoney(normalizeOrderMoneyInput(rawUnitPrice)));
-                const unitPriceError = unitPriceInvalid
-                  ? rawUnitPrice.trim() === ''
-                    ? t('invalid_field')
-                    : t('money_error')
-                  : undefined;
+                  Boolean(draft.items[index]?.productId && !isMoney(rawUnitPrice));
                 const hasValidLineTotal =
                   isMoney(draft.items[index]?.unitPrice) &&
                   Number.isInteger(draft.items[index]?.qty) &&
@@ -645,7 +657,11 @@ export function ManualOrderForm({
                         {...form.register(`items.${index}.productId`, {
                           onChange: (event: { target: { value: string } }) => {
                             if (event.target.value !== selectedIds[index]) {
-                              form.setValue(`items.${index}.unitPrice`, '', { shouldDirty: true });
+                              form.setValue(
+                                `items.${index}.unitPrice`,
+                                priceFor(event.target.value),
+                                { shouldDirty: true },
+                              );
                               form.clearErrors(`items.${index}.unitPrice`);
                             }
                           },
@@ -678,13 +694,9 @@ export function ManualOrderForm({
                       {!direct && (
                         <Input
                           label={t('unit_price')}
-                          inputMode="numeric"
-                          {...form.register(`items.${index}.unitPrice`, {
-                            setValueAs: normalizeOrderMoneyInput,
-                          })}
-                          placeholder={t('price_placeholder')}
-                          required
-                          error={unitPriceError}
+                          {...form.register(`items.${index}.unitPrice`)}
+                          readOnly
+                          error={unitPriceInvalid ? t('catalog_price_unavailable') : undefined}
                         />
                       )}
                       <Button
