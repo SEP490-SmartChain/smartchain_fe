@@ -262,7 +262,6 @@ function SellerOrdersSession({
     setError,
   });
   useRealtimeSync(['outbound.orders', 'shipments.tracking'], () => {
-    orders.reload();
     if (freightAccess.canViewFreight && freightOrderIds.length > 0) {
       void refreshOrderFreightStatus(freightOrderIds);
     }
@@ -1539,7 +1538,7 @@ function SellerOrdersSession({
           }
         }}
       >
-        {busy && <p role="status">{t('loading')}</p>}
+        {busy && !detail && <p role="status">{t('loading')}</p>}
         {error && (
           <Alert variant="error">
             {error}
@@ -1615,6 +1614,16 @@ function SellerOrdersSession({
                         }}
                       />
                     )}
+                  <OrderCancellationActions
+                    key={`OrderCancellationActions:${detail.id}`}
+                    order={detail}
+                    orderCode={detail.externalOrderCode}
+                    showFreightCancellation={detail.dispatchReviewState === 'AWAITING_PACKED'}
+                    onChanged={() => {
+                      openDetail(detail.id);
+                      void orders.reload();
+                    }}
+                  />
                   <OrderLifecycleActions
                     key={`OrderLifecycleActions:${detail.id}`}
                     order={detail}
@@ -1633,15 +1642,6 @@ function SellerOrdersSession({
                   />
                 </>
               }
-            />
-            <OrderCancellationActions
-              key={`OrderCancellationActions:${detail.id}`}
-              order={detail}
-              orderCode={detail.externalOrderCode}
-              onChanged={() => {
-                openDetail(detail.id);
-                void orders.reload();
-              }}
             />
           </div>
         )}

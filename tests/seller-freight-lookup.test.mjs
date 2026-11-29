@@ -42,7 +42,7 @@ test('SKU parcel summary rounds decimal cm via Math.ceil without summing dimensi
     lengthCm: '20.2',
     widthCm: '15.0',
     heightCm: '9.1',
-    declaredValue: '150000',
+    declaredValue: '150000.00',
   };
   const single = lookup.summarizeSkuLinesForParcel([{ product: decimalSku, qty: 1 }]);
   assert.equal(single.reason, 'OK');
@@ -187,9 +187,24 @@ test('QuickLookupController handles 0/1/many origins, ignores stale late Huế r
     seedId: 'seed-1',
     input: danangInput,
     deliveryTier: 'BALANCED',
-    items: [],
+    items: [
+      {
+        product: {
+          id: '00000500-0000-4000-8000-000000000001',
+          name: 'Item A',
+          sku: 'A',
+          weightG: 100,
+          lengthCm: '20',
+          widthCm: '10',
+          heightCm: '15',
+          declaredValue: '125000.00',
+        },
+        qty: 3,
+      },
+    ],
   });
   assert.equal('warehouseId' in seed, false);
+  assert.equal(seed.items[0].product.declaredValue, '125000.00');
   assert.equal(seed.toProvinceCode, '48');
   assert.equal(seed.deliveryTier, 'BALANCED');
   const consumed = new Set();

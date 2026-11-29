@@ -21,6 +21,7 @@ import type { z } from 'zod';
 type Props = {
   order: Pick<SellerOrderDetail, 'id' | 'status' | 'holdReason' | 'version'>;
   orderCode?: string;
+  showFreightCancellation?: boolean;
   onChanged: () => void;
 };
 export function OrderCancellationActions(props: Props) {
@@ -32,6 +33,7 @@ export function OrderCancellationActions(props: Props) {
 function CancellationActionsSession({
   order,
   orderCode,
+  showFreightCancellation,
   onChanged,
   scope,
 }: Props & { scope: string }) {
@@ -78,11 +80,14 @@ function CancellationActionsSession({
     !state.pending;
   const idleCancelable =
     canStart && !state.review && !state.errorKey && !state.busy && !processing && !cancelled;
+  const actionLabel = t(
+    showFreightCancellation && cancellable ? 'declineFreightAndCancel' : 'actions',
+  );
   if (idleCancelable) {
     return (
       <details className="rounded-xl border border-[var(--sc-border-default)] bg-[var(--sc-bg-surface)] px-4 py-3">
         <summary className="cursor-pointer select-none text-sm font-medium text-[var(--sc-error-dark)] focus-visible:outline-2 focus-visible:outline-[var(--sc-primary)]">
-          {t('actions')}
+          {actionLabel}
         </summary>
         <div className="mt-3 border-t border-[var(--sc-border-default)] pt-3">
           <form
@@ -112,9 +117,9 @@ function CancellationActionsSession({
   return (
     <section
       className="space-y-3 rounded-xl border border-[var(--sc-border-default)] p-4"
-      aria-label={t('actions')}
+      aria-label={actionLabel}
     >
-      <h4 className="text-sm font-semibold text-[var(--sc-text-primary)]">{t('actions')}</h4>
+      <h4 className="text-sm font-semibold text-[var(--sc-text-primary)]">{actionLabel}</h4>
       {!cancellable && !cancelled && <p className="text-sm">{t('unavailableAfterHandover')}</p>}
       {state.errorKey && !(cancelled && state.errorKey === 'statusError') && (
         <Alert variant="error" role="alert">
