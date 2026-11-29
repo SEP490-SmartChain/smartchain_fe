@@ -199,6 +199,23 @@ function SellerOrdersSession({
     [visibleOrderIdsKey],
   );
   const orderFreight = useOrderFreight({ scope, visibleOrderIds });
+  const listedDetail = detail ? orders.items.find(({ id }) => id === detail.id) : undefined;
+  const freightDetailOrder =
+    detail && (!listedDetail || detail.version > listedDetail.version) ? detail : listedDetail;
+  function displayedFreight(order: Pick<SellerOrder, 'id' | 'version' | 'dispatchReviewState'>) {
+    const current = freightDetailOrder?.id === order.id ? freightDetailOrder : order;
+    const row = orderFreight.state.rowsByOrderId[current.id];
+    const estimate = reviewEstimates[current.id];
+    const dispatchEstimateAmountVnd =
+      current.dispatchReviewState === 'AWAITING_INITIAL' &&
+      row?.state === 'VISIBLE' &&
+      row.orderVersion === current.version &&
+      validDispatchEstimate(estimate, row)
+        ? estimate?.amountVnd
+        : undefined;
+    return { row, dispatchEstimateAmountVnd };
+  }
+  const detailFreight = detail ? displayedFreight(detail) : undefined;
   const expandedOrderVersion = orders.items.find(({ id }) => id === expandedWaybillId)?.version;
   const expandedFreightRow = expandedWaybillId
     ? orderFreight.state.rowsByOrderId[expandedWaybillId]
@@ -705,13 +722,7 @@ function SellerOrdersSession({
             label: t('collectionList.shipping'),
             align: 'right' as const,
             render: (order: SellerOrder) => {
-              const row = orderFreight.state.rowsByOrderId[order.id];
-              const estimate = reviewEstimates[order.id];
-              const displayEstimate =
-                order.dispatchReviewState === 'AWAITING_INITIAL' &&
-                row?.state === 'VISIBLE' &&
-                row.orderVersion === order.version &&
-                validDispatchEstimate(estimate, row);
+              const { row, dispatchEstimateAmountVnd } = displayedFreight(order);
               return (
                 <OrderShippingAmounts
                   customer={<OrderCollectionAmount order={order} field="shipping" />}
@@ -720,7 +731,10 @@ function SellerOrdersSession({
                     order.kind !== 'WITHDRAWAL' && (
                       <OrderFreightCell
                         parcels={row?.state === 'VISIBLE' ? row.parcels : undefined}
-                        estimateAmountVnd={displayEstimate ? estimate?.amountVnd : undefined}
+                        estimatedSubtotalVnd={
+                          row?.state === 'VISIBLE' ? row.estimated.subtotalVnd : undefined
+                        }
+                        estimateAmountVnd={dispatchEstimateAmountVnd}
                         loading={
                           orderFreight.state.statusLoading ||
                           orderFreight.state.pendingOrderIds.has(order.id)
@@ -1556,7 +1570,8 @@ function SellerOrdersSession({
           <div className="space-y-5">
             <OrderDetail
               order={detail}
-              freightRow={orderFreight.state.rowsByOrderId[detail.id]}
+              freightRow={detailFreight?.row}
+              dispatchEstimateAmountVnd={detailFreight?.dispatchEstimateAmountVnd}
               freightLoading={
                 orderFreight.state.statusLoading ||
                 orderFreight.state.pendingOrderIds.has(detail.id)

@@ -962,6 +962,7 @@
       "breakdownUnavailable": "Chỉ có tổng thu, chưa có chi tiết tiền hàng và phí ship.",
       "customerShipping": "Ship thu khách khi giao",
       "shopFreight": "Cước ORCA của shop",
+      "dispatchEstimate": "Ước tính theo phương án duyệt gửi hàng",
       "freightLoading": "Đang tải cước…",
       "approvedPrice": "Đã duyệt {amount}",
       "newPrice": "Giá mới {amount}",
