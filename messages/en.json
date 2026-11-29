@@ -4710,11 +4710,15 @@
   },
   "CarrierSettlement": {
     "title": "Carrier reconciliation",
-    "description": "Upload the carrier statement to match fees and COD with ORCA. Matches are credited when the round is closed.",
+    "description": "Upload the carrier file to compare freight and cash on delivery. Matched money is credited to sellers when the batch is closed.",
     "carrier": "Carrier",
     "file": "Carrier statement",
-    "fileHelp": "CSV file in the ORCA template, up to 128 MB. Invalid rows are flagged individually; the rest are still processed.",
-    "fileInvalid": "Choose one .csv file of at most 128 MB.",
+    "fileHelp": "Excel (.xlsx ORCA template or GHTK statement) or .csv file, up to 128 MB. Invalid rows are flagged individually; the rest are still processed.",
+    "downloadTemplate": "Download template (.xlsx)",
+    "templateError": "Could not download the template. Please try again.",
+    "emptyRowsError": "The statement contains no order rows to reconcile.",
+    "invalidSchemaError": "The settlement file does not match a supported ORCA or GHTK format.",
+    "fileInvalid": "Choose one .xlsx or .csv file of at most 128 MB.",
     "upload": "Upload",
     "uploaded": "File received ({rows} rows), comparing now.",
     "duplicate": "This file was already uploaded.",
@@ -4736,7 +4740,7 @@
     "viewExceptions": "View mismatches",
     "complete": "Close round",
     "completeTitle": "Close reconciliation round",
-    "completeHelp": "Closing {file} cannot be undone. COD is credited to the seller only with carrier transfer proof. Keep {exceptions} mismatched rows for disputes.",
+    "completeHelp": "Once {file} is closed it cannot be edited. Cash on delivery is credited to sellers only when the carrier transfer has been recorded. Rows to review: {exceptions}.",
     "confirmComplete": "Confirm close",
     "cancel": "Cancel",
     "completed": "Round closed: COD credited for {count} waybills, total {amount}. Skipped {skipped} waybills already credited in another round.",
@@ -4804,12 +4808,20 @@
     "disputeError": "The dispute could not be opened. Try again.",
     "export": "Export to Excel",
     "exportError": "The file could not be exported. Try again.",
-    "bankEvidence": "Bank evidence",
+    "bankEvidence": "Money received",
     "deadline": "Close by",
     "late": "Past deadline",
     "batchDueReminder": "Close before Sunday so COD lands in this week's statement. After the cutoff it moves to next week.",
     "chooseFile": "Choose file",
-    "noFile": "No file chosen"
+    "noFile": "No file chosen",
+    "matchedCount": "{count} matched",
+    "reviewCount": "{count} to review",
+    "moneyChecking": "Checking received money…",
+    "moneyMissing": "No money has been recorded for this batch. If it includes cash on delivery, record the transfer before closing.",
+    "moneyLinked": "Transfers recorded: {count}, {amount} in total.",
+    "moneyUnknown": "Received money could not be checked. Open the money section to review it.",
+    "moneyNotEnough": "The recorded money does not cover the cash on delivery to credit. Check the bank statement and record the full carrier transfer.",
+    "openMoney": "Record money received"
   },
   "ReconciliationPage": {
     "tabsLabel": "Reconciliation work",
@@ -5192,7 +5204,7 @@
     "amount": "Amount",
     "source": "Business source",
     "contract": "Contract",
-    "event": "Fee event",
+    "event": "Charge",
     "tariff": "Tariff version",
     "seller": "Seller",
     "selectSeller": "Choose a seller to view invoices",
@@ -5338,7 +5350,7 @@
     "debtWithinLimit": "Debt is within the limit and not overdue",
     "debtWithinLimitHelp": "Current debt does not block new orders. Other order conditions still apply.",
     "debtBlocked": "New orders are blocked by debt",
-    "debtHelp": "Arrange verified payment. Accepted work continues; payment does not reopen an Admin suspension.",
+    "debtHelp": "Pay the outstanding debt to accept new orders. Once the debt is within the limit and nothing is overdue, ordering reopens automatically. Orders already accepted continue. If an administrator suspended the shop, contact ORCA.",
     "creditLimit": "Credit limit",
     "dueDays": "Debt due threshold: {days} days",
     "cycleHelp": "Weekly statements are created on Monday morning, the shop owner reviews them until the end of Tuesday, and the accountant approves and transfers from Wednesday. When needed, the accountant can issue an off-cycle statement for a date range.",
@@ -5361,7 +5373,7 @@
     "actions": "Actions",
     "lines": "Statement source lines",
     "legacy": "This historical statement needs reconciliation before using the new review and transfer workflow.",
-    "reviewHelp": "The shop owner can dispute individual lines. Disputed lines move to the next period; the rest is still paid. Approval does not mean the money has been sent.",
+    "reviewHelp": "The seller can dispute individual lines. Disputed lines are held and the rest is still paid. Accounting resolves a dispute after the statement is paid or closed; any adjustment goes to a later period.",
     "confirm": "Confirm statement",
     "send": "Send to shop owner",
     "approve": "Approve payout",
@@ -5383,7 +5395,7 @@
     "invalidReference": "Enter a bank transaction reference (3–200 characters).",
     "invalidTime": "Select a valid transfer date and time.",
     "uncertain": "The result is not confirmed yet. Refresh to check; if needed, retry the same request.",
-    "retrySame": "Retry same command",
+    "retrySame": "Send the request again",
     "forbidden": "You do not have access to financial records.",
     "status": {
       "DRAFT": "Draft",
@@ -5465,7 +5477,7 @@
       "approveHint": "An off-cycle statement can be approved as soon as the shop owner confirms it; then record the transfer."
     },
     "sourceType": {
-      "BILLABLE_EVENT": "Billable event",
+      "BILLABLE_EVENT": "Service charge",
       "BANK_RECEIPT": "Bank receipt",
       "ONLINE_RECEIPT": "Online receipt",
       "PAYMENT_TRANSACTION": "Payment transaction",
@@ -5970,6 +5982,9 @@
     "chooseSourceError": "Choose an item to return.",
     "reasonPlaceholder": "e.g. Customer changed their mind, tags intact",
     "pickupSection": "Pickup details",
+    "pickupPrefillLoading": "Loading the original recipient…",
+    "pickupPrefilled": "Edit it if the buyer ships the return from elsewhere.",
+    "pickupPrefillError": "Could not load the original recipient. Enter the pickup details.",
     "province": "Province/City",
     "ward": "Ward/Commune",
     "selectProvince": "Choose a province/city",
@@ -7171,7 +7186,7 @@
   },
   "SettlementMoney": {
     "title": "Carrier remittances",
-    "help": "Record the money the carrier sent to ORCA’s bank account before closing the batch. A batch can receive several transfers.",
+    "help": "Open the ORCA bank statement and enter the money the carrier transferred. Record each transfer only once. A batch can receive several transfers.",
     "error": "We couldn't load or save the remittance. Please try again.",
     "retry": "Reload",
     "saved": "Remittance recorded.",
@@ -7184,7 +7199,7 @@
     "reference": "Bank transaction reference",
     "amount": "Amount received (VND)",
     "receivedAt": "Time the money arrived",
-    "evidence": "Receipt number or note",
+    "evidence": "Evidence note (for example: bank statement of 28 Nov)",
     "transfer": "Bank transactions not yet linked to a round",
     "choose": "Choose a transaction",
     "more": "Show more",
@@ -7203,7 +7218,7 @@
   },
   "PayoutApprovals": {
     "title": "Payout approvals",
-    "description": "Frozen seller statements waiting for accountant approval and transfer evidence. Approval is not payment.",
+    "description": "Statements confirmed by the seller (or past the review deadline). After approval, transfer the money at the bank and record it on the statement.",
     "refresh": "Refresh",
     "loadError": "Could not load statements.",
     "loading": "Loading…",
@@ -7218,7 +7233,8 @@
     "statuses": {
       "CONFIRMED": "Confirmed by seller",
       "AUTO_CONFIRMED": "Auto-confirmed"
-    }
+    },
+    "unknownSeller": "Shop name unavailable"
   },
   "PeriodClose": {
     "title": "Close fee period",
@@ -7266,5 +7282,24 @@
     "previewFees": "{count} service fee item(s), total {total} VND",
     "previewAdjustments": "{count} balance adjustment(s), total {total} VND",
     "previewMore": "There are more items than the preview shows; the totals may be incomplete."
+  },
+  "SettlementGuide": {
+    "label": "Settlement and payout steps",
+    "upload": {
+      "title": "Upload the carrier file",
+      "help": "Freight and cash on delivery are compared for every waybill."
+    },
+    "money": {
+      "title": "Record the money received",
+      "help": "Check the bank statement and enter the carrier transfer."
+    },
+    "close": {
+      "title": "Close the batch",
+      "help": "Cash on delivery for matched rows is credited to sellers. Mismatched rows are held for a carrier dispute."
+    },
+    "payout": {
+      "title": "Weekly payout",
+      "help": "Statements are issued Monday, sellers review until the end of Tuesday, and accounting approves and transfers from Wednesday."
+    }
   }
 }

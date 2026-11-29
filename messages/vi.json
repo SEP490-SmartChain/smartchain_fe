@@ -4710,11 +4710,15 @@
   },
   "CarrierSettlement": {
     "title": "Đối soát với hãng vận chuyển",
-    "description": "Tải bảng kê hãng để đối chiếu cước và COD với ORCA. Khớp thì cộng cho shop khi chốt đợt.",
+    "description": "Tải bảng kê của hãng để so cước và tiền thu hộ. Tiền thu hộ của dòng khớp được cộng cho shop sau khi chốt đợt.",
     "carrier": "Hãng",
     "file": "Bảng kê của hãng",
-    "fileHelp": "Tệp CSV theo mẫu của ORCA, tối đa 128 MB. Dòng nào sai sẽ được đánh dấu riêng, các dòng còn lại vẫn được xử lý.",
-    "fileInvalid": "Chọn một tệp .csv, tối đa 128 MB.",
+    "fileHelp": "Tệp Excel (.xlsx theo mẫu ORCA hoặc Biên bản thanh toán GHTK) hoặc .csv, tối đa 128 MB. Dòng nào sai sẽ được đánh dấu riêng, các dòng còn lại vẫn được xử lý.",
+    "downloadTemplate": "Tải tệp mẫu (.xlsx)",
+    "templateError": "Chưa tải được tệp mẫu. Vui lòng thử lại.",
+    "emptyRowsError": "Bảng kê không có dòng đơn hàng nào để đối soát.",
+    "invalidSchemaError": "Tệp bảng kê không đúng định dạng mẫu ORCA hoặc GHTK.",
+    "fileInvalid": "Chọn một tệp .xlsx hoặc .csv, tối đa 128 MB.",
     "upload": "Tải lên",
     "uploaded": "Đã nhận tệp ({rows} dòng), đang đối chiếu.",
     "duplicate": "Tệp này đã được tải lên trước đó.",
@@ -4736,7 +4740,7 @@
     "viewExceptions": "Xem dòng lệch",
     "complete": "Chốt đợt",
     "completeTitle": "Chốt đợt đối soát",
-    "completeHelp": "Chốt đợt {file} là không sửa được. COD chỉ cộng cho shop khi đã có chứng từ hãng chuyển về. {exceptions} dòng lệch được giữ để khiếu nại.",
+    "completeHelp": "Sau khi chốt đợt {file}, bạn không sửa được nữa. Tiền thu hộ chỉ được cộng cho shop khi đã ghi nhận tiền hãng chuyển về. Số dòng cần xem lại: {exceptions}.",
     "confirmComplete": "Xác nhận chốt",
     "cancel": "Hủy",
     "completed": "Đã chốt đợt: cộng COD cho {count} vận đơn, tổng {amount}. Bỏ qua {skipped} vận đơn đã được cộng ở đợt khác.",
@@ -4804,12 +4808,20 @@
     "disputeError": "Không mở được khiếu nại. Thử lại.",
     "export": "Xuất Excel",
     "exportError": "Không xuất được tệp. Thử lại.",
-    "bankEvidence": "Chứng từ tiền về",
+    "bankEvidence": "Tiền đã về",
     "deadline": "Hạn chốt",
     "late": "Quá hạn",
     "batchDueReminder": "Chốt trước Chủ nhật để COD vào bảng kê tuần này. Sau giờ chốt sẽ sang tuần sau.",
     "chooseFile": "Chọn tệp",
-    "noFile": "Chưa chọn tệp"
+    "noFile": "Chưa chọn tệp",
+    "matchedCount": "{count} dòng khớp",
+    "reviewCount": "{count} dòng cần xem lại",
+    "moneyChecking": "Đang kiểm tra tiền đã về…",
+    "moneyMissing": "Chưa ghi nhận khoản tiền nào cho đợt này. Nếu đợt có tiền thu hộ, hãy ghi nhận tiền đã về trước khi chốt.",
+    "moneyLinked": "Đã ghi nhận {count} khoản tiền về, tổng {amount}.",
+    "moneyUnknown": "Chưa kiểm tra được tiền đã về. Hãy mở phần ghi nhận tiền về để xem lại.",
+    "moneyNotEnough": "Số tiền đã ghi nhận chưa đủ để cộng tiền thu hộ cho shop. Hãy kiểm tra sao kê và ghi nhận đủ số tiền hãng đã chuyển.",
+    "openMoney": "Ghi nhận tiền về"
   },
   "ReconciliationPage": {
     "tabsLabel": "Nghiệp vụ đối soát",
@@ -5192,7 +5204,7 @@
     "amount": "Thành tiền",
     "source": "Nguồn nghiệp vụ",
     "contract": "Hợp đồng",
-    "event": "Sự kiện phí",
+    "event": "Khoản phí",
     "tariff": "Phiên bản bảng giá",
     "seller": "Người bán",
     "selectSeller": "Chọn người bán để xem hóa đơn",
@@ -5338,7 +5350,7 @@
     "debtWithinLimit": "Nợ trong hạn mức, chưa quá hạn",
     "debtWithinLimitHelp": "Công nợ hiện chưa cản trở việc nhận đơn. Đơn vẫn cần đáp ứng các điều kiện khác.",
     "debtBlocked": "Đang chặn nhận đơn mới do nợ",
-    "debtHelp": "Cần xác minh thanh toán để mở chặn nợ. Đình chỉ của quản trị viên cần xử lý riêng; đơn đã nhận vẫn tiếp tục.",
+    "debtHelp": "Hãy thanh toán khoản nợ để nhận đơn mới. Khi nợ trở về trong hạn mức và không còn khoản quá hạn, hệ thống tự mở lại. Đơn đã nhận vẫn được xử lý. Nếu shop bị quản trị viên tạm ngưng, hãy liên hệ ORCA.",
     "creditLimit": "Hạn mức nợ",
     "dueDays": "Ngưỡng tuổi nợ: {days} ngày",
     "cycleHelp": "Bảng kê tuần được tạo sáng thứ Hai, chủ shop kiểm tra đến hết thứ Ba, kế toán duyệt và chuyển khoản từ thứ Tư. Khi cần, kế toán có thể tạo bảng kê ngoài kỳ cho một khoảng ngày.",
@@ -5361,7 +5373,7 @@
     "actions": "Thao tác",
     "lines": "Các dòng nguồn sao kê",
     "legacy": "Sao kê lịch sử cần đối soát trước khi dùng luồng kiểm tra và chuyển khoản mới.",
-    "reviewHelp": "Chủ shop có thể khiếu nại từng dòng. Dòng đang khiếu nại được chuyển sang kỳ sau, phần còn lại vẫn được chi trả. Duyệt chưa có nghĩa là đã chuyển tiền.",
+    "reviewHelp": "Chủ shop có thể khiếu nại từng dòng. Dòng bị khiếu nại được giữ lại, phần còn lại vẫn được chi trả. Kế toán giải quyết khiếu nại sau khi bảng kê đã chi trả hoặc đã đóng; khoản điều chỉnh tính vào kỳ sau.",
     "confirm": "Xác nhận bảng kê",
     "send": "Gửi chủ shop kiểm tra",
     "approve": "Duyệt chi trả",
@@ -5383,7 +5395,7 @@
     "invalidReference": "Nhập mã giao dịch ngân hàng (3–200 ký tự).",
     "invalidTime": "Chọn ngày giờ chuyển khoản hợp lệ.",
     "uncertain": "Chưa rõ thao tác đã hoàn tất hay chưa. Làm mới để kiểm tra; nếu cần, thử lại đúng yêu cầu cũ.",
-    "retrySame": "Thử lại cùng lệnh",
+    "retrySame": "Gửi lại yêu cầu",
     "forbidden": "Bạn không có quyền xem dữ liệu tài chính.",
     "status": {
       "DRAFT": "Bản nháp",
@@ -5465,7 +5477,7 @@
       "approveHint": "Bảng kê ngoài kỳ được duyệt ngay sau khi chủ shop xác nhận, sau đó ghi nhận chuyển khoản."
     },
     "sourceType": {
-      "BILLABLE_EVENT": "Sự kiện tính phí",
+      "BILLABLE_EVENT": "Phí dịch vụ phát sinh",
       "BANK_RECEIPT": "Biên lai ngân hàng",
       "ONLINE_RECEIPT": "Thanh toán trực tuyến",
       "PAYMENT_TRANSACTION": "Giao dịch thanh toán",
@@ -5970,6 +5982,9 @@
     "chooseSourceError": "Chọn một sản phẩm cần hoàn.",
     "reasonPlaceholder": "Ví dụ: Khách đổi ý, hàng còn nguyên tem",
     "pickupSection": "Thông tin lấy hàng hoàn",
+    "pickupPrefillLoading": "Đang lấy thông tin người nhận của đơn gốc…",
+    "pickupPrefilled": "Sửa lại nếu khách gửi hoàn từ nơi khác.",
+    "pickupPrefillError": "Không lấy được thông tin đơn gốc. Vui lòng nhập thông tin lấy hàng.",
     "province": "Tỉnh/Thành phố",
     "ward": "Phường/Xã",
     "selectProvince": "Chọn tỉnh/thành phố",
@@ -7171,7 +7186,7 @@
   },
   "SettlementMoney": {
     "title": "Tiền hãng đã chuyển về",
-    "help": "Ghi nhận các khoản hãng đã chuyển vào tài khoản ORCA trước khi chốt đợt. Một đợt có thể nhận nhiều lần chuyển.",
+    "help": "Mở sao kê ngân hàng của ORCA, rồi nhập khoản tiền hãng đã chuyển. Mỗi lần chuyển chỉ ghi nhận một lần. Một đợt có thể nhận nhiều lần chuyển.",
     "error": "Chưa tải hoặc lưu được thông tin tiền về. Vui lòng thử lại.",
     "retry": "Tải lại",
     "saved": "Đã ghi nhận tiền về.",
@@ -7184,7 +7199,7 @@
     "reference": "Mã giao dịch ngân hàng",
     "amount": "Số tiền thực nhận (VND)",
     "receivedAt": "Thời điểm tiền về tài khoản",
-    "evidence": "Số biên nhận hoặc ghi chú chứng từ",
+    "evidence": "Ghi chú chứng từ (ví dụ: Sao kê ngày 28/11)",
     "transfer": "Giao dịch ngân hàng chưa gắn với đợt nào",
     "choose": "Chọn giao dịch",
     "more": "Xem thêm",
@@ -7203,7 +7218,7 @@
   },
   "PayoutApprovals": {
     "title": "Duyệt chi bảng kê",
-    "description": "Bảng kê shop đã chốt, chờ kế toán duyệt và ghi chứng từ chuyển khoản. Duyệt không có nghĩa là đã chi tiền.",
+    "description": "Các bảng kê shop đã xác nhận (hoặc đã quá hạn kiểm tra). Duyệt xong, bạn chuyển khoản qua ngân hàng rồi ghi nhận vào bảng kê.",
     "refresh": "Tải lại",
     "loadError": "Không tải được danh sách bảng kê.",
     "loading": "Đang tải…",
@@ -7218,7 +7233,8 @@
     "statuses": {
       "CONFIRMED": "Shop đã xác nhận",
       "AUTO_CONFIRMED": "Tự xác nhận"
-    }
+    },
+    "unknownSeller": "Chưa có tên shop"
   },
   "PeriodClose": {
     "title": "Chốt kỳ phí",
@@ -7266,5 +7282,24 @@
     "previewFees": "{count} khoản phí dịch vụ, tổng {total} VND",
     "previewAdjustments": "{count} điều chỉnh công nợ, tổng {total} VND",
     "previewMore": "Có nhiều khoản hơn mức xem trước, con số có thể chưa đầy đủ."
+  },
+  "SettlementGuide": {
+    "label": "Các bước đối soát và chi trả",
+    "upload": {
+      "title": "Tải bảng kê của hãng",
+      "help": "Hệ thống so cước và tiền thu hộ của từng vận đơn."
+    },
+    "money": {
+      "title": "Ghi nhận tiền đã về",
+      "help": "Xem sao kê ngân hàng rồi nhập khoản tiền hãng đã chuyển."
+    },
+    "close": {
+      "title": "Chốt đợt đối soát",
+      "help": "Tiền thu hộ của dòng khớp được cộng cho shop. Dòng lệch được giữ lại để khiếu nại hãng."
+    },
+    "payout": {
+      "title": "Chi trả hằng tuần",
+      "help": "Thứ Hai lập bảng kê, shop kiểm tra đến hết thứ Ba, từ thứ Tư kế toán duyệt và chuyển khoản."
+    }
   }
 }

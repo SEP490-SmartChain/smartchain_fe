@@ -4,7 +4,15 @@ import { Controller, useForm } from 'react-hook-form';
 import { useLocation } from 'react-router-dom';
 
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ArrowUpRight, CalendarDays, FileText, Filter, RefreshCw, Wallet } from 'lucide-react';
+import {
+  ArrowUpRight,
+  CalendarDays,
+  FileText,
+  Filter,
+  RefreshCw,
+  RotateCcw,
+  Wallet,
+} from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 import { Alert } from '@/components/Common/Alert/Alert';
@@ -175,14 +183,13 @@ function InvoiceList({
             <div className="flex flex-wrap items-center gap-2">
               {headerActions}
               <Button
-                variant="outline"
-                size="sm"
+                variant="secondary"
                 disabled={loading}
                 onClick={() => {
                   setRevision((value) => value + 1);
                 }}
               >
-                <RefreshCw size={14} aria-hidden />
+                <RefreshCw size={15} className={loading ? 'animate-spin' : ''} aria-hidden />
                 {t('refresh')}
               </Button>
             </div>
@@ -243,7 +250,7 @@ function InvoiceList({
           {tenantId && can('invoice.period.close') && (
             <form
               onSubmit={close}
-              className="grid items-end gap-3 border-t border-[var(--sc-border-default)] bg-[var(--sc-bg-secondary)]/30 px-5 py-3.5 sm:grid-cols-[minmax(0,260px)_auto_1fr] sm:px-6"
+              className="grid items-start gap-3 border-t border-[var(--sc-border-default)] bg-[var(--sc-bg-secondary)]/30 px-5 py-4 sm:grid-cols-[minmax(0,260px)_auto_1fr] sm:px-6"
             >
               <Controller
                 control={closeForm.control}
@@ -258,15 +265,16 @@ function InvoiceList({
                   />
                 )}
               />
-              <Button
-                type="submit"
-                size="sm"
-                variant="outline"
-                isLoading={closeForm.formState.isSubmitting}
-              >
-                {t('closePeriod')}
-              </Button>
-              <p className="m-0 text-xs leading-5 text-[var(--sc-text-secondary)]">
+              <div className="sm:pt-7">
+                <Button
+                  type="submit"
+                  variant="outline"
+                  isLoading={closeForm.formState.isSubmitting}
+                >
+                  {t('closePeriod')}
+                </Button>
+              </div>
+              <p className="m-0 text-xs leading-5 text-[var(--sc-text-secondary)] sm:pt-9">
                 {t('closeHelp')}
               </p>
             </form>
@@ -590,8 +598,8 @@ export function FulfillmentBilling({ tenantId: fixedTenant }: { tenantId?: strin
   const filterForm = (
     <form
       onSubmit={form.handleSubmit(setFilters, () => notifyInvalidForm())}
-      className={`grid items-end gap-3 ${
-        fixedTenant ? 'sm:grid-cols-2' : 'sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto_auto]'
+      className={`grid items-start gap-3 ${
+        fixedTenant ? 'sm:grid-cols-2' : 'sm:grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto]'
       }`}
     >
       <Controller
@@ -617,22 +625,24 @@ export function FulfillmentBilling({ tenantId: fixedTenant }: { tenantId?: strin
         {...form.register('documentType')}
         error={form.formState.errors?.documentType?.message}
       />
-      <Button type="submit" size="sm" variant="outline">
-        <Filter size={15} aria-hidden />
-        {t('apply')}
-      </Button>
-      <Button
-        type="button"
-        size="sm"
-        variant="ghost"
-        onClick={() => {
-          const empty: Filters = { month: '', documentType: '' };
-          form.reset(empty);
-          setFilters(empty);
-        }}
-      >
-        {t('reset')}
-      </Button>
+      <div className="flex shrink-0 items-center gap-2 sm:pt-7">
+        <Button type="submit" variant="outline">
+          <Filter size={15} aria-hidden />
+          {t('apply')}
+        </Button>
+        <Button
+          type="button"
+          variant="secondary"
+          onClick={() => {
+            const empty: Filters = { month: '', documentType: '' };
+            form.reset(empty);
+            setFilters(empty);
+          }}
+        >
+          <RotateCcw size={15} aria-hidden />
+          {t('reset')}
+        </Button>
+      </div>
     </form>
   );
 
