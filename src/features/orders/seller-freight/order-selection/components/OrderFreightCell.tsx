@@ -67,16 +67,12 @@ export function validDispatchEstimate(
 export function OrderFreightCell({
   parcels,
   loading,
-  canQuote,
-  onQuickLookup,
   onReviewParcel,
   estimateAmountVnd,
   estimatedSubtotalVnd,
 }: {
   readonly parcels?: readonly Parcel[];
   readonly loading: boolean;
-  readonly canQuote?: boolean;
-  readonly onQuickLookup?: () => void;
   readonly estimateAmountVnd?: string;
   readonly estimatedSubtotalVnd?: string | null;
   readonly onReviewParcel?: (parcelId: string) => void;
@@ -105,11 +101,6 @@ export function OrderFreightCell({
     }
     groups.set(freight.state, group);
   }
-  const canLookup =
-    groups.has('NOT_QUOTED') ||
-    groups.has('NEEDS_INPUT') ||
-    groups.has('UNAVAILABLE') ||
-    groups.has('ESTIMATED');
   const reviewCount = groups.get('REVIEW_REQUIRED')?.count ?? 0;
 
   return (
@@ -171,18 +162,6 @@ export function OrderFreightCell({
           </span>
         );
       })}
-      {canQuote && onQuickLookup && canLookup && (
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          className="h-7 px-2.5 text-xs"
-          isLoading={loading}
-          onClick={onQuickLookup}
-        >
-          {t(groups.has('NEEDS_INPUT') ? 'enterAndQuote' : 'quote')}
-        </Button>
-      )}
     </div>
   );
 }

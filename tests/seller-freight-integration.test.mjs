@@ -208,7 +208,8 @@ test('SellerOrders enforces RBAC & suspended state across vi/en locales', () => 
   );
 
   const ownerEnHtml = renderWithIntl(createElement(SellerOrders), 'en');
-  assert.ok(ownerEnHtml.includes(enMessages.Orders.freight.selectVisible));
+  // The initial render has no orders eligible for bulk quoting.
+  assert.ok(!ownerEnHtml.includes(enMessages.Orders.freight.selectVisible));
   assert.ok(ownerEnHtml.includes(enMessages.Orders.freight.quickButton));
 
   useAuthStore
@@ -442,22 +443,19 @@ test('OrderDetail, OrderFreightCell, OrderDetailFreightSection & OrderFreightBul
     ],
   };
 
-  const shippingCell = (row, canQuote = true) =>
+  const shippingCell = (row) =>
     renderWithIntl(
       createElement(OrderFreightCell, {
         parcels: row.parcels,
         estimatedSubtotalVnd: row.estimated.subtotalVnd,
         loading: false,
-        canQuote,
-        onQuickLookup: () => {},
       }),
     );
   const splitCellHtml = shippingCell(splitRow);
   assert.match(splitCellHtml, /20\.000 ₫.*Đã ghi nhận.*1\/2 kiện/);
   assert.match(splitCellHtml, /28\.000 ₫.*Ước tính.*1\/2 kiện/);
-  assert.match(splitCellHtml, /<button[^>]*>.*Tra cước<\/button>/);
+  assert.doesNotMatch(splitCellHtml, /<button\b/);
   assert.doesNotMatch(splitCellHtml, /48\.000 ₫/);
-  assert.doesNotMatch(shippingCell(splitRow, false), /<button\b/);
   const needsInputs = {
     ...splitRow,
     estimated: { count: 0, subtotalVnd: null },
@@ -466,7 +464,8 @@ test('OrderDetail, OrderFreightCell, OrderDetailFreightSection & OrderFreightBul
       { ...splitRow.parcels[1], freight: { state: 'NEEDS_INPUT', fields: ['parcel'] } },
     ],
   };
-  assert.match(shippingCell(needsInputs), /Nhập kiện &amp; tra/);
+  assert.match(shippingCell(needsInputs), /Cần số đo kiện hoặc kho gửi/);
+  assert.doesNotMatch(shippingCell(needsInputs), /<button\b/);
 
   const splitHtml = renderWithIntl(
     createElement(OrderDetailFreightSection, {
@@ -584,6 +583,18 @@ test('OrderDetail, OrderFreightCell, OrderDetailFreightSection & OrderFreightBul
   assert.ok(detailOwnerSuspended.includes('20.000 ₫'));
   assert.ok(detailOwnerSuspended.includes('sm:col-span-2'));
   assert.ok(splitCellHtml.includes('whitespace-nowrap'));
+
+  const orderDetailWithQuoteAccess = (dispatchReviewState) =>
+    renderWithIntl(
+      createElement(OrderDetail, {
+        order: { ...orderSample, status: 'ALLOCATED', dispatchReviewState },
+        freightRow: needsInputs,
+        canQuoteFreight: true,
+        onLookupFreight: () => {},
+      }),
+    );
+  assert.match(orderDetailWithQuoteAccess(null), /Nhập số đo &amp; tra cước/);
+  assert.doesNotMatch(orderDetailWithQuoteAccess('AWAITING_INITIAL'), /Nhập số đo &amp; tra cước/);
 
   const allRecordedRow = {
     orderId: '00009940-0000-4000-8000-000000000010',
@@ -986,8 +997,6 @@ test('D11 shipping shows customer collection and approved shop freight independe
         shop: createElement(OrderFreightCell, {
           parcels,
           loading: false,
-          canQuote: true,
-          onQuickLookup() {},
         }),
       }),
     );
@@ -1035,7 +1044,6 @@ test('D11 prices that increase or decrease and replacement services open the exa
       const output = OrderFreightCell({
         parcels,
         loading: false,
-        canQuote: true,
         onReviewParcel: (id) => {
           focused = id;
         },
@@ -1126,8 +1134,6 @@ test('D11 preview shows only the chosen live suggestion for the current order re
       parcels: row.parcels,
       estimateAmountVnd: estimate.amountVnd,
       loading: false,
-      canQuote: true,
-      onQuickLookup() {},
     }),
   );
   assert.match(html, /26\.000 ₫ · Ước tính/);

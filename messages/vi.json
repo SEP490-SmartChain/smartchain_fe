@@ -975,8 +975,6 @@
       "chooseService": "Chọn lại dịch vụ",
       "reviewParcelAction": "{action} cho kiện {number}",
       "awaitingOffer": "Chờ báo giá mới",
-      "enterAndQuote": "Nhập kiện & tra",
-      "quote": "Tra cước",
       "freightStates": {
         "ESTIMATED": "Ước tính",
         "APPROVED": "Đã duyệt",
