@@ -446,6 +446,7 @@ test('OrderDetail, OrderFreightCell, OrderDetailFreightSection & OrderFreightBul
     renderWithIntl(
       createElement(OrderFreightCell, {
         parcels: row.parcels,
+        estimatedSubtotalVnd: row.estimated.subtotalVnd,
         loading: false,
         canQuote,
         onQuickLookup: () => {},
@@ -476,7 +477,7 @@ test('OrderDetail, OrderFreightCell, OrderDetailFreightSection & OrderFreightBul
     }),
   );
   assert.ok(splitHtml.includes('20.000 ₫'));
-  assert.ok(splitHtml.includes('28.000 ₫'));
+  assert.equal((splitHtml.match(/28\.000 ₫/g) ?? []).length, 1);
   assert.ok(!splitHtml.includes('48.000 ₫'));
   assert.ok(splitHtml.includes('Phần đã ghi nhận (1/2 kiện)'));
   assert.ok(splitHtml.includes('Phần ước tính (1/2 kiện)'));
@@ -1131,4 +1132,38 @@ test('D11 preview shows only the chosen live suggestion for the current order re
   );
   assert.match(html, /26\.000 ₫ · Ước tính/);
   assert.doesNotMatch(html, /23\.000|Đã duyệt|<button/);
+});
+
+test('order detail displays a single amount from the selected dispatch quote', () => {
+  const row = {
+    state: 'VISIBLE',
+    parcelCount: 1,
+    recorded: { count: 0, subtotalVnd: null },
+    estimated: { count: 1, subtotalVnd: '87500' },
+    parcels: [
+      {
+        fulfillmentOrderId: 'fo-review',
+        freight: {
+          state: 'ESTIMATED',
+          basis: 'ASSUMED',
+          amountVnd: '87500',
+          origin: { name: 'Kho Ba Đình', code: 'HN-BD' },
+          tier: 'ECONOMY',
+          quotedAt: '2026-11-29T13:27:00.000Z',
+        },
+      },
+    ],
+  };
+  const html = renderWithIntl(
+    createElement(OrderDetailFreightSection, {
+      row,
+      dispatchEstimateAmountVnd: '104000',
+      loading: false,
+      canQuote: true,
+      onLookupOrder: () => {},
+    }),
+  );
+  assert.equal((html.match(/104\.000 ₫/g) ?? []).length, 1);
+  assert.doesNotMatch(html, /87\.500 ₫/);
+  assert.match(html, /phương án duyệt gửi hàng/);
 });

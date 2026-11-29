@@ -963,6 +963,7 @@
       "customerShipping": "Shipping collected on delivery",
       "shopFreight": "Shop’s ORCA freight",
       "freightLoading": "Loading freight…",
+      "dispatchEstimate": "Dispatch option estimate",
       "approvedPrice": "Approved {amount}",
       "newPrice": "New price {amount}",
       "parcelCount": "{count}/{total} parcels",

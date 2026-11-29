@@ -4,21 +4,22 @@ import { useLocale, useTranslations } from 'next-intl';
 
 import { Alert, Tabs } from '@/components/Common';
 
+import { OrderPaymentSummary } from './OrderPaymentSummary';
+import { orderHistoryReasonKey, orderReasonKey } from '../lib/orderFeedback';
+import { formatOrderDate, formatOrderMoney } from '../lib/orderPresentation';
 import {
   OrderDetailFreightSection,
   OrderLifecycleBadge,
   WaybillTrackingChip,
 } from '../seller-freight/order-selection';
-import type { SellerOrderDetail } from '../api/ordersApi';
-import { orderHistoryReasonKey, orderReasonKey } from '../lib/orderFeedback';
-import { formatOrderDate, formatOrderMoney } from '../lib/orderPresentation';
-import type { OrderFreightRow } from '../seller-freight/shared';
 
-import { OrderPaymentSummary } from './OrderPaymentSummary';
+import type { SellerOrderDetail } from '../api/ordersApi';
+import type { OrderFreightRow } from '../seller-freight/shared';
 
 export function OrderDetail({
   order,
   freightRow,
+  dispatchEstimateAmountVnd,
   freightLoading = false,
   canQuoteFreight = false,
   onLookupFreight,
@@ -27,6 +28,7 @@ export function OrderDetail({
 }: {
   order: SellerOrderDetail;
   freightRow?: OrderFreightRow;
+  dispatchEstimateAmountVnd?: string;
   freightLoading?: boolean;
   canQuoteFreight?: boolean;
   onLookupFreight?: () => void;
@@ -237,10 +239,11 @@ export function OrderDetail({
               ) : (
                 <OrderPaymentSummary payment={order} isSnapshot />
               )}
-              {(freightRow || onLookupFreight) && (
+              {(freightRow || dispatchEstimateAmountVnd !== undefined || onLookupFreight) && (
                 <div className="min-w-0 sm:col-span-2">
                   <OrderDetailFreightSection
                     row={freightRow}
+                    dispatchEstimateAmountVnd={dispatchEstimateAmountVnd}
                     loading={freightLoading}
                     canQuote={canQuoteFreight}
                     onLookupOrder={() => onLookupFreight?.()}
