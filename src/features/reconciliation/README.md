@@ -45,3 +45,12 @@ read displays an error instead of a misleading empty list. Export failures are
 visible on the batch screen. Money follows the selected vi/en locale without
 converting integer strings to floating point. This fixture verifies UI behavior,
 not backend financial posting or real delivery.
+
+## Money received: manual entry only (29 November 2026)
+
+This supersedes the SePay picker described above. The money form on a settlement batch
+only accepts manual entry from the ORCA bank statement. Manual references and SePay
+notifications are de-duplicated separately in the database, so offering both allowed one
+transfer to be counted twice. Existing SePay links are still listed. The backend endpoint
+`sepay-remittances` is unchanged and still callable; the `?fail=sepay` fixture flag no
+longer affects this form.

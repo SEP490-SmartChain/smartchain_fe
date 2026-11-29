@@ -206,6 +206,13 @@ export const carrierSettlementApi = {
       })
       .parse(data);
   },
+  /** Download Excel (.xlsx) template matching ORCA settlement schema v1. */
+  downloadTemplate(signal?: AbortSignal): Promise<Blob> {
+    return apiClient.downloadXlsx('/v1/reconciliation/settlement-batches/template', {
+      signal: signal ?? AbortSignal.timeout(30_000),
+      silent: true,
+    });
+  },
   /** UC-142: exceptions only by default; the server streams the workbook. */
   exportXlsx(batchId: string, exceptionsOnly: boolean, signal?: AbortSignal): Promise<Blob> {
     return apiClient.downloadXlsx(

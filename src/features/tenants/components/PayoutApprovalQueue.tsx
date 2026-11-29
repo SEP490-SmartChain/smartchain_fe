@@ -3,6 +3,7 @@ import { useEffect, useState } from 'react';
 import { useLocale, useTranslations } from 'next-intl';
 
 import { Alert, Badge, Button, Card } from '@/components/Common';
+import { commercialApi } from '@/features/tenants/api/commercialApi';
 import { payoutApi } from '@/features/tenants/api/payoutApi';
 import { PayoutStatementDetail } from '@/features/tenants/components/PayoutStatementDetail';
 import type { payoutStatementSchema } from '@/features/tenants/schemas/payoutSchema';
@@ -19,7 +20,28 @@ export function PayoutApprovalQueue() {
     [loading, setLoading] = useState(true),
     [error, setError] = useState(false),
     [tick, setTick] = useState(0),
-    [selected, setSelected] = useState<Statement | null>(null);
+    [selected, setSelected] = useState<Statement | null>(null),
+    [sellerNames, setSellerNames] = useState<ReadonlyMap<string, string>>(new Map());
+
+  const day = (value: string) =>
+    new Date(`${value.slice(0, 10)}T00:00:00`).toLocaleDateString(
+      locale === 'vi' ? 'vi-VN' : 'en-GB',
+    );
+
+  useEffect(() => {
+    const controller = new AbortController();
+    // Names are a convenience: the queue stays usable if the directory cannot be read.
+    commercialApi
+      .financialSellers(controller.signal)
+      .then((rows) => {
+        if (controller.signal.aborted) {
+          return;
+        }
+        setSellerNames(new Map(rows.map((row) => [row.id, row.name])));
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [tick]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -66,9 +88,11 @@ export function PayoutApprovalQueue() {
             <tbody>
               {items.map((row) => (
                 <tr key={row.id} className="border-t border-[var(--sc-border-default)]">
-                  <td className="p-3 font-mono text-xs">{row.tenantId}</td>
+                  <td className="p-3 font-medium">
+                    {sellerNames.get(row.tenantId) ?? t('unknownSeller')}
+                  </td>
                   <td className="p-3 tabular-nums">
-                    {row.periodStart} → {row.periodEnd}
+                    {day(row.periodStart)} – {day(row.periodEnd)}
                   </td>
                   <td className="p-3 tabular-nums">
                     {Number(row.eligibleAmountVnd).toLocaleString(locale)} VND
