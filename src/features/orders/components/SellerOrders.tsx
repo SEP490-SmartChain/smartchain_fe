@@ -733,7 +733,7 @@ function SellerOrdersSession({
     ...(owner
       ? [
           {
-            key: 'goodsDue',
+            key: 'goodsValue',
             label: t('collectionList.goods'),
             align: 'right' as const,
             render: (order: SellerOrder) => <OrderCollectionAmount order={order} field="goods" />,
