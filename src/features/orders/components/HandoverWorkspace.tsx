@@ -15,7 +15,8 @@ import {
 } from '@/features/orders/lib/fulfillmentPending';
 import { useRealtimeSync } from '@/features/realtime-notifications';
 import { useAccess } from '@/hooks/useAccess';
-import { notifyInvalidForm } from '@/lib/errorNotifications';
+import { useCopyToClipboard } from '@/hooks/useCopyToClipboard';
+import { notifyInlineError, notifyInvalidForm } from '@/lib/errorNotifications';
 import { createUuid } from '@/lib/uuid';
 import { ApiError } from '@/services/apiClient';
 import { useAuthStore } from '@/stores/authStore';
@@ -312,6 +313,18 @@ function WarehouseHandover({
     }
   }
   const account = data?.shipments.find((s) => selected.includes(s.id))?.carrierAccountId;
+  const shipmentsByAccount = new Map<string | null, HandoverOptions['shipments']>();
+  for (const shipment of data?.shipments ?? []) {
+    const group = shipmentsByAccount.get(shipment.carrierAccountId);
+    if (group) group.push(shipment);
+    else shipmentsByAccount.set(shipment.carrierAccountId, [shipment]);
+  }
+  const carrierGroups = Array.from(shipmentsByAccount, ([carrierAccountId, shipments]) => ({
+    carrierAccountId,
+    shipments,
+    carrierName: shipments.find((shipment) => shipment.carrierName)?.carrierName,
+    environment: shipments.find((shipment) => shipment.accountEnvironment)?.accountEnvironment,
+  }));
   return (
     <>
       <Card>
@@ -389,60 +402,113 @@ function WarehouseHandover({
                   {t('noWaybills')}
                 </div>
               ) : (
-                <div className="divide-y divide-[var(--sc-border-default)] overflow-hidden rounded-xl border border-[var(--sc-border-default)] bg-[var(--sc-bg-surface)]">
-                  {data.shipments.map((s) => {
-                    const isChecked = selected.includes(s.id);
-                    const isOtherCarrier = !!(account && s.carrierAccountId !== account);
-                    const isDeepLinked = highlightedFulfillmentId === s.fulfillmentOrderId;
+                <div className="space-y-3">
+                  {carrierGroups.map((group, index) => {
+                    const { carrierAccountId, carrierName, environment, shipments } = group;
+                    const isOtherCarrier = Boolean(account && carrierAccountId !== account);
+                    const headingId = `handover-carrier-group-${index}`;
+                    const accountName = t('carrierAccountNumber', { number: index + 1 });
+                    const ambiguousAccount = carrierGroups.some(
+                      (other) =>
+                        other !== group &&
+                        other.carrierName === carrierName &&
+                        other.environment === environment,
+                    );
                     return (
-                      <div
-                        key={s.id}
-                        data-handover-fulfillment-id={s.fulfillmentOrderId}
-                        tabIndex={-1}
-                        className={`px-4 py-3 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--sc-primary)] ${
-                          isDeepLinked ? 'ring-2 ring-inset ring-[var(--sc-primary)]' : ''
-                        } ${
-                          isChecked || isDeepLinked
-                            ? 'bg-[var(--sc-primary-alpha-08)]'
-                            : isOtherCarrier
-                              ? 'bg-[var(--sc-bg-secondary)]/40 opacity-70'
-                              : 'hover:bg-[var(--sc-bg-secondary)]/40'
-                        }`}
+                      <section
+                        key={carrierAccountId ?? 'unassigned'}
+                        aria-labelledby={headingId}
+                        className="overflow-hidden rounded-xl border border-[var(--sc-border-default)] bg-[var(--sc-bg-surface)]"
                       >
-                        <div className="flex flex-wrap items-start justify-between gap-3">
-                          <label className="flex min-w-0 flex-1 cursor-pointer items-center gap-3">
-                            <input
-                              type="checkbox"
-                              className="h-4 w-4 accent-[var(--sc-primary)]"
-                              checked={isChecked}
-                              disabled={!create || busy || !!pending.current || isOtherCarrier}
-                              onChange={(e) =>
-                                setSelected((old) =>
-                                  e.target.checked
-                                    ? [...old, s.id]
-                                    : old.filter((id) => id !== s.id),
-                                )
-                              }
-                            />
-                            <span className="min-w-0 break-all font-mono text-sm font-semibold text-[var(--sc-text-primary)]">
-                              {s.trackingNumber}
-                            </span>
-                          </label>
-                          <details className="text-xs text-[var(--sc-text-secondary)]">
-                            <summary className="cursor-pointer rounded font-medium hover:text-[var(--sc-text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--sc-primary)]">
-                              {t('carrierConnection')}
-                            </summary>
-                            <p className="mt-1 break-all rounded bg-[var(--sc-bg-secondary)] px-2 py-1 font-mono">
-                              {s.carrierAccountId}
-                            </p>
-                          </details>
+                        <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--sc-border-default)] bg-[var(--sc-bg-secondary)]/65 px-4 py-3">
+                          <div className="min-w-0">
+                            <h3 id={headingId} className="wrap-anywhere text-sm font-semibold">
+                              {carrierName ??
+                                (carrierAccountId ? accountName : t('missingCarrierAccount'))}
+                            </h3>
+                            {environment && (
+                              <p className="mt-0.5 text-xs text-[var(--sc-text-secondary)]">
+                                {t(`accountEnvironments.${environment}`)}
+                                {carrierName && ambiguousAccount && ` · ${accountName}`}
+                              </p>
+                            )}
+                            {isOtherCarrier && (
+                              <p className="mt-1 text-xs text-[var(--sc-warning-dark)]">
+                                {t('differentCarrier')}
+                              </p>
+                            )}
+                          </div>
+                          {carrierAccountId && (
+                            <details className="min-w-0 text-xs text-[var(--sc-text-secondary)]">
+                              <summary className="cursor-pointer rounded font-medium hover:text-[var(--sc-text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--sc-primary)]">
+                                {t('carrierConnection')}
+                              </summary>
+                              <p className="mt-1 wrap-anywhere font-mono">{carrierAccountId}</p>
+                            </details>
+                          )}
                         </div>
-                        {isOtherCarrier && (
-                          <p className="mt-1.5 pl-7 text-xs text-[var(--sc-warning-dark)]">
-                            {t('differentCarrier')}
-                          </p>
-                        )}
-                      </div>
+                        <div className="divide-y divide-[var(--sc-border-default)]">
+                          {shipments.map((s) => {
+                            const isChecked = selected.includes(s.id);
+                            const isDeepLinked = highlightedFulfillmentId === s.fulfillmentOrderId;
+                            const orderReference = [
+                              s.orderCode && t('handoverOrder', { code: s.orderCode }),
+                              s.sequenceNo && t('parcel', { sequence: s.sequenceNo }),
+                            ]
+                              .filter(Boolean)
+                              .join(' · ');
+                            return (
+                              <div
+                                key={s.id}
+                                data-handover-fulfillment-id={s.fulfillmentOrderId}
+                                tabIndex={-1}
+                                className={`px-4 py-3 outline-none transition-colors focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--sc-primary)] ${
+                                  isDeepLinked ? 'ring-2 ring-inset ring-[var(--sc-primary)]' : ''
+                                } ${
+                                  isChecked || isDeepLinked
+                                    ? 'bg-[var(--sc-primary-alpha-08)]'
+                                    : isOtherCarrier
+                                      ? 'bg-[var(--sc-bg-secondary)]/40'
+                                      : 'hover:bg-[var(--sc-bg-secondary)]/40'
+                                }`}
+                              >
+                                <label className="flex cursor-pointer items-start gap-3">
+                                  <input
+                                    type="checkbox"
+                                    className="mt-0.5 h-4 w-4 shrink-0 accent-[var(--sc-primary)]"
+                                    checked={isChecked}
+                                    disabled={
+                                      !create ||
+                                      busy ||
+                                      Boolean(pending.current) ||
+                                      isOtherCarrier ||
+                                      !carrierAccountId ||
+                                      !s.trackingNumber
+                                    }
+                                    onChange={(e) =>
+                                      setSelected((old) =>
+                                        e.target.checked
+                                          ? [...old, s.id]
+                                          : old.filter((id) => id !== s.id),
+                                      )
+                                    }
+                                  />
+                                  <span className="min-w-0">
+                                    <span className="block wrap-anywhere font-mono text-sm font-semibold">
+                                      {s.trackingNumber || t('recordNotAvailable')}
+                                    </span>
+                                    {orderReference && (
+                                      <span className="mt-0.5 block wrap-anywhere text-xs text-[var(--sc-text-secondary)]">
+                                        {orderReference}
+                                      </span>
+                                    )}
+                                  </span>
+                                </label>
+                              </div>
+                            );
+                          })}
+                        </div>
+                      </section>
                     );
                   })}
                 </div>
@@ -712,9 +778,7 @@ function WarehouseHandover({
         className="rounded-xl border border-[var(--sc-border-default)] bg-[var(--sc-bg-surface)] p-4"
       >
         <summary className="flex cursor-pointer list-none items-center justify-between gap-2 rounded text-sm font-semibold text-[var(--sc-text-primary)] focus-visible:outline-2 focus-visible:outline-[var(--sc-primary)] [&::-webkit-details-marker]:hidden">
-          <span>
-            {t('putbackTitle')} ({tasks.length})
-          </span>
+          <span>{t('putbackTitle')}</span>
           <span className="inline-flex items-center rounded-full bg-[var(--sc-bg-secondary)] px-2.5 py-0.5 text-xs font-semibold text-[var(--sc-text-secondary)]">
             {tasks.length}
           </span>
@@ -731,9 +795,7 @@ function WarehouseHandover({
               key={task.id}
               className="space-y-3 rounded-xl border border-[var(--sc-border-default)] p-4"
             >
-              <p>
-                {task.sku} · {task.lotCode} · {task.binCode} · {task.qty}
-              </p>
+              <PutbackTaskSummary task={task} />
               {putback && (
                 <PutbackForm
                   warehouse={warehouse}
@@ -1140,6 +1202,59 @@ function RemoveDraftParcel({
     </div>
   );
 }
+function PutbackTaskSummary({ task }: { task: PutbackTask }) {
+  const t = useTranslations('Packing');
+  const { isCopied, copy } = useCopyToClipboard();
+  const isSystemLot =
+    task.lotCode.startsWith('RCV-') && UUID_RE.test(task.lotCode.slice(4).replace(/-L\d+$/i, ''));
+
+  return (
+    <div className="space-y-2">
+      <dl className="grid gap-x-5 gap-y-2 sm:grid-cols-3">
+        <div className="min-w-0">
+          <dt className="text-xs text-[var(--sc-text-secondary)]">{t('putbackSku')}</dt>
+          <dd className="wrap-anywhere font-mono text-sm font-semibold">{task.sku}</dd>
+        </div>
+        <div className="min-w-0">
+          <dt className="text-xs text-[var(--sc-text-secondary)]">{t('putbackLocation')}</dt>
+          <dd className="wrap-anywhere font-mono text-sm font-semibold">{task.binCode}</dd>
+        </div>
+        <div>
+          <dt className="text-xs text-[var(--sc-text-secondary)]">{t('putbackQuantity')}</dt>
+          <dd className="text-sm font-semibold tabular-nums">{task.qty}</dd>
+        </div>
+        {!isSystemLot && (
+          <div className="min-w-0 sm:col-span-3">
+            <dt className="text-xs text-[var(--sc-text-secondary)]">{t('putbackLot')}</dt>
+            <dd className="wrap-anywhere font-mono text-sm">{task.lotCode}</dd>
+          </div>
+        )}
+      </dl>
+      {isSystemLot && (
+        <details className="text-sm text-[var(--sc-text-secondary)]">
+          <summary className="cursor-pointer rounded font-medium focus-visible:outline-2 focus-visible:outline-[var(--sc-primary)]">
+            {t('putbackSystemLot')}
+          </summary>
+          <div className="mt-2 flex min-w-0 flex-wrap items-center gap-2">
+            <code className="min-w-0 wrap-anywhere">{task.lotCode}</code>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-live="polite"
+              onClick={async () => {
+                if (!(await copy(task.lotCode))) notifyInlineError(t('lotCodeCopyFailed'), false);
+              }}
+            >
+              {t(isCopied ? 'lotCodeCopied' : 'copyLotCode')}
+            </Button>
+          </div>
+        </details>
+      )}
+    </div>
+  );
+}
+
 function PutbackForm({
   warehouse,
   task,

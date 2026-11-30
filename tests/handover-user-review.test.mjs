@@ -59,7 +59,9 @@ function render(name, state, props, overrides = {}) {
     SignManifest: 'SignManifest',
     RemoveDraftParcel: 'RemoveDraftParcel',
     HandoverPhoto: 'HandoverPhoto',
+    PutbackTaskSummary: 'PutbackTaskSummary',
     PutbackForm: 'PutbackForm',
+    UUID_RE: /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i,
     carrierPickupRecorded: () => false,
     styles: {},
     ...overrides,
@@ -231,10 +233,33 @@ function flatten(root) {
   visit(root);
   return all;
 }
-test('handover explains grouping and hides connection UUID inside optional details', () => {
+test('handover groups waybills by account and shows the exact tracking, order, and parcel', () => {
   const data = {
     shipments: [
-      { id: 's', trackingNumber: 'TRACK-REAL', carrierAccountId: 'technical-account-uuid' },
+      {
+        id: 's',
+        trackingNumber: 'CARR.0000123',
+        carrierAccountId: 'technical-account-uuid',
+        carrierName: 'Hãng mẫu',
+        accountEnvironment: 'PRODUCTION',
+        orderCode: 'ORCA-SAMPLE',
+        sequenceNo: 2,
+        fulfillmentOrderId: 'f1',
+      },
+      {
+        id: 's2',
+        trackingNumber: 'TRACK-SANDBOX',
+        carrierAccountId: 'other-account-uuid',
+        carrierName: 'Hãng mẫu',
+        accountEnvironment: 'SANDBOX',
+        fulfillmentOrderId: 'f2',
+      },
+      {
+        id: 's3',
+        trackingNumber: 'TRACK-SAME-ACCOUNT',
+        carrierAccountId: 'technical-account-uuid',
+        fulfillmentOrderId: 'f3',
+      },
     ],
     manifests: [],
   };
@@ -248,9 +273,49 @@ test('handover explains grouping and hides connection UUID inside optional detai
   const all = flatten(ui);
   assert.ok(JSON.stringify(ui).includes('manifestSelectionHint'));
   assert.ok(JSON.stringify(ui).includes('selectedForManifest'));
-  assert.ok(
-    all.some((n) => n.type === 'details' && JSON.stringify(n).includes('technical-account-uuid')),
+  const groups = all.filter((n) => n.type === 'section' && n.props['aria-labelledby']);
+  assert.equal(groups.length, 2);
+  const [production, sandbox] = groups;
+  assert.match(JSON.stringify(production), /Hãng mẫu.*PRODUCTION/);
+  assert.match(JSON.stringify(production), /CARR\.0000123.*ORCA-SAMPLE.*2/);
+  assert.ok(JSON.stringify(production).includes('TRACK-SAME-ACCOUNT'));
+  assert.match(JSON.stringify(sandbox), /Hãng mẫu.*SANDBOX.*TRACK-SANDBOX/);
+  assert.equal(flatten(production).find((n) => n.type === 'input').props.disabled, false);
+  assert.equal(flatten(sandbox).find((n) => n.type === 'input').props.disabled, true);
+  const technical = flatten(production).filter((n) => n.type === 'details');
+  assert.equal(technical.length, 1);
+  assert.ok(JSON.stringify(technical[0]).includes('technical-account-uuid'));
+});
+
+test('putback labels SKU, location and quantity and copies the full generated lot code', async () => {
+  const lotCode = 'RCV-00000000-0000-4000-8000-000000000010-L2';
+  const task = { sku: 'SKU-RETURN', binCode: 'BD-001', qty: 2, lotCode };
+  const copied = [];
+  const ui = render(
+    'PutbackTaskSummary',
+    [],
+    { task },
+    {
+      useCopyToClipboard: () => ({
+        isCopied: false,
+        copy: async (value) => {
+          copied.push(value);
+          return true;
+        },
+      }),
+    },
   );
+  const all = flatten(ui);
+  assert.match(JSON.stringify(ui), /putbackSku.*SKU-RETURN/);
+  assert.match(JSON.stringify(ui), /putbackLocation.*BD-001/);
+  assert.match(JSON.stringify(ui), /putbackQuantity.*2/);
+  const lotDetails = all.find((n) => n.type === 'details');
+  assert.ok(JSON.stringify(lotDetails).includes(lotCode));
+  assert.equal(lotDetails.props.open, undefined);
+  await flatten(lotDetails)
+    .find((node) => node.type === 'Button')
+    .props.onClick();
+  assert.deepEqual(copied, [lotCode]);
 });
 test('handover confirmation states expected parcel count and marks required physical fields', () => {
   const ui = render('SignManifest', ['', false, false, ''], {

@@ -61,6 +61,10 @@ const options = z
           trackingNumber: z.string().nullable(),
           carrierAccountId: z.uuid().nullable(),
           fulfillmentOrderId: z.uuid(),
+          carrierName: z.string().nullable().optional(),
+          accountEnvironment: z.enum(['PRODUCTION', 'SANDBOX']).nullable().optional(),
+          orderCode: z.string().nullable().optional(),
+          sequenceNo: z.number().int().positive().nullable().optional(),
         })
         .strict(),
     ),
@@ -167,6 +171,7 @@ export const packingApi = {
     const { data } = await apiClient.get<ApiResponse<unknown>>(`${base}/handover`, {
       params: {
         warehouseId,
+        displayContract: '2',
         ...(shipmentCursor ? { shipmentCursor } : {}),
         ...(manifestCursor ? { manifestCursor } : {}),
       },

@@ -163,9 +163,44 @@ test('pick detail passes the continuation cursor within the current warehouse', 
     assert.equal(first.nextCursor, cursor);
     assert.equal(second.nextCursor, null);
     assert.deepEqual(calls, [
-      { warehouseId: 'warehouse', scanContract: '2' },
-      { warehouseId: 'warehouse', scanContract: '2', cursor },
+      { warehouseId: 'warehouse', scanContract: '2', displayContract: '2' },
+      { warehouseId: 'warehouse', scanContract: '2', displayContract: '2', cursor },
     ]);
+  } finally {
+    client.get = original;
+  }
+});
+
+test('pick reads opt into and accept a display code while preserving the technical wave code', async () => {
+  const original = client.get;
+  const id = '00000000-0000-4000-8000-000000000001';
+  const code = { id, waveCode: `PICK-${id}`, displayCode: 'PICK-HN-BD-20261130-003' };
+  client.get = async (path, { params }) => {
+    assert.equal(params.displayContract, '2');
+    return {
+      data: path.endsWith('/waves')
+        ? {
+            items: [
+              {
+                ...code,
+                status: 'ASSIGNED',
+                cutoffAt: '2026-11-29T10:00:00Z',
+                assignedToPlatformUserId: null,
+                version: 1,
+              },
+            ],
+            nextCursor: null,
+          }
+        : { ...code, status: 'ASSIGNED', assigneeId: null, lines: [] },
+    };
+  };
+  try {
+    const { items } = await api.pickingApi.waves('warehouse', null);
+    assert.equal(items[0].displayCode, code.displayCode);
+    assert.equal(items[0].waveCode, code.waveCode);
+    const detail = await api.pickingApi.detail('warehouse', id);
+    assert.equal(detail.displayCode, code.displayCode);
+    assert.equal(detail.waveCode, code.waveCode);
   } finally {
     client.get = original;
   }
