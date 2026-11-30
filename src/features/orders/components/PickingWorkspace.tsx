@@ -22,7 +22,7 @@ import {
   loadFulfillmentPending,
   persistFulfillmentPending,
 } from '@/features/orders/lib/fulfillmentPending';
-import { useIsRealtimeConnected, useRealtimeSync } from '@/features/realtime-notifications';
+import { useRealtimeSync } from '@/features/realtime-notifications';
 import { useAccess } from '@/hooks/useAccess';
 import { localDateTimeInput } from '@/lib/dateValidation';
 import { notifyInvalidForm } from '@/lib/errorNotifications';
@@ -84,7 +84,6 @@ function currentCutoffInput(): string {
 export function PickingWorkspace() {
   const user = useAuthStore((s) => s.user),
     revision = useAuthStore((s) => s.revision);
-  const isRealtimeConnected = useIsRealtimeConnected();
   const [syncRevision, setSyncRevision] = useState(0);
   useRealtimeSync(['outbound.picking', 'outbound.orders'], () => {
     setSyncRevision((n) => n + 1);
@@ -124,7 +123,6 @@ export function PickingWorkspace() {
       handoffIntent={handoffIntent}
       clearHandoffParams={clearHandoffParams}
       syncRevision={syncRevision}
-      realtimeConnected={isRealtimeConnected}
     />
   );
 }
@@ -148,7 +146,6 @@ function PickingScope({
   handoffIntent = null,
   clearHandoffParams,
   syncRevision = 0,
-  realtimeConnected = false,
 }: {
   handoffWarehouse?: string | null;
   handoffWave?: string | null;
@@ -158,7 +155,6 @@ function PickingScope({
   handoffIntent?: 'shortage' | 'progress' | null;
   clearHandoffParams?: () => void;
   syncRevision?: number;
-  realtimeConnected?: boolean;
 } = {}) {
   const actorId = useAuthStore((s) => s.user?.userId) ?? '';
   const revision = useAuthStore((s) => s.revision) ?? 0;
@@ -571,10 +567,13 @@ function PickingScope({
         if (result.status === 'COMPLETED' && result.waveId) {
           setWaveRequest(null);
           setWaveId(result.waveId);
+          setLineCursor(null);
+          setError('');
           setNotice(t('confirmed'));
           setRefresh((x) => x + 1);
         } else if (result.status === 'FAILED') {
           setWaveRequest(null);
+          setNotice('');
           setError(t('waveFailed'));
         }
       } catch {
@@ -584,17 +583,13 @@ function PickingScope({
       }
     };
     void read();
-    const timer = setInterval(
-      () => {
-        void read();
-      },
-      realtimeConnected ? 15000 : 2000,
-    );
+    // The wave-ready notification targets the assignee, who may be someone else.
+    const timer = setInterval(() => void read(), 1000);
     return () => {
       c.abort();
       clearInterval(timer);
     };
-  }, [warehouse, waveRequest, realtimeConnected, syncRevision, t]);
+  }, [warehouse, waveRequest, syncRevision, t]);
   async function execute(command: PickPending) {
     if (busy) return;
     setBusy(true);
@@ -627,7 +622,13 @@ function PickingScope({
       if (result.status === 'PROCESSING' && result.requestId) {
         setWaveRequest(result.requestId);
         setNotice(t('waveProcessing'));
-      } else setNotice(t('confirmed'));
+        return;
+      }
+      if (command.path === 'waves' && result.status === 'FAILED') {
+        setError(t('waveFailed'));
+        return;
+      }
+      setNotice(t('confirmed'));
       setLineCursor(null);
       setRefresh((x) => x + 1);
       if (result.waveId) setWaveId(result.waveId);
