@@ -35,6 +35,19 @@ export function OrderCollectionAmount({
   field: 'goods' | 'shipping';
 }) {
   const t = useTranslations('Orders.collectionList');
+  if (field === 'goods') {
+    if (order.totalAmount === undefined || order.kind === 'WITHDRAWAL') return <span>—</span>;
+
+    return (
+      <span className="inline-flex flex-col items-end whitespace-nowrap tabular-nums">
+        <span>{formatOrderMoney(order.totalAmount)}</span>
+        {order.collectionMode === 'DIRECT' && (
+          <span className="text-xs text-[var(--sc-text-secondary)]">{t('catalogValue')}</span>
+        )}
+      </span>
+    );
+  }
+
   if (
     order.codAmount === undefined ||
     order.collectionMode === 'DIRECT' ||
@@ -43,17 +56,14 @@ export function OrderCollectionAmount({
     return <span aria-label={t('breakdownUnavailable')}>—</span>;
   }
 
-  const goods = order.autoCod?.goodsDueVnd ?? order.codAmount;
-  if (field === 'goods') {
-    return <span className="whitespace-nowrap tabular-nums">{formatOrderMoney(goods)}</span>;
-  }
-
   let shipping: string | null =
     order.shippingFeePayer === 'RECIPIENT' ? (order.customerShippingFee ?? '0') : '0';
   if (order.autoCod) {
-    const { finalOrderCodVnd } = order.autoCod;
+    const { finalOrderCodVnd, goodsDueVnd } = order.autoCod;
     shipping =
-      finalOrderCodVnd === null ? null : (BigInt(finalOrderCodVnd) - BigInt(goods)).toString();
+      finalOrderCodVnd === null
+        ? null
+        : (BigInt(finalOrderCodVnd) - BigInt(goodsDueVnd)).toString();
   }
 
   return shipping === null ? (

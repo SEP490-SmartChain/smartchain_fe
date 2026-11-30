@@ -810,8 +810,8 @@ function renderDetail(overrides = {}, locale = 'vi') {
     ),
   );
 }
-test('order list shows customer collection components separately from total COD', () => {
-  const base = { ...summary, ...financial, codAmount: '200000' };
+test('order list shows gross goods value separately from customer shipping and total COD', () => {
+  const base = { ...summary, ...financial, totalAmount: '250000', codAmount: '200000' };
   const pending = {
     state: 'PENDING',
     goodsDueVnd: '200000',
@@ -839,7 +839,7 @@ test('order list shows customer collection components separately from total COD'
   const total = (order) => render(OrderCollectionTotal, { order });
 
   const shopPays = { ...base, excelShipPolicy: { mode: 'SHOP_PAYS' } };
-  assert.match(goods(shopPays), />200\.000 ₫</);
+  assert.match(goods(shopPays), />250\.000 ₫</);
   assert.match(shipping(shopPays), />0 ₫</);
   assert.match(total(shopPays), />200\.000 ₫</);
 
@@ -849,12 +849,12 @@ test('order list shows customer collection components separately from total COD'
     shippingFeePayer: 'RECIPIENT',
     excelShipPolicy: { mode: 'CUSTOMER_FIXED', agreedFeeVnd: '20000' },
   };
-  assert.match(goods(fixed), />200\.000 ₫</);
+  assert.match(goods(fixed), />250\.000 ₫</);
   assert.match(shipping(fixed), />20\.000 ₫</);
   assert.match(total(fixed), />220\.000 ₫</);
 
   const waiting = { ...auto, autoCod: pending };
-  assert.match(goods(waiting), />200\.000 ₫</);
+  assert.match(goods(waiting), />250\.000 ₫</);
   assert.match(shipping(waiting), />Chờ chốt</);
   assert.match(total(waiting), />Chưa chốt tổng</);
   assert.doesNotMatch(total(waiting), /200\.000|>0 ₫</);
@@ -869,7 +869,7 @@ test('order list shows customer collection components separately from total COD'
       fixedCodSubtotalVnd: '92000',
     },
   };
-  assert.match(goods(partial), />200\.000 ₫</);
+  assert.match(goods(partial), />250\.000 ₫</);
   assert.match(shipping(partial), />Chờ chốt</);
   assert.match(total(partial), /Chưa chốt tổng.*Đã chốt 92\.000 ₫ · 1\/2 kiện/);
   assert.doesNotMatch(total(partial), /232\.000|200\.000/);
@@ -884,14 +884,26 @@ test('order list shows customer collection components separately from total COD'
       finalOrderCodVnd: '232000',
     },
   };
-  assert.match(goods(final), />200\.000 ₫</);
+  assert.match(goods(final), />250\.000 ₫</);
   assert.match(shipping(final), />32\.000 ₫</);
   assert.match(total(final), />232\.000 ₫</);
 
-  const direct = { ...base, codAmount: '220000', collectionMode: 'DIRECT' };
-  assert.match(goods(direct), />—<\/span>/);
-  assert.match(shipping(direct), />—<\/span>/);
-  assert.match(total(direct), />220\.000 ₫</);
+  for (const sourceChannel of ['manual', 'Google Sheets']) {
+    const direct = {
+      ...base,
+      sourceChannel,
+      collectionMode: 'DIRECT',
+      totalAmount: '414000',
+      declaredValue: '300000',
+      codAmount: '0',
+    };
+    assert.match(goods(direct), />414\.000 ₫</);
+    assert.match(goods(direct), />Theo danh mục</);
+    assert.match(shipping(direct), />—<\/span>/);
+    assert.match(total(direct), />0 ₫</);
+  }
+  assert.match(goods(summary), />—<\/span>/);
+  assert.match(goods({ ...base, kind: 'WITHDRAWAL' }), />—<\/span>/);
 });
 test('automatic COD separates pending, partial, held and finalized amounts in order detail', () => {
   const pendingCod = {

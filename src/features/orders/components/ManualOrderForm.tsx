@@ -892,7 +892,7 @@ export function ManualOrderForm({
                     role="status"
                     className="rounded-lg border border-dashed border-[var(--sc-border-strong)] bg-[var(--sc-bg-secondary)] px-3.5 py-2.5 text-xs text-[var(--sc-text-secondary)]"
                   >
-                    {t(paymentError ? 'check_payment_amounts' : 'enter_valid_prices')}
+                    {t(goodsTotal === null ? 'enter_valid_prices' : 'check_payment_amounts')}
                   </div>
                 )}
               </>
