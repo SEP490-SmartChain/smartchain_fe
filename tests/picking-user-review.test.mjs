@@ -245,7 +245,7 @@ function pickingSession(result, { activeRequest = null, requestStatus, interval 
     createUuid: () => 'create-reference',
     persistFulfillmentPending() {},
     clearFulfillmentPending() {},
-    shortWaveReference: (value) => value,
+    waveDisplayReference: (wave) => wave.displayCode ?? wave.waveCode,
     Card: 'Card',
     CardContent: 'CardContent',
     Select: 'Select',

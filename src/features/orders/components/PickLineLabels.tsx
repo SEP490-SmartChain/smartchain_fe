@@ -23,12 +23,12 @@ interface PickQrEntry {
 }
 
 export function PickLineLabels({
-  waveCode,
+  reference,
   lines,
   label,
   size = 'sm',
 }: {
-  readonly waveCode: string;
+  readonly reference: string;
   readonly lines: readonly PickLine[];
   readonly label?: string;
   readonly size?: 'sm' | 'md';
@@ -113,6 +113,7 @@ export function PickLineLabels({
 
   const activeIndex = Math.min(index, entries.length - 1);
   const active = entries[activeIndex];
+  const title = `${t('pickLabelsTitle')} · ${reference}`;
   const content = (
     <div className="pick-label-grid">
       {entries.map((entry) => (
@@ -161,12 +162,7 @@ export function PickLineLabels({
         {label ?? t('viewQrLabels')}
       </Button>
       {open && (
-        <Modal
-          isOpen
-          onClose={() => setOpen(false)}
-          title={`${t('pickLabelsTitle')} · ${waveCode}`}
-          width="520px"
-        >
+        <Modal isOpen onClose={() => setOpen(false)} title={title} width="520px">
           <div className="space-y-4">
             {entries.length > 1 && (
               <p className="text-sm text-[var(--sc-text-secondary)]">{t('pickLabelsHint')}</p>
@@ -262,6 +258,7 @@ export function PickLineLabels({
       {open &&
         createPortal(
           <div id="orca-pick-print">
+            <h1 className="mb-3 break-words text-base font-semibold text-black">{title}</h1>
             {content}
             <style>{`#orca-pick-print {display:none} .pick-label-grid {display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6mm} .pick-label {padding:4mm;background:white;color:black;text-align:center;break-inside:avoid;border:1px solid black} .pick-label-title {font-size:9pt;font-weight:700;margin-bottom:1mm} .pick-label-meta {font-size:8pt;margin:0 0 2mm} .pick-label-codes {display:flex;justify-content:center;margin:2mm 0} .pick-label-qr {display:block;width:36mm;height:36mm;image-rendering:pixelated} .pick-label-value {font-size:8pt;margin:2mm 0 0;overflow-wrap:anywhere;font-family:monospace} @media print {body > * {display:none !important} body > #orca-pick-print {display:block !important} @page {size:A4;margin:10mm} }`}</style>
           </div>,

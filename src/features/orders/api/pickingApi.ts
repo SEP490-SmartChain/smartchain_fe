@@ -6,6 +6,7 @@ const wave = z
   .object({
     id: z.uuid(),
     waveCode: z.string(),
+    displayCode: z.string().min(1).optional(),
     cutoffAt: z.string(),
     status: z.enum(['PLANNED', 'ASSIGNED', 'IN_PROGRESS', 'COMPLETED', 'EXCEPTION']),
     assignedToPlatformUserId: z.uuid().nullable(),
@@ -53,6 +54,7 @@ const detail = z
   .object({
     id: z.uuid(),
     waveCode: z.string(),
+    displayCode: wave.shape.displayCode,
     status: wave.shape.status,
     assigneeId: z.uuid().nullable(),
     lines: z.array(pickLineSchema).max(500),
@@ -161,7 +163,7 @@ export const pickingApi = {
   },
   async waves(warehouseId: string, cursor: string | null, signal?: AbortSignal) {
     const { data } = await apiClient.get<ApiResponse<unknown>>(`${base}/waves`, {
-      params: { warehouseId, ...(cursor ? { cursor } : {}) },
+      params: { warehouseId, displayContract: '2', ...(cursor ? { cursor } : {}) },
       signal,
       silent: true,
     });
@@ -195,7 +197,12 @@ export const pickingApi = {
     const { data } = await apiClient.get<ApiResponse<unknown>>(
       `${base}/waves/${encodeURIComponent(id)}`,
       {
-        params: { warehouseId, scanContract: '2', ...(cursor ? { cursor } : {}) },
+        params: {
+          warehouseId,
+          scanContract: '2',
+          displayContract: '2',
+          ...(cursor ? { cursor } : {}),
+        },
         signal,
         silent: true,
       },

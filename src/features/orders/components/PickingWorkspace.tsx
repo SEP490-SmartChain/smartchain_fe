@@ -899,15 +899,17 @@ function PickingScope({
                           <Button
                             variant={w.id === waveId ? 'primary' : 'ghost'}
                             aria-pressed={w.id === waveId}
-                            aria-label={`${t('waveReference', { code: shortWaveReference(w.waveCode) })}, ${status}, ${t('cutoff')}: ${cutoff}`}
-                            title={w.waveCode}
+                            aria-label={`${t('waveReference', { code: waveDisplayReference(w) })}, ${status}, ${t('cutoff')}: ${cutoff}`}
+                            title={w.displayCode ?? w.waveCode}
                             className="h-auto min-h-0 w-full justify-between gap-2 rounded-none px-3.5 py-3 text-left whitespace-normal shadow-none"
                             disabled={!!pending || busy}
                             onClick={() => setWaveId(w.id)}
                           >
                             <span className="min-w-0">
-                              <span className="block truncate text-sm font-semibold">
-                                {t('waveReference', { code: shortWaveReference(w.waveCode) })}
+                              <span className="block break-words text-sm font-semibold">
+                                {t('waveReference', {
+                                  code: waveDisplayReference(w),
+                                })}
                               </span>
                               <time
                                 className={`mt-0.5 block text-xs font-normal ${
@@ -983,10 +985,12 @@ function PickingScope({
                   >
                     <h2
                       className="min-w-0 break-words text-base font-semibold text-[var(--sc-text-primary)]"
-                      title={detail.waveCode}
+                      title={detail.displayCode ?? detail.waveCode}
                     >
                       {t('pickList')} ·{' '}
-                      {t('waveReference', { code: shortWaveReference(detail.waveCode) })}
+                      {t('waveReference', {
+                        code: waveDisplayReference(detail),
+                      })}
                     </h2>
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="inline-flex items-center rounded-full bg-[var(--sc-bg-secondary)] px-2.5 py-0.5 text-xs font-semibold text-[var(--sc-text-secondary)]">
@@ -994,7 +998,7 @@ function PickingScope({
                         {detail.lines.length}
                       </span>
                       <PickLineLabels
-                        waveCode={shortWaveReference(detail.waveCode)}
+                        reference={waveDisplayReference(detail)}
                         lines={detail.lines}
                       />
                       <Badge
@@ -1026,6 +1030,7 @@ function PickingScope({
                         warehouseId={warehouse}
                         key={`${line.id}:${line.version}`}
                         line={line}
+                        waveReference={waveDisplayReference(detail)}
                         disabled={!!pending || busy}
                         manager={manager}
                         execute={execute}
@@ -1209,13 +1214,18 @@ function isTechnicalLotCode(value: string) {
     value,
   );
 }
-function shortWaveReference(value: string) {
-  const reference = value.replace(/^PICK-/i, '');
+function waveDisplayReference({
+  waveCode,
+  displayCode,
+}: Pick<PickWave, 'waveCode' | 'displayCode'>) {
+  if (displayCode) return displayCode;
+  const reference = waveCode.replace(/^PICK-/i, '');
   return reference.length > 8 ? reference.slice(0, 8).toUpperCase() : reference;
 }
 function PickLineCard({
   warehouseId,
   line,
+  waveReference,
   disabled,
   manager,
   canConfirm,
@@ -1224,6 +1234,7 @@ function PickLineCard({
 }: {
   warehouseId: string;
   line: PickLine;
+  waveReference: string;
   disabled: boolean;
   manager: boolean;
   canConfirm: boolean;
@@ -1336,7 +1347,7 @@ function PickLineCard({
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <PickLineLabels waveCode={line.orderCode} lines={[line]} label={t('lineQr')} size="sm" />
+          <PickLineLabels reference={waveReference} lines={[line]} label={t('lineQr')} size="sm" />
           <p
             className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
               isCompleted
