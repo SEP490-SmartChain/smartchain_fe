@@ -403,7 +403,7 @@ export function ManualOrderForm({
               <p className="text-xs text-[var(--sc-text-tertiary)]">{t('draft_kept_hint')}</p>
             )}
           </div>
-          <div className="grid items-start gap-4 sm:grid-cols-2">
+          <div className="max-w-md">
             <Select
               label={t('entryMode')}
               {...form.register('entryMode', {
@@ -440,16 +440,6 @@ export function ManualOrderForm({
               options={[
                 { value: 'DIRECT', label: t('directEntry') },
                 { value: 'CALCULATED', label: t('calculatedEntry') },
-              ]}
-            />
-            <Select
-              label={t('deliveryTier')}
-              {...form.register('deliveryTier')}
-              error={form.formState.errors?.deliveryTier?.message}
-              options={[
-                { value: 'ECONOMY', label: t('deliveryTierEconomy') },
-                { value: 'BALANCED', label: t('deliveryTierBalanced') },
-                { value: 'EXPRESS', label: t('deliveryTierExpress') },
               ]}
             />
           </div>
