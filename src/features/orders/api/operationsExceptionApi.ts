@@ -2,13 +2,15 @@ import { z } from 'zod';
 
 import { apiClient, type ApiResponse } from '@/services/apiClient';
 
+// Some exception keys are PostgreSQL UUIDs derived directly from deterministic hashes.
+const exceptionId = z.guid();
 const status = z.enum(['OPEN', 'ASSIGNED', 'RESOLVED']);
 const sourceType = z.enum(['ORDER', 'DISPATCH', 'PICK_WAVE', 'QUEUE', 'OTHER']);
 const timestamp = z.string().datetime({ offset: true });
 const option = z.object({ id: z.uuid(), name: z.string() }).strict();
 const entry = z
   .object({
-    id: z.uuid(),
+    id: exceptionId,
     reference: z.string().max(160),
     sellerName: z.string().max(200).nullable(),
     sourceStatus: z.string().max(64).nullable(),
@@ -44,7 +46,7 @@ const page = z
   .object({
     items: z.array(entry).max(50),
     warehouses: z.array(option).max(1000),
-    nextCursor: z.uuid().nullable(),
+    nextCursor: exceptionId.nullable(),
     collection,
   })
   .strict();
@@ -60,7 +62,7 @@ const detail = entry
   .strict();
 const result = z
   .object({
-    id: z.uuid(),
+    id: exceptionId,
     operationId: z.uuid(),
     status,
     version: z.number().int().positive(),
@@ -123,7 +125,7 @@ export type ExceptionCommand = {
 export const operationsExceptionApi = {
   async correctionSource(id: string, signal?: AbortSignal) {
     const { data } = await apiClient.get<ApiResponse<unknown>>(
-      `/v1/operations/exceptions/${z.uuid().parse(id)}/correction`,
+      `/v1/operations/exceptions/${exceptionId.parse(id)}/correction`,
       { signal, silent: true },
     );
     return correctionSource.parse(data);
@@ -132,7 +134,7 @@ export const operationsExceptionApi = {
     const input = exceptionFiltersSchema.parse(filters);
     const params: Record<string, string> = {};
     for (const [key, value] of Object.entries(input)) if (value) params[key] = value;
-    if (afterId) params.afterId = z.uuid().parse(afterId);
+    if (afterId) params.afterId = exceptionId.parse(afterId);
     const { data } = await apiClient.get<ApiResponse<unknown>>('/v1/operations/exceptions', {
       params,
       signal,
@@ -142,14 +144,14 @@ export const operationsExceptionApi = {
   },
   async detail(id: string, signal?: AbortSignal) {
     const { data } = await apiClient.get<ApiResponse<unknown>>(
-      `/v1/operations/exceptions/${z.uuid().parse(id)}`,
+      `/v1/operations/exceptions/${exceptionId.parse(id)}`,
       { signal, silent: true },
     );
     return detail.parse(data);
   },
   async command(id: string, input: ExceptionCommand, signal?: AbortSignal) {
     const { data } = await apiClient.post<ApiResponse<unknown>>(
-      `/v1/operations/exceptions/${z.uuid().parse(id)}/${input.correction ? 'correction' : 'operations'}`,
+      `/v1/operations/exceptions/${exceptionId.parse(id)}/${input.correction ? 'correction' : 'operations'}`,
       input.correction
         ? {
             operationId: input.operationId,

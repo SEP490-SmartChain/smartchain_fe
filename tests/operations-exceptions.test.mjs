@@ -23,6 +23,7 @@ before(async () => {
 });
 after(async () => server?.close());
 const id = '00000000-0000-4000-8000-000000000001';
+const generatedExceptionId = '11111111-2222-c333-e444-555555555555';
 const operationId = '00000000-0000-4000-8000-000000000002';
 const row = {
   id,
@@ -101,16 +102,66 @@ test('mutation response must match the selected exception and pending operation'
   const original = client.post;
   const input = { operationId, expectedVersion: 1, kind: 'RETRY', note: 'Investigated' };
   client.post = async () => ({
-    data: { id, operationId, status: 'ASSIGNED', version: 2, outcome: 'QUEUED' },
+    data: {
+      id: generatedExceptionId,
+      operationId,
+      status: 'ASSIGNED',
+      version: 2,
+      outcome: 'QUEUED',
+    },
   });
   try {
-    assert.equal((await api.command(id, input)).outcome, 'QUEUED');
+    assert.equal((await api.command(generatedExceptionId, input)).outcome, 'QUEUED');
     client.post = async () => ({
-      data: { id, operationId: id, status: 'ASSIGNED', version: 2, outcome: 'QUEUED' },
+      data: {
+        id: generatedExceptionId,
+        operationId: id,
+        status: 'ASSIGNED',
+        version: 2,
+        outcome: 'QUEUED',
+      },
     });
-    await assert.rejects(api.command(id, input));
+    await assert.rejects(api.command(generatedExceptionId, input));
   } finally {
     client.post = original;
+  }
+});
+test('list, cursor and detail accept exception IDs generated from database hashes', async () => {
+  const original = client.get;
+  const item = { ...row, id: generatedExceptionId, reasonCode: 'ALLOCATION_QUEUE_FAILED' };
+  const page = {
+    items: [row, item],
+    warehouses: [],
+    nextCursor: generatedExceptionId,
+    collection: { status: 'NOT_READY', queuesScanned: 0, checkedAt: null, lastSuccessAt: null },
+  };
+  const calls = [];
+  client.get = async (url, options) => {
+    calls.push({ url, options });
+    return {
+      data: url.endsWith(generatedExceptionId)
+        ? {
+            ...item,
+            operations: [],
+            assignees: [],
+            resolutionRef: null,
+            canRetry: false,
+            canResolve: false,
+            canCorrect: false,
+          }
+        : page,
+    };
+  };
+  try {
+    const filters = { status: 'OPEN', type: '', warehouseId: '' };
+    assert.deepEqual(await api.list(filters), page);
+    await api.list(filters, page.nextCursor);
+    assert.equal(calls[1].options.params.afterId, generatedExceptionId);
+    assert.equal((await api.detail(generatedExceptionId)).id, generatedExceptionId);
+    await assert.rejects(api.detail('invalid-exception-id'));
+    assert.equal(calls.length, 3);
+  } finally {
+    client.get = original;
   }
 });
 test('uncertain commands keep their original content/reference and scope changes erase investigation text', () => {
