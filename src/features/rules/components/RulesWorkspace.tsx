@@ -13,6 +13,7 @@ import {
   Power,
   RefreshCw,
   Trash2,
+  Warehouse,
 } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
@@ -22,6 +23,7 @@ import { Badge } from '@/components/Common/Badge/Badge';
 import { Button } from '@/components/Common/Button/Button';
 import { Card } from '@/components/Common/Card/Card';
 import { PageHeader } from '@/components/Common/PageHeader/PageHeader';
+import { Select } from '@/components/Common/Select/Select';
 import { Tabs } from '@/components/Common/Tabs/Tabs';
 import { useAccess } from '@/hooks/useAccess';
 import { cn } from '@/lib/utils';
@@ -39,7 +41,7 @@ import { ruleDisplayName } from '../lib/carrierLabels';
 import { moveRule } from '../lib/rulePriority';
 import { findDefaultCarrierRule } from '../lib/ruleSummary';
 
-import type { RuleKind, RuleRecord } from '../types/rule.types';
+import type { RuleKind, RuleRecord, RuleTarget } from '../types/rule.types';
 
 function ScopedRules() {
   const t = useTranslations('Rules');
@@ -71,12 +73,33 @@ function ScopedRules() {
   const [command, setCommand] = useState<Command | null>(null);
   const [serviceNames, setServiceNames] = useState<Record<string, string>>({});
   const [areServicesReady, setAreServicesReady] = useState(false);
+  const [warehouses, setWarehouses] = useState<RuleTarget[]>([]);
+  const [warehouseFilter, setWarehouseFilter] = useState<string>('ALL');
   useEffect(() => {
     setOrder(items);
   }, [items]);
   useEffect(() => {
     setKind(searchParams.get('kind') === 'CARRIER' ? 'CARRIER' : 'ALLOCATION');
   }, [searchParams]);
+  useEffect(() => {
+    const controller = new AbortController();
+    let active = true;
+    void (async () => {
+      const collected: RuleTarget[] = [];
+      let cursor: string | undefined;
+      for (let pageIndex = 0; pageIndex < 5; pageIndex += 1) {
+        const page = await ruleApi.targets('WAREHOUSE', cursor, controller.signal);
+        collected.push(...page.items);
+        if (!page.pagination.hasNext || !page.pagination.nextCursor) break;
+        cursor = page.pagination.nextCursor;
+      }
+      if (active) setWarehouses(collected);
+    })().catch(() => undefined);
+    return () => {
+      active = false;
+      controller.abort();
+    };
+  }, []);
   useEffect(() => {
     if (
       kind !== 'CARRIER' ||
@@ -108,12 +131,61 @@ function ScopedRules() {
   const defaultRule = kind === 'CARRIER' ? findDefaultCarrierRule(items) : null;
   const hasPendingDraft = items.some((r) => r.version > (r.publishedVersion ?? 0));
   const modalOpen = !!editor || !!history || !!command;
+  const warehouseNames = useMemo(
+    () => Object.fromEntries(warehouses.map((warehouse) => [warehouse.id, warehouse.name])),
+    [warehouses],
+  );
+  const warehouseFilterOptions = useMemo(() => {
+    const counts = new Map<string, number>();
+    let globalCount = 0;
+    for (const rule of order) {
+      if (!rule.warehouseId) {
+        globalCount += 1;
+      } else {
+        counts.set(rule.warehouseId, (counts.get(rule.warehouseId) ?? 0) + 1);
+      }
+    }
+    const opts = [{ value: 'ALL', label: t('allWarehouseFilter', { count: order.length }) }];
+    if (globalCount > 0) {
+      opts.push({ value: 'GLOBAL', label: t('globalRulesOption', { count: globalCount }) });
+    }
+    const seen = new Set<string>();
+    for (const warehouse of warehouses) {
+      seen.add(warehouse.id);
+      opts.push({
+        value: warehouse.id,
+        label: t('warehouseFilterOption', {
+          name: warehouse.name,
+          count: counts.get(warehouse.id) ?? 0,
+        }),
+      });
+    }
+    for (const [id, count] of counts.entries()) {
+      if (!seen.has(id)) {
+        opts.push({
+          value: id,
+          label: t('warehouseFilterOption', { name: id, count }),
+        });
+      }
+    }
+    return opts;
+  }, [order, warehouses, t]);
+  const visibleRules = useMemo(() => {
+    if (warehouseFilter === 'ALL') return order;
+    if (warehouseFilter === 'GLOBAL') return order.filter((rule) => !rule.warehouseId);
+    return order.filter((rule) => rule.warehouseId === warehouseFilter);
+  }, [order, warehouseFilter]);
+  const priorityIndexById = useMemo(
+    () => new Map(order.map((rule, index) => [rule.id, index])),
+    [order],
+  );
   const changeKind = (value: string) => {
     if (value !== 'ALLOCATION' && value !== 'CARRIER') return;
     setEditor(null);
     setHistory(null);
     setCommand(null);
     setOrder([]);
+    setWarehouseFilter('ALL');
     setKind(value);
     setSearchParams(value === 'CARRIER' ? { kind: 'CARRIER' } : {});
   };
@@ -214,166 +286,230 @@ function ScopedRules() {
             <p className="mt-2 text-sm text-[var(--sc-text-secondary)]">{t('emptyHint')}</p>
           </div>
         ) : (
-          <ol aria-label={t('title')} className="space-y-3">
-            {order.map((rule, index) => (
-              <li
-                key={rule.id}
-                id={`routing-rule-${rule.id}`}
-                className={cn(
-                  'rounded-2xl border border-l-4 border-[var(--sc-border-default)] bg-[var(--sc-bg-elevated)] p-4 transition-shadow duration-150 hover:shadow-[var(--sc-shadow-button)]',
-                  linkedRuleIds.has(rule.id) && 'ring-2 ring-[var(--sc-primary)]',
-                  rule.isEnabled
-                    ? 'border-l-[var(--sc-primary)]'
-                    : 'border-l-[var(--sc-border-strong)]',
-                )}
-                draggable={canOperate && !modalOpen && !isLoading}
-                onDragStart={(e) => e.dataTransfer.setData('text/plain', rule.id)}
-                onDragOver={(e) => {
-                  if (canOperate && !modalOpen) e.preventDefault();
-                }}
-                onDrop={(e) => {
-                  e.preventDefault();
-                  moved(e.dataTransfer.getData('text/plain'), rule.id);
-                }}
-              >
-                <div className="flex flex-wrap items-start gap-4">
-                  <div className="flex items-center gap-1">
-                    {canOperate && (
-                      <GripVertical
-                        size={18}
-                        className="cursor-grab text-[var(--sc-text-tertiary)]"
-                        aria-hidden="true"
-                      />
-                    )}
-                    <span
-                      className="inline-flex h-9 min-w-9 items-center justify-center rounded-lg bg-[var(--sc-primary-lighter)] px-2 text-sm font-semibold tabular-nums text-[var(--sc-primary-dark)]"
-                      title={t('priorityValue', { priority: rule.priority })}
-                    >
-                      {index + 1}
-                    </span>
-                    {canOperate && (
-                      <div className="flex flex-col">
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="h-6 px-1.5"
-                          aria-label={t('moveRuleUp', { name: ruleDisplayName(rule) })}
-                          disabled={index === 0 || modalOpen}
-                          onClick={() => {
-                            const previous = order[index - 1];
-                            if (previous) moved(rule.id, previous.id);
-                          }}
-                        >
-                          <ArrowUp size={14} />
-                        </Button>
-                        <Button
-                          size="sm"
-                          variant="ghost"
-                          className="h-6 px-1.5"
-                          aria-label={t('moveRuleDown', { name: ruleDisplayName(rule) })}
-                          disabled={index === order.length - 1 || modalOpen}
-                          onClick={() => {
-                            const next = order[index + 1];
-                            if (next) moved(rule.id, next.id);
-                          }}
-                        >
-                          <ArrowDown size={14} />
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                  <div className="min-w-64 flex-1 space-y-3">
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                      <strong className="text-[15px]">{ruleDisplayName(rule)}</strong>
-                      <Badge
-                        status={rule.isEnabled ? 'success' : 'default'}
-                        label={t(rule.isEnabled ? 'statusOn' : 'statusOff')}
-                      />
-                      {rule.id === defaultRule?.id && (
-                        <Badge status="info" label={t('defaultRule')} />
-                      )}
-                      {linkedRuleIds.has(rule.id) && (
-                        <Badge status="info" label={t('fromProposal')} />
-                      )}
-                      {rule.publishedVersion !== null && rule.version > rule.publishedVersion && (
-                        <Badge status="warning" label={t('draftChanges')} />
-                      )}
-                      <span className="text-xs text-[var(--sc-text-secondary)]">
-                        {rule.warehouseId ? t('warehouseScope') : t('allWarehouses')}
-                        {rule.exceptionTenantId ? ` · ${t('sellerSpecific')}` : ''}
-                      </span>
-                    </div>
-                    <RuleSentence
-                      condition={rule.condition}
-                      action={rule.action}
-                      serviceNames={serviceNames}
-                      areServicesReady={areServicesReady}
+          <div className="space-y-3">
+            {warehouseFilterOptions.length > 1 && (
+              <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--sc-border-default)] bg-[var(--sc-bg-secondary)] px-4 py-2.5">
+                <div className="flex items-center gap-2 text-sm font-medium text-[var(--sc-text-primary)]">
+                  <Warehouse size={16} aria-hidden="true" className="text-[var(--sc-primary)]" />
+                  <label htmlFor="rules-warehouse-filter">{t('warehouseFilterLabel')}</label>
+                </div>
+                <div className="flex items-center gap-2">
+                  <div className="w-64 max-w-full">
+                    <Select
+                      id="rules-warehouse-filter"
+                      aria-label={t('warehouseFilterLabel')}
+                      value={warehouseFilter}
+                      onChange={(event) => setWarehouseFilter(event.target.value)}
+                      options={warehouseFilterOptions}
+                      isPlaceholderDisabled
+                      placeholder={t('warehouseFilterLabel')}
+                      disabled={modalOpen}
+                      className="h-9 text-sm leading-[34px]"
                     />
                   </div>
-                  <div className="flex flex-wrap items-center justify-end gap-1.5">
-                    {canOperate &&
-                      (!rule.isEnabled || rule.version > (rule.publishedVersion ?? 0)) && (
-                        <Button
-                          size="sm"
-                          disabled={modalOpen || dirty}
-                          onClick={() => setCommand({ operation: 'publish', rule })}
-                        >
-                          {t('publish')}
-                        </Button>
-                      )}
-                    {canOperate && (
-                      <Button
-                        size="sm"
-                        variant="soft"
-                        disabled={modalOpen || dirty}
-                        onClick={() => setEditor({ rule })}
-                      >
-                        {t('edit')}
-                      </Button>
-                    )}
-                    <span
-                      aria-hidden="true"
-                      className="mx-1 h-5 w-px bg-[var(--sc-border-default)]"
-                    />
+                  {warehouseFilter !== 'ALL' && (
                     <Button
                       size="sm"
                       variant="ghost"
-                      title={t('history')}
-                      aria-label={`${t('history')}: ${ruleDisplayName(rule)}`}
-                      disabled={modalOpen || dirty}
-                      onClick={() => setHistory(rule)}
+                      onClick={() => setWarehouseFilter('ALL')}
+                      disabled={modalOpen}
                     >
-                      <History size={16} />
+                      {t('clearWarehouseFilter')}
                     </Button>
-                    {canOperate && rule.isEnabled && (
-                      <Button
-                        size="sm"
-                        variant="ghost"
-                        title={t('disable')}
-                        aria-label={`${t('disable')}: ${ruleDisplayName(rule)}`}
-                        disabled={modalOpen || dirty}
-                        onClick={() => setCommand({ operation: 'disable', rule })}
-                      >
-                        <Power size={16} />
-                      </Button>
-                    )}
-                    {canOperate && (
-                      <Button
-                        size="sm"
-                        variant="softDanger"
-                        title={t('delete')}
-                        aria-label={`${t('delete')}: ${ruleDisplayName(rule)}`}
-                        disabled={modalOpen || dirty}
-                        onClick={() => setCommand({ operation: 'delete', rule })}
-                      >
-                        <Trash2 size={16} />
-                      </Button>
-                    )}
-                  </div>
+                  )}
                 </div>
-              </li>
-            ))}
-          </ol>
+              </div>
+            )}
+            {visibleRules.length === 0 ? (
+              <div className="rounded-2xl border border-[var(--sc-border-default)] bg-[var(--sc-bg-elevated)] p-10 text-center">
+                <p className="text-sm text-[var(--sc-text-secondary)]">{t('filteredEmpty')}</p>
+                <Button
+                  size="sm"
+                  variant="outline"
+                  className="mt-3"
+                  onClick={() => setWarehouseFilter('ALL')}
+                >
+                  {t('clearWarehouseFilter')}
+                </Button>
+              </div>
+            ) : (
+              <ol aria-label={t('title')} className="space-y-3">
+                {visibleRules.map((rule, index) => {
+                  const priorityIndex = priorityIndexById.get(rule.id) ?? index;
+                  const warehouseLabel = rule.warehouseId
+                    ? warehouseNames[rule.warehouseId]
+                      ? t('warehouseBadge', { name: warehouseNames[rule.warehouseId] })
+                      : t('warehouseScope')
+                    : t('allWarehouses');
+                  return (
+                    <li
+                      key={rule.id}
+                      id={`routing-rule-${rule.id}`}
+                      className={cn(
+                        'rounded-2xl border border-l-4 border-[var(--sc-border-default)] bg-[var(--sc-bg-elevated)] p-4 transition-shadow duration-150 hover:shadow-[var(--sc-shadow-button)]',
+                        linkedRuleIds.has(rule.id) && 'ring-2 ring-[var(--sc-primary)]',
+                        rule.isEnabled
+                          ? 'border-l-[var(--sc-primary)]'
+                          : 'border-l-[var(--sc-border-strong)]',
+                      )}
+                      draggable={canOperate && !modalOpen && !isLoading}
+                      onDragStart={(e) => e.dataTransfer.setData('text/plain', rule.id)}
+                      onDragOver={(e) => {
+                        if (canOperate && !modalOpen) e.preventDefault();
+                      }}
+                      onDrop={(e) => {
+                        e.preventDefault();
+                        moved(e.dataTransfer.getData('text/plain'), rule.id);
+                      }}
+                    >
+                      <div className="flex flex-wrap items-start gap-4">
+                        <div className="flex items-center gap-1">
+                          {canOperate && (
+                            <GripVertical
+                              size={18}
+                              className="cursor-grab text-[var(--sc-text-tertiary)]"
+                              aria-hidden="true"
+                            />
+                          )}
+                          <span
+                            className="inline-flex h-9 min-w-9 items-center justify-center rounded-lg bg-[var(--sc-primary-lighter)] px-2 text-sm font-semibold tabular-nums text-[var(--sc-primary-dark)]"
+                            title={t('priorityValue', { priority: rule.priority })}
+                          >
+                            {priorityIndex + 1}
+                          </span>
+                          {canOperate && (
+                            <div className="flex flex-col">
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-6 px-1.5"
+                                aria-label={t('moveRuleUp', { name: ruleDisplayName(rule) })}
+                                disabled={index === 0 || modalOpen}
+                                onClick={() => {
+                                  const previous = visibleRules[index - 1];
+                                  if (previous) moved(rule.id, previous.id);
+                                }}
+                              >
+                                <ArrowUp size={14} />
+                              </Button>
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                className="h-6 px-1.5"
+                                aria-label={t('moveRuleDown', { name: ruleDisplayName(rule) })}
+                                disabled={index === visibleRules.length - 1 || modalOpen}
+                                onClick={() => {
+                                  const next = visibleRules[index + 1];
+                                  if (next) moved(rule.id, next.id);
+                                }}
+                              >
+                                <ArrowDown size={14} />
+                              </Button>
+                            </div>
+                          )}
+                        </div>
+                        <div className="min-w-64 flex-1 space-y-3">
+                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1.5">
+                            <strong className="text-[15px]">{ruleDisplayName(rule)}</strong>
+                            <Badge
+                              status={rule.isEnabled ? 'success' : 'default'}
+                              label={t(rule.isEnabled ? 'statusOn' : 'statusOff')}
+                            />
+                            <Badge
+                              status={rule.warehouseId ? 'info' : 'default'}
+                              variant="outline"
+                              label={warehouseLabel}
+                            />
+                            {rule.id === defaultRule?.id && (
+                              <Badge status="info" label={t('defaultRule')} />
+                            )}
+                            {linkedRuleIds.has(rule.id) && (
+                              <Badge status="info" label={t('fromProposal')} />
+                            )}
+                            {rule.publishedVersion !== null &&
+                              rule.version > rule.publishedVersion && (
+                                <Badge status="warning" label={t('draftChanges')} />
+                              )}
+                            {rule.exceptionTenantId && (
+                              <span className="text-xs text-[var(--sc-text-secondary)]">
+                                {t('sellerSpecific')}
+                              </span>
+                            )}
+                          </div>
+                          <RuleSentence
+                            condition={rule.condition}
+                            action={rule.action}
+                            serviceNames={serviceNames}
+                            areServicesReady={areServicesReady}
+                          />
+                        </div>
+                        <div className="flex flex-wrap items-center justify-end gap-1.5">
+                          {canOperate &&
+                            (!rule.isEnabled || rule.version > (rule.publishedVersion ?? 0)) && (
+                              <Button
+                                size="sm"
+                                disabled={modalOpen || dirty}
+                                onClick={() => setCommand({ operation: 'publish', rule })}
+                              >
+                                {t('publish')}
+                              </Button>
+                            )}
+                          {canOperate && (
+                            <Button
+                              size="sm"
+                              variant="soft"
+                              disabled={modalOpen || dirty}
+                              onClick={() => setEditor({ rule })}
+                            >
+                              {t('edit')}
+                            </Button>
+                          )}
+                          <span
+                            aria-hidden="true"
+                            className="mx-1 h-5 w-px bg-[var(--sc-border-default)]"
+                          />
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            title={t('history')}
+                            aria-label={`${t('history')}: ${ruleDisplayName(rule)}`}
+                            disabled={modalOpen || dirty}
+                            onClick={() => setHistory(rule)}
+                          >
+                            <History size={16} />
+                          </Button>
+                          {canOperate && rule.isEnabled && (
+                            <Button
+                              size="sm"
+                              variant="ghost"
+                              title={t('disable')}
+                              aria-label={`${t('disable')}: ${ruleDisplayName(rule)}`}
+                              disabled={modalOpen || dirty}
+                              onClick={() => setCommand({ operation: 'disable', rule })}
+                            >
+                              <Power size={16} />
+                            </Button>
+                          )}
+                          {canOperate && (
+                            <Button
+                              size="sm"
+                              variant="softDanger"
+                              title={t('delete')}
+                              aria-label={`${t('delete')}: ${ruleDisplayName(rule)}`}
+                              disabled={modalOpen || dirty}
+                              onClick={() => setCommand({ operation: 'delete', rule })}
+                            >
+                              <Trash2 size={16} />
+                            </Button>
+                          )}
+                        </div>
+                      </div>
+                    </li>
+                  );
+                })}
+              </ol>
+            )}
+          </div>
         )}
         <details className="group mt-4 rounded-2xl border border-[var(--sc-border-default)] bg-[var(--sc-bg-elevated)]">
           <summary className="flex cursor-pointer list-none items-center gap-2 rounded-2xl p-4 text-sm font-semibold focus-visible:outline-2 focus-visible:outline-[var(--sc-primary)]">
@@ -394,6 +530,9 @@ function ScopedRules() {
         <RuleEditor
           rule={editor.rule}
           kind={kind}
+          defaultWarehouseId={
+            warehouseFilter !== 'ALL' && warehouseFilter !== 'GLOBAL' ? warehouseFilter : undefined
+          }
           nextPriority={items.reduce((max, r) => Math.max(max, r.priority), -1) + 1}
           onClose={() => setEditor(null)}
           onSaved={saved}

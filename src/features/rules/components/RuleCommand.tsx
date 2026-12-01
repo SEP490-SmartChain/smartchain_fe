@@ -97,6 +97,7 @@ export function RuleCommand({
           </Alert>
         )}
         <Input
+          isRequired
           label={t('reason')}
           {...register('reason')}
           error={errors.reason?.message}
