@@ -21,6 +21,7 @@ import { Card } from '@/components/Common/Card/Card';
 import DataTable, { type ColumnDef } from '@/components/Common/DataTable/DataTable';
 import { Input } from '@/components/Common/Input/Input';
 import { PageHeader } from '@/components/Common/PageHeader/PageHeader';
+import { useRealtimeSync } from '@/features/realtime-notifications';
 import { useAccess } from '@/hooks/useAccess';
 import { useAuthStore } from '@/stores/authStore';
 
@@ -59,6 +60,14 @@ export function TenantDirectory() {
   const [openContract, setOpenContract] = useState(false);
   const [statusModalTenant, setStatusModalTenant] = useState<TenantSummary | null>(null);
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
+
+  useRealtimeSync(['commercial.onboarding'], () => {
+    refetch();
+  });
+
+  const pendingActivationCount = tenants.filter(
+    (item) => item.serviceStatus === 'PENDING_ACTIVATION',
+  ).length;
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -440,7 +449,7 @@ export function TenantDirectory() {
             </div>
             <Button
               size="sm"
-              variant="outline"
+              variant={query.serviceStatus === 'PENDING_ACTIVATION' ? 'primary' : 'outline'}
               aria-pressed={query.serviceStatus === 'PENDING_ACTIVATION'}
               onClick={() =>
                 setQuery((current) => ({
@@ -452,6 +461,11 @@ export function TenantDirectory() {
               }
             >
               {t('serviceStatus.PENDING_ACTIVATION')}
+              {pendingActivationCount > 0 && (
+                <span className="ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-[var(--sc-warning-bg)] px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-[var(--sc-warning-dark)]">
+                  {pendingActivationCount}
+                </span>
+              )}
             </Button>
 
             {/* Status Filter */}

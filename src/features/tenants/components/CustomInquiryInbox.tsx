@@ -7,6 +7,7 @@ import { Alert } from '@/components/Common/Alert/Alert';
 import { Badge } from '@/components/Common/Badge/Badge';
 import { Button } from '@/components/Common/Button/Button';
 import { Card } from '@/components/Common/Card/Card';
+import { useRealtimeSync } from '@/features/realtime-notifications';
 import { useAuthStore } from '@/stores/authStore';
 
 import { commercialApi } from '../api/commercialApi';
@@ -35,12 +36,28 @@ export function CustomInquiryInbox({ onSelect }: { onSelect: (id: string) => voi
     return () => abort.abort();
   }, [cursor, refresh, revision]);
 
+  useRealtimeSync(['commercial.onboarding'], () => {
+    setCursor(undefined);
+    setRefresh((value) => value + 1);
+  });
+
+  const pendingCount = result?.sellers.length ?? 0;
+
   return (
-    <Card className="space-y-3" padding="sm">
+    <Card
+      className={`space-y-3 ${pendingCount > 0 ? 'border-[var(--sc-warning-border)]' : ''}`}
+      padding="sm"
+    >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="flex items-center gap-2 !text-base !font-semibold">
           <Inbox size={18} aria-hidden="true" className="text-[var(--sc-primary)]" />
           {t('customInbox')}
+          {pendingCount > 0 && (
+            <Badge
+              status="warning"
+              label={result?.nextCursor ? `${pendingCount}+` : String(pendingCount)}
+            />
+          )}
         </h2>
         <Button
           variant="ghost"
