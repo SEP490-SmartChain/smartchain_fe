@@ -82,6 +82,7 @@ export function SettlementRemittancesModal({ batchId, onClose, onChanged }: Prop
     setSaved(false);
     try {
       if (values.source !== 'MANUAL') return;
+      // The API owns the fallback when evidence is blank or too short; do not duplicate it here.
       await carrierSettlementApi.linkRemittance(
         batchId,
         {

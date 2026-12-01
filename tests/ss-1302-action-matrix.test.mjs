@@ -103,6 +103,7 @@ const expected = {
     'SELLER_OWNER',
     'SELLER_STAFF',
   ],
+  'shipments.amounts.view': ['ORCA_ADMIN', 'OPS_DISPATCHER', 'SELLER_OWNER'],
   'shipments.operate': ['OPS_DISPATCHER', 'WAREHOUSE_MANAGER', 'WAREHOUSE_STAFF'],
   'shipments.label.download': ['ORCA_ADMIN', 'OPS_DISPATCHER'],
   'shipments.cancel': ['ORCA_ADMIN', 'OPS_DISPATCHER'],

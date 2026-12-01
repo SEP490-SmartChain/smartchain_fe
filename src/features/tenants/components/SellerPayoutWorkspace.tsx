@@ -418,9 +418,18 @@ function SellerMoney({
                       </p>
                     </div>
                     <div className="flex items-center gap-3">
-                      <span className="text-base font-semibold tabular-nums text-[var(--sc-text-primary)]">
-                        {money(row.approvedAmountVnd ?? row.eligibleAmountVnd)}
-                      </span>
+                      <div className="text-right">
+                        <div className="text-base font-semibold tabular-nums text-[var(--sc-text-primary)]">
+                          {t('payoutShort')}:{' '}
+                          {money(row.approvedAmountVnd ?? row.eligibleAmountVnd)}
+                        </div>
+                        {BigInt(row.approvedAmountVnd ?? row.eligibleAmountVnd) <= BigInt(0) &&
+                          BigInt(row.closingBalanceVnd) < BigInt(0) && (
+                            <div className="text-xs tabular-nums text-[var(--sc-text-secondary)]">
+                              {t('closingShort')}: {money(row.closingBalanceVnd)}
+                            </div>
+                          )}
+                      </div>
                       <Button size="sm" variant="outline" onClick={() => setSelected(row.id)}>
                         {t('detail')}
                       </Button>
