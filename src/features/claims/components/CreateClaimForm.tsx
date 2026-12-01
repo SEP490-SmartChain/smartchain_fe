@@ -7,7 +7,10 @@ import { useTranslations } from 'next-intl';
 import { z } from 'zod';
 
 import { Alert, Button, Input, Select } from '@/components/Common';
+import Modal from '@/components/Common/Modal/Modal';
+import { useAccess } from '@/hooks/useAccess';
 import { notifyInvalidForm } from '@/lib/errorNotifications';
+import { createUuid } from '@/lib/uuid';
 import { ApiError } from '@/services/apiClient';
 
 import { getPendingClaim, retryClaimCommand, sendClaimCommand } from '../api/claimCommands';
@@ -25,13 +28,16 @@ type Values = z.infer<typeof schema>;
 export function CreateClaimForm({
   scope,
   signal,
+  onClose,
   onCreated,
 }: {
   scope: ClaimScope;
   signal: AbortSignal;
+  onClose: () => void;
   onCreated: (id: string) => void;
 }) {
   const t = useTranslations('Claims');
+  const { can } = useAccess();
   const [sources, setSources] = useState<ClaimSource[]>([]),
     [search, setSearch] = useState(''),
     [filter, setFilter] = useState(''),
@@ -40,6 +46,7 @@ export function CreateClaimForm({
     [loading, setLoading] = useState(true),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
+    [files, setFiles] = useState<File[]>([]),
     [pending, setPending] = useState(() => getPendingClaim('create', 'new', scope));
   const restore = pending?.kind === 'create' ? pending.input : undefined;
   const pageRequest = useRef<AbortController | null>(null);
@@ -144,7 +151,19 @@ export function CreateClaimForm({
           },
           signal,
         );
-        if (!signal.aborted) onCreated(result.id);
+        if (!signal.aborted) {
+          if (files.length > 0 && can('claims.evidence.add')) {
+            for (const file of files) {
+              try {
+                const fresh = await claimsApi.get(result.id, scope, signal);
+                await claimsApi.upload(result.id, fresh.version, file, createUuid(), scope, signal);
+              } catch {
+                // Keep the created claim and let the user retry/inspect any failed photo on detail view.
+              }
+            }
+          }
+          if (!signal.aborted) onCreated(result.id);
+        }
       } catch (e) {
         if (!signal.aborted) {
           fail(e);
@@ -173,161 +192,207 @@ export function CreateClaimForm({
     }
   };
   return (
-    <section className="sc-card space-y-5 p-5" aria-label={t('newClaim')}>
-      <h2 className="text-lg font-semibold">{t('newClaim')}</h2>
-      {error && !pending && <Alert variant="error">{error}</Alert>}
-      {pending && (
-        <Alert variant="warning">
-          <p>{t('pendingRequest')}</p>
-          <Button type="button" onClick={() => void retry()} isLoading={busy}>
-            {t('retrySame')}
-          </Button>
-        </Alert>
-      )}
-      <form onSubmit={submit} className="space-y-4">
-        <fieldset disabled={busy || Boolean(pending)} className="space-y-4">
-          <div className="flex items-end gap-3">
-            <Input
-              label={t('searchParcel')}
-              value={search}
-              onChange={(e) => setSearch(e.target.value)}
-              onKeyDown={(e) => {
-                if (e.key === 'Enter') {
-                  e.preventDefault();
-                  searchSources();
-                }
-              }}
-              maxLength={100}
-            />
-            <Button type="button" variant="secondary" onClick={searchSources}>
-              {t('search')}
+    <Modal
+      isOpen
+      title={t('newClaim')}
+      onClose={() => {
+        if (!busy) onClose();
+      }}
+      width="680px"
+    >
+      <div className="space-y-4">
+        {error && !pending && <Alert variant="error">{error}</Alert>}
+        {pending && (
+          <Alert variant="warning">
+            <p>{t('pendingRequest')}</p>
+            <Button type="button" onClick={() => void retry()} isLoading={busy}>
+              {t('retrySame')}
             </Button>
-          </div>
-          {!loading && !error && !pending && searchVersion > 0 && (
-            <p role="status" className="text-sm text-[var(--sc-text-secondary)]">
-              {t(
-                soleSource && selected?.fulfillmentItemId === soleSource.fulfillmentItemId
-                  ? 'searchSelected'
-                  : cursor
-                    ? 'searchMore'
-                    : eligibleCount > 0
-                      ? 'searchChoose'
-                      : 'noSources',
-                { count: eligibleCount },
-              )}
-            </p>
-          )}
-          <Select
-            label={t('parcelItem')}
-            placeholder={loading ? t('loading') : t('chooseParcel')}
-            options={sources.map((s) => ({
-              value: s.fulfillmentItemId,
-              label: `${s.orderReference} · #${s.sequenceNo} · ${s.sku ?? s.productName ?? t('item')} · ${t('remaining', { qty: s.remainingQty })}`,
-              disabled: s.remainingQty === 0,
-            }))}
-            {...sourceField}
-            onChange={(event) => {
-              if (event.target.value !== form.getValues('fulfillmentItemId')) {
-                form.resetField('declaredCostVnd', { defaultValue: '' });
-                form.resetField('affectedQty', { defaultValue: 1 });
-              }
-              void sourceField.onChange(event);
-            }}
-            error={form.formState.errors.fulfillmentItemId ? t('required') : undefined}
-          />
-          {cursor && (
-            <Button
-              type="button"
-              variant="ghost"
-              onClick={() => {
-                const current = pageRequest.current;
-                if (!current || current.signal.aborted) return;
-                void claimsApi
-                  .sources(scope, current.signal, filter, cursor)
-                  .then((page) => {
-                    if (!current.signal.aborted) {
-                      setSources((old) => [
-                        ...old,
-                        ...page.items.filter(
-                          (item) =>
-                            !old.some((o) => o.fulfillmentItemId === item.fulfillmentItemId),
-                        ),
-                      ]);
-                      setCursor(page.nextCursor);
-                    }
-                  })
-                  .catch((e) => {
-                    if (!current.signal.aborted) fail(e);
-                  });
-              }}
-            >
-              {t('loadMore')}
-            </Button>
-          )}
-          {!loading && !error && searchVersion === 0 && sources.length === 0 && (
-            <p className="text-sm text-[var(--sc-text-secondary)]">{t('noSources')}</p>
-          )}
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Input
-              type="number"
-              min={1}
-              max={selected?.remainingQty ?? 2147483647}
-              label={t('affectedQty')}
-              {...form.register('affectedQty', { valueAsNumber: true })}
-              error={form.formState.errors.affectedQty ? t('invalidQuantity') : undefined}
-            />
+          </Alert>
+        )}
+        <form onSubmit={submit} className="space-y-4">
+          <fieldset disabled={busy || Boolean(pending)} className="space-y-4">
+            <div className="flex items-end gap-3">
+              <Input
+                label={t('searchParcel')}
+                placeholder={t('searchParcelPlaceholder')}
+                value={search}
+                onChange={(e) => setSearch(e.target.value)}
+                onKeyDown={(e) => {
+                  if (e.key === 'Enter') {
+                    e.preventDefault();
+                    searchSources();
+                  }
+                }}
+                maxLength={100}
+              />
+              <Button type="button" variant="secondary" onClick={searchSources}>
+                {t('search')}
+              </Button>
+            </div>
+            {!loading && !error && !pending && searchVersion > 0 && (
+              <p role="status" className="text-sm text-[var(--sc-text-secondary)]">
+                {t(
+                  soleSource && selected?.fulfillmentItemId === soleSource.fulfillmentItemId
+                    ? 'searchSelected'
+                    : cursor
+                      ? 'searchMore'
+                      : eligibleCount > 0
+                        ? 'searchChoose'
+                        : 'noSources',
+                  { count: eligibleCount },
+                )}
+              </p>
+            )}
             <Select
-              label={t('incident')}
-              options={[
-                { value: 'DAMAGED', label: t('incidents.DAMAGED') },
-                { value: 'LOST', label: t('incidents.LOST') },
-              ]}
-              {...form.register('incidentType')}
-              error={form.formState.errors?.incidentType?.message}
+              label={t('parcelItem')}
+              placeholder={loading ? t('loading') : t('chooseParcel')}
+              options={sources.map((s) => ({
+                value: s.fulfillmentItemId,
+                label: `${s.orderReference} · #${s.sequenceNo} · ${s.sku ?? s.productName ?? t('item')} · ${t('remaining', { qty: s.remainingQty })}`,
+                disabled: s.remainingQty === 0,
+              }))}
+              {...sourceField}
+              onChange={(event) => {
+                if (event.target.value !== form.getValues('fulfillmentItemId')) {
+                  form.resetField('declaredCostVnd', { defaultValue: '' });
+                  form.resetField('affectedQty', { defaultValue: 1 });
+                }
+                void sourceField.onChange(event);
+              }}
+              error={form.formState.errors.fulfillmentItemId ? t('required') : undefined}
             />
-          </div>
-          {selected?.declaredCostVnd !== null && selected ? (
-            <Input
-              key="snapshot-cost"
-              label={t('declaredCost')}
-              value={selected.declaredCostVnd ?? ''}
-              readOnly
-              helperText={t('source.ORDER_SNAPSHOT')}
-            />
-          ) : (
-            <Input
-              key="declared-cost"
-              label={t('declaredCost')}
-              inputMode="numeric"
-              {...form.register('declaredCostVnd')}
-              error={form.formState.errors.declaredCostVnd ? t('wholeVnd') : undefined}
-              helperText={t('manualCostReview')}
-            />
-          )}
-          <label className="block text-sm font-medium">
-            {t('description')}
-            <textarea
-              rows={4}
-              maxLength={2000}
-              className="mt-2 w-full rounded-lg border border-[var(--sc-border-default)] bg-[var(--sc-bg-surface)] p-3"
-              {...form.register('note')}
-            />
-          </label>
-          {form.formState.errors.note && (
-            <Alert variant="error" compact>
-              {t('noteLength')}
-            </Alert>
-          )}
-          <p className="text-sm text-[var(--sc-text-secondary)]">{t('createHint')}</p>
-          <Button
-            type="submit"
-            isLoading={busy}
-            disabled={loading || !selected || selected.remainingQty === 0}
-          >
-            {t('create')}
-          </Button>
-        </fieldset>
-      </form>
-    </section>
+            {cursor && (
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => {
+                  const current = pageRequest.current;
+                  if (!current || current.signal.aborted) return;
+                  void claimsApi
+                    .sources(scope, current.signal, filter, cursor)
+                    .then((page) => {
+                      if (!current.signal.aborted) {
+                        setSources((old) => [
+                          ...old,
+                          ...page.items.filter(
+                            (item) =>
+                              !old.some((o) => o.fulfillmentItemId === item.fulfillmentItemId),
+                          ),
+                        ]);
+                        setCursor(page.nextCursor);
+                      }
+                    })
+                    .catch((e) => {
+                      if (!current.signal.aborted) fail(e);
+                    });
+                }}
+              >
+                {t('loadMore')}
+              </Button>
+            )}
+            {!loading && !error && searchVersion === 0 && sources.length === 0 && (
+              <p className="text-sm text-[var(--sc-text-secondary)]">{t('noSources')}</p>
+            )}
+            <div className="grid gap-4 sm:grid-cols-2">
+              <Input
+                isRequired
+                type="number"
+                min={1}
+                max={selected?.remainingQty ?? 2147483647}
+                label={t('affectedQty')}
+                {...form.register('affectedQty', { valueAsNumber: true })}
+                error={form.formState.errors.affectedQty ? t('invalidQuantity') : undefined}
+              />
+              <Select
+                isRequired
+                label={t('incident')}
+                options={[
+                  { value: 'DAMAGED', label: t('incidents.DAMAGED') },
+                  { value: 'LOST', label: t('incidents.LOST') },
+                ]}
+                {...form.register('incidentType')}
+                error={form.formState.errors?.incidentType?.message}
+              />
+            </div>
+            {selected?.declaredCostVnd !== null && selected ? (
+              <Input
+                key="snapshot-cost"
+                label={t('declaredCost')}
+                value={selected.declaredCostVnd ?? ''}
+                readOnly
+                helperText={t('source.ORDER_SNAPSHOT')}
+              />
+            ) : (
+              <Input
+                isRequired
+                key="declared-cost"
+                label={t('declaredCost')}
+                inputMode="numeric"
+                {...form.register('declaredCostVnd')}
+                error={form.formState.errors.declaredCostVnd ? t('wholeVnd') : undefined}
+                helperText={t('manualCostReview')}
+              />
+            )}
+            <label className="block text-sm font-medium">
+              {t('description')}
+              <span aria-hidden="true" className="ml-1 text-[var(--sc-error)]">
+                *
+              </span>
+              <textarea
+                rows={4}
+                maxLength={2000}
+                className="mt-2 w-full rounded-lg border border-[var(--sc-border-default)] bg-[var(--sc-bg-surface)] p-3"
+                {...form.register('note')}
+              />
+            </label>
+            {form.formState.errors.note && (
+              <Alert variant="error" compact>
+                {t('noteLength')}
+              </Alert>
+            )}
+            {can('claims.evidence.add') && (
+              <div className="space-y-1.5">
+                <label
+                  htmlFor="create-claim-evidence"
+                  className="block text-sm font-medium text-[var(--sc-text-primary)]"
+                >
+                  {t('optionalEvidence')}
+                </label>
+                <input
+                  id="create-claim-evidence"
+                  type="file"
+                  accept="image/jpeg,image/png,image/webp"
+                  multiple
+                  onChange={(event) => {
+                    const picked = Array.from(event.target.files ?? []).slice(0, 10);
+                    setFiles(picked);
+                  }}
+                  className="block w-full rounded-lg border border-[var(--sc-border-default)] bg-[var(--sc-bg-surface)] px-3 py-2 text-sm file:mr-3 file:rounded-md file:border-0 file:bg-[var(--sc-primary-lighter)] file:px-3 file:py-1 file:text-xs file:font-medium file:text-[var(--sc-primary-dark)]"
+                />
+                <p className="text-xs text-[var(--sc-text-secondary)]">
+                  {files.length > 0
+                    ? files.map((file) => file.name).join(', ')
+                    : t('optionalEvidenceHint')}
+                </p>
+              </div>
+            )}
+            <p className="text-sm text-[var(--sc-text-secondary)]">{t('createHint')}</p>
+            <div className="flex justify-end gap-2 border-t border-[var(--sc-border-default)] pt-4">
+              <Button type="button" variant="outline" onClick={onClose} disabled={busy}>
+                {t('cancel')}
+              </Button>
+              <Button
+                type="submit"
+                isLoading={busy}
+                disabled={loading || !selected || selected.remainingQty === 0}
+              >
+                {t('create')}
+              </Button>
+            </div>
+          </fieldset>
+        </form>
+      </div>
+    </Modal>
   );
 }

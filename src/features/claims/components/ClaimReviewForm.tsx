@@ -226,6 +226,7 @@ export function ClaimReviewForm({
                 <Alert variant="info">{t('approvalHint')}</Alert>
                 {!ready && <Alert variant="warning">{t('investigationPending')}</Alert>}
                 <Select
+                  isRequired
                   label={t('decision')}
                   options={[
                     { value: 'REJECT', label: t('reject') },
@@ -242,6 +243,9 @@ export function ClaimReviewForm({
             )}
             <label className="block text-sm font-medium">
               {t('reviewNote')}
+              <span aria-hidden="true" className="ml-1 text-[var(--sc-error)]">
+                *
+              </span>
               <textarea
                 rows={3}
                 maxLength={2000}
