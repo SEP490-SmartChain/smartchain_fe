@@ -238,7 +238,7 @@ export function CarrierSettlementBatches() {
     setActionError(null);
     const revision = authRevision;
     try {
-      const blob = await carrierSettlementApi.exportXlsx(batch.id, true);
+      const blob = await carrierSettlementApi.exportXlsx(batch.id, false);
       if (revision !== useAuthStore.getState().revision) return;
       const url = URL.createObjectURL(blob);
       const link = document.createElement('a');

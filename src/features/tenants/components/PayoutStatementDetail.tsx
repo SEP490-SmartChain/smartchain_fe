@@ -394,6 +394,12 @@ export function PayoutStatementDetail({
                         </div>
                       ))}
                     </dl>
+                    {BigInt(row.eligibleAmountVnd) <= BigInt(0) &&
+                      BigInt(row.closingBalanceVnd) < BigInt(0) && (
+                        <p className="mb-0 mt-2.5 text-xs text-[var(--sc-text-secondary)]">
+                          {t('negativeBalanceOffsetHint')}
+                        </p>
+                      )}
                   </div>
                 )}
 

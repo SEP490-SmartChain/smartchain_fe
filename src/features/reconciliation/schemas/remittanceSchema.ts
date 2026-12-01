@@ -8,7 +8,7 @@ export const remittanceSchema = z.discriminatedUnion('source', [
     bankReference: z.string().trim().min(1).max(100),
     amountVnd: z.string().regex(/^[1-9]\d{0,17}$/),
     receivedAt: recordedLocalDateTimeSchema,
-    evidenceRef: z.string().trim().min(3).max(500),
+    evidenceRef: z.string().trim().max(500),
   }),
   z.object({ source: z.literal('SEPAY'), notificationId: z.string().uuid() }),
 ]);
