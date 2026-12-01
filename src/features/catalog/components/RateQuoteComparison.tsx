@@ -292,19 +292,33 @@ export function RateQuoteComparisonTable({
                                   />
                                 </span>
                               ) : null}
-                              <span className="mt-1 block text-xs text-[var(--sc-text-secondary)]">
-                                {cell.expectedDeliveryAt
-                                  ? t('quotesArrival', {
-                                      date: new Intl.DateTimeFormat(locale, {
-                                        day: '2-digit',
-                                        month: '2-digit',
-                                        year: 'numeric',
-                                        timeZone: 'Asia/Ho_Chi_Minh',
-                                      }).format(new Date(cell.expectedDeliveryAt)),
-                                    })
-                                  : cell.deliveryDays === null
-                                    ? t('quotesNoEta')
-                                    : t('quotesEta', { days: formatDays(cell.deliveryDays) })}
+                              <span
+                                className="mt-1 block text-xs text-[var(--sc-text-secondary)]"
+                                title={
+                                  cell.expectedDeliveryAt
+                                    ? t('quotesArrival', {
+                                        date: new Intl.DateTimeFormat(locale, {
+                                          day: '2-digit',
+                                          month: '2-digit',
+                                          year: 'numeric',
+                                          timeZone: 'Asia/Ho_Chi_Minh',
+                                        }).format(new Date(cell.expectedDeliveryAt)),
+                                      })
+                                    : undefined
+                                }
+                              >
+                                {cell.deliveryDays !== null
+                                  ? t('quotesEta', { days: formatDays(cell.deliveryDays) })
+                                  : cell.expectedDeliveryAt
+                                    ? t('quotesArrival', {
+                                        date: new Intl.DateTimeFormat(locale, {
+                                          day: '2-digit',
+                                          month: '2-digit',
+                                          year: 'numeric',
+                                          timeZone: 'Asia/Ho_Chi_Minh',
+                                        }).format(new Date(cell.expectedDeliveryAt)),
+                                      })
+                                    : t('quotesNoEta')}
                                 {cell.serviceId === fastest ? (
                                   <span className="ml-2 font-medium text-[var(--sc-success-dark)]">
                                     {t('quotesFastest')}

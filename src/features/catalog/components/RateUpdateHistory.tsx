@@ -52,7 +52,7 @@ export function RateUpdateHistory({ jobs }: RateUpdateHistoryProps) {
                     ? t('historyKindImport')
                     : t('historyKindQuote')}
                 </p>
-                {job.errorCode ? (
+                {job.status === 'FAILED' && job.errorCode ? (
                   <Alert variant="error" compact className="mt-1">
                     {t(`jobError_${jobErrorKey(job.errorCode)}`)}
                   </Alert>

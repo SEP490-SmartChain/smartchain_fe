@@ -102,7 +102,7 @@ export function RatePriceUpdateCard({
                           }`
                         : t('updateNever')}
                   </p>
-                  {job && (job.status === 'FAILED' || job.status === 'PARTIAL') && job.errorCode ? (
+                  {job && job.status === 'FAILED' && job.errorCode ? (
                     <Alert variant="error">{t(`jobError_${jobErrorKey(job.errorCode)}`)}</Alert>
                   ) : null}
                 </div>

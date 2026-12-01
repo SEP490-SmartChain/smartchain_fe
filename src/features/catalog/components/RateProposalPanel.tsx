@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
@@ -338,6 +338,9 @@ export function RateProposalPanel({ refreshToken = '' }: RateProposalPanelProps)
           <form className="mt-5 space-y-3" onSubmit={(event) => event.preventDefault()}>
             <label className="block text-sm font-medium" htmlFor="rate-proposal-note">
               {t('proposalNote')}
+              <span aria-hidden="true" className="ml-1 text-[var(--sc-error)]">
+                *
+              </span>
             </label>
             <textarea
               id="rate-proposal-note"
@@ -400,6 +403,98 @@ export function RateProposalPanel({ refreshToken = '' }: RateProposalPanelProps)
   };
 
   const serviceName = (id: string) => selected?.summary.serviceNames[id] ?? id.slice(0, 8);
+
+  const activeApprovedIds = useMemo(() => {
+    const seenObjectives = new Set<RateProposalObjective>();
+    const active = new Set<string>();
+    for (const proposal of proposals) {
+      if (proposal.status !== 'APPROVED') continue;
+      if (!seenObjectives.has(proposal.objective)) {
+        seenObjectives.add(proposal.objective);
+        active.add(proposal.id);
+      }
+    }
+    return active;
+  }, [proposals]);
+
+  const activeProposals = useMemo(
+    () =>
+      proposals.filter(
+        (proposal) => proposal.status === 'PENDING' || activeApprovedIds.has(proposal.id),
+      ),
+    [proposals, activeApprovedIds],
+  );
+
+  const historyProposals = useMemo(
+    () =>
+      proposals.filter(
+        (proposal) => proposal.status !== 'PENDING' && !activeApprovedIds.has(proposal.id),
+      ),
+    [proposals, activeApprovedIds],
+  );
+
+  const renderProposalCard = (proposal: RateProposalListItem) => {
+    const isActive = activeApprovedIds.has(proposal.id);
+    const isSuperseded = proposal.status === 'APPROVED' && !isActive;
+    const badgeStatus = isSuperseded ? 'default' : STATUS_TONE[proposal.status];
+    const badgeLabel = isActive
+      ? t('proposalActive')
+      : isSuperseded
+        ? t('proposalSuperseded')
+        : t(`proposalStatus${proposal.status}`);
+    return (
+      <div
+        key={proposal.id}
+        className="rounded-xl border border-[var(--sc-border-default)] bg-[var(--sc-bg-surface)] p-3"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-medium">{proposalTitle(proposal)}</span>
+              <Badge status={badgeStatus} label={badgeLabel} />
+              {proposal.isSample ? <Badge status="info" label={t('sampleLabel')} /> : null}
+            </div>
+            <p className="text-xs text-[var(--sc-text-secondary)]">
+              {t('proposalRules', { count: proposal.summary.rules })}
+              {' · '}
+              {proposal.expectedSavingPct === null
+                ? t('proposalNoSaving')
+                : t('proposalSaving', { value: proposal.expectedSavingPct.toFixed(2) })}
+              {' · '}
+              {new Date(proposal.createdAt).toLocaleString()}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            {proposal.status !== 'APPROVED' ? (
+              <Button
+                type="button"
+                size="sm"
+                variant="softDanger"
+                disabled={isBusy}
+                onClick={() => void handleDelete(proposal.id)}
+                onBlur={() => setConfirmDeleteId(null)}
+              >
+                {confirmDeleteId === proposal.id ? t('proposalDeleteConfirm') : t('proposalDelete')}
+              </Button>
+            ) : null}
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              aria-expanded={selected?.id === proposal.id}
+              aria-controls={`rate-proposal-detail-${proposal.id}`}
+              onClick={() => void handleSelect(proposal.id)}
+            >
+              {selected?.id === proposal.id ? t('proposalHideDetail') : t('proposalDetail')}
+            </Button>
+          </div>
+        </div>
+        {selected?.id === proposal.id ? (
+          <div id={`rate-proposal-detail-${proposal.id}`}>{renderDetail(selected)}</div>
+        ) : null}
+      </div>
+    );
+  };
 
   return (
     <div className="space-y-5">
@@ -499,61 +594,15 @@ export function RateProposalPanel({ refreshToken = '' }: RateProposalPanelProps)
           {!isLoading && proposals.length === 0 ? (
             <p className="text-sm text-[var(--sc-text-secondary)]">{t('proposalEmpty')}</p>
           ) : null}
-          {proposals.map((proposal) => (
-            <div
-              key={proposal.id}
-              className="rounded-xl border border-[var(--sc-border-default)] p-3"
-            >
-              <div className="flex flex-wrap items-center justify-between gap-3">
-                <div className="space-y-1">
-                  <div className="flex flex-wrap items-center gap-2">
-                    <span className="font-medium">{proposalTitle(proposal)}</span>
-                    <Badge
-                      status={STATUS_TONE[proposal.status]}
-                      label={t(`proposalStatus${proposal.status}`)}
-                    />
-                    {proposal.isSample ? <Badge status="info" label={t('sampleLabel')} /> : null}
-                  </div>
-                  <p className="text-xs text-[var(--sc-text-secondary)]">
-                    {t('proposalRules', { count: proposal.summary.rules })}
-                    {' · '}
-                    {proposal.expectedSavingPct === null
-                      ? t('proposalNoSaving')
-                      : t('proposalSaving', { value: proposal.expectedSavingPct.toFixed(2) })}
-                    {' · '}
-                    {new Date(proposal.createdAt).toLocaleString()}
-                  </p>
-                </div>
-                {proposal.status !== 'APPROVED' ? (
-                  <Button
-                    type="button"
-                    size="sm"
-                    variant="softDanger"
-                    disabled={isBusy}
-                    onClick={() => void handleDelete(proposal.id)}
-                    onBlur={() => setConfirmDeleteId(null)}
-                  >
-                    {confirmDeleteId === proposal.id
-                      ? t('proposalDeleteConfirm')
-                      : t('proposalDelete')}
-                  </Button>
-                ) : null}
-                <Button
-                  type="button"
-                  size="sm"
-                  variant="outline"
-                  aria-expanded={selected?.id === proposal.id}
-                  aria-controls={`rate-proposal-detail-${proposal.id}`}
-                  onClick={() => void handleSelect(proposal.id)}
-                >
-                  {selected?.id === proposal.id ? t('proposalHideDetail') : t('proposalDetail')}
-                </Button>
-              </div>
-              {selected?.id === proposal.id ? (
-                <div id={`rate-proposal-detail-${proposal.id}`}>{renderDetail(selected)}</div>
-              ) : null}
-            </div>
-          ))}
+          {activeProposals.map(renderProposalCard)}
+          {historyProposals.length > 0 ? (
+            <details className="rounded-xl border border-[var(--sc-border-default)] bg-[var(--sc-bg-secondary)] p-3">
+              <summary className="cursor-pointer text-sm font-medium text-[var(--sc-text-secondary)]">
+                {t('proposalHistory', { count: historyProposals.length })}
+              </summary>
+              <div className="mt-3 space-y-2">{historyProposals.map(renderProposalCard)}</div>
+            </details>
+          ) : null}
         </div>
       </Card>
     </div>
