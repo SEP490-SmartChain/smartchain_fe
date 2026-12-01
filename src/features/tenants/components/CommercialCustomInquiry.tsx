@@ -170,6 +170,7 @@ export function CommercialCustomInquiry() {
             className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end"
           >
             <Input
+              isRequired
               label={t('inquiryMessage')}
               error={form.formState.errors.message ? t('inquiryInvalid') : undefined}
               {...form.register('message')}

@@ -6,7 +6,6 @@ import { ArrowLeft, Mail, MailCheck } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 import { Alert, Button, Input } from '@/components/Common';
-
 import { notifyInvalidForm } from '@/lib/errorNotifications';
 
 import { usePasswordResetRequest } from '../hooks/usePasswordResetRequest';

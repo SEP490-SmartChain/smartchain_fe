@@ -1052,6 +1052,7 @@ function SignManifest({
         />
         <div className="space-y-1.5">
           <Input
+            isRequired
             label={t('handoverPhoto')}
             type="file"
             accept="image/jpeg,image/png,image/webp"
@@ -1309,6 +1310,7 @@ function PutbackForm({
       {error && <Alert variant="error">{error}</Alert>}
       {(['binCode', 'sku', 'lotCode'] as const).map((name) => (
         <Input
+          isRequired
           key={name}
           label={t(name)}
           {...form.register(name)}
@@ -1317,6 +1319,7 @@ function PutbackForm({
         />
       ))}
       <Input
+        isRequired
         label={t('actualQty')}
         type="number"
         min={1}

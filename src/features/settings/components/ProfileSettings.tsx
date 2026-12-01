@@ -401,6 +401,7 @@ export default function ProfileSettings({ children }: ProfileSettingsProps) {
           )}
           <div className="grid gap-2.5 sm:grid-cols-2 sm:gap-3.5">
             <Input
+              isRequired
               label={t('fullName')}
               value={fullNameInput}
               placeholder="Nguyễn Văn A"

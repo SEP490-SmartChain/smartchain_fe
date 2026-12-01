@@ -571,6 +571,7 @@ export function PayoutStatementDetail({
                       }
                     >
                       <Input
+                        isRequired
                         label={t('reason')}
                         {...(reasonTarget.disputeId
                           ? resolution.register('reason')
@@ -588,6 +589,7 @@ export function PayoutStatementDetail({
                       />
                       {reasonTarget.disputeId && (
                         <Input
+                          isRequired
                           label={t('adjustment')}
                           {...resolution.register('adjustmentVnd')}
                           error={
@@ -630,6 +632,7 @@ export function PayoutStatementDetail({
                     )}
                   >
                     <Input
+                      isRequired
                       label={t('bankReference')}
                       placeholder="VD: VCB-99887766"
                       {...transfer.register('bankReference')}
@@ -639,6 +642,7 @@ export function PayoutStatementDetail({
                       }
                     />
                     <Input
+                      isRequired
                       type="datetime-local"
                       label={t('transferredAt')}
                       value={localTransferTime}
@@ -665,6 +669,7 @@ export function PayoutStatementDetail({
                       }
                     />
                     <Input
+                      isRequired
                       type="file"
                       accept="application/pdf"
                       label={t('evidence')}

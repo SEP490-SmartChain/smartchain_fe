@@ -264,6 +264,7 @@ export function ReturnRequestForm({
           </div>
           <div className="grid gap-4 sm:grid-cols-[140px_1fr]">
             <Input
+              isRequired
               label={t('qty')}
               type="number"
               min={1}
@@ -271,6 +272,7 @@ export function ReturnRequestForm({
               error={errors.qty ? t('qtyInvalid') : undefined}
             />
             <Input
+              isRequired
               label={t('reason')}
               placeholder={t('reasonPlaceholder')}
               autoComplete="off"
@@ -296,6 +298,7 @@ export function ReturnRequestForm({
             <div className="grid gap-4 sm:grid-cols-2">
               {(['name', 'phone'] as const).map((key) => (
                 <Input
+                  isRequired
                   key={key}
                   label={t(key)}
                   {...register(key)}
@@ -305,6 +308,7 @@ export function ReturnRequestForm({
               ))}
             </div>
             <Input
+              isRequired
               label={t('address')}
               {...register('address')}
               error={errors.address ? t('addressInvalid') : undefined}

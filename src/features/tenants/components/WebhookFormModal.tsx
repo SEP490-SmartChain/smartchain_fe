@@ -8,7 +8,6 @@ import { useTranslations } from 'next-intl';
 
 import { Alert, Button, Checkbox, Input, Switch } from '@/components/Common';
 import Modal from '@/components/Common/Modal/Modal';
-
 import { notifyInvalidForm } from '@/lib/errorNotifications';
 
 import { createWebhookFormSchema, type CreateWebhookFormData } from '../schemas/webhook.schemas';

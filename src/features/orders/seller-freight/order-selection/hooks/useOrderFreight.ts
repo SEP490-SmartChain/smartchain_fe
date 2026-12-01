@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { OrderFreightClient, OrderLookupItem } from '../../shared';
 import { freightEstimateApi } from '../../lookup/api/freightEstimateApi';
 import {
   OrderFreightCoordinator,
@@ -12,6 +11,8 @@ import {
   toggleOrderSelection,
   toggleVisibleOrderSelection,
 } from '../model/orderSelectionState';
+
+import type { OrderFreightClient, OrderLookupItem } from '../../shared';
 
 export function useOrderFreight(options: {
   readonly scope: string;

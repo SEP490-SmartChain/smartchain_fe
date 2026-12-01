@@ -170,17 +170,20 @@ export function SettlementRemittancesModal({ batchId, onClose, onChanged }: Prop
           noValidate
         >
           <Input
+            isRequired
             label={t('reference')}
             {...register('bankReference')}
             error={'bankReference' in errors ? t('invalid') : undefined}
           />
           <Input
+            isRequired
             label={t('amount')}
             inputMode="numeric"
             {...register('amountVnd')}
             error={'amountVnd' in errors ? t('invalid') : undefined}
           />
           <Input
+            isRequired
             label={t('receivedAt')}
             type="datetime-local"
             {...register('receivedAt')}

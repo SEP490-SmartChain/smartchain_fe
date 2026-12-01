@@ -129,17 +129,20 @@ export function BankReceiptForm({
       {notice && <Alert variant="success">{notice}</Alert>}
       <div className="grid gap-4 md:grid-cols-2">
         <Input
+          isRequired
           label={t('bankReference')}
           error={invalid('bankReference')}
           {...form.register('bankReference')}
         />
         <Input
+          isRequired
           label={t('receivedAmount')}
           inputMode="numeric"
           error={invalid('amountVnd')}
           {...form.register('amountVnd')}
         />
         <Input
+          isRequired
           label={t('receivedAt')}
           type="datetime-local"
           max={localDateTimeInput(new Date())}
@@ -147,6 +150,7 @@ export function BankReceiptForm({
           {...form.register('receivedAt')}
         />
         <Input
+          isRequired
           label={t('bankPdf')}
           type="file"
           accept="application/pdf"

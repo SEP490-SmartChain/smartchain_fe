@@ -4,7 +4,6 @@ import { FileText, UploadCloud, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 import { Alert } from '@/components/Common/Alert/Alert';
-
 import { cn } from '@/lib/utils';
 
 export interface DropzoneProps {

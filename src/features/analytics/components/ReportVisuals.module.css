@@ -2,8 +2,8 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  gap: 24px;
-  padding: 8px 0 4px;
+  gap: 16px;
+  padding: 2px 0 0;
 }
 .heroCopy {
   min-width: 0;
@@ -12,37 +12,37 @@
   display: flex;
   align-items: center;
   gap: 8px;
-  margin: 0 0 12px;
+  margin: 0 0 6px;
   font-size: 10px;
   font-weight: 600;
   letter-spacing: 1.5px;
   color: var(--sc-primary);
 }
 .heroKicker svg {
-  padding: 5px;
+  padding: 4px;
   box-sizing: content-box;
   border-radius: 7px;
   background: var(--sc-primary-alpha-08);
 }
 .hero h1 {
   margin: 0;
-  font-size: 36px;
-  line-height: 1.2;
+  font-size: 28px;
+  line-height: 1.25;
   font-weight: 600;
   color: var(--sc-text-primary);
 }
 .heroCopy > p:last-child {
-  margin: 12px 0 0;
+  margin: 6px 0 0;
   max-width: 580px;
   font-size: 13px;
-  line-height: 1.7;
+  line-height: 1.55;
   color: var(--sc-text-secondary);
 }
 .heroMeta {
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 10px;
+  gap: 6px;
   flex-shrink: 0;
   color: var(--sc-text-secondary);
   font-size: 11px;
@@ -50,8 +50,8 @@
 .heroMeta strong {
   display: inline-flex;
   align-items: center;
-  gap: 9px;
-  padding: 11px 14px;
+  gap: 8px;
+  padding: 8px 12px;
   border: 1px solid var(--sc-border-default);
   border-radius: 10px;
   background: var(--sc-bg-surface);
@@ -72,8 +72,8 @@
   border-radius: 12px;
 }
 .reportTabs [role='tab'] {
-  min-height: 40px;
-  padding: 10px 15px;
+  min-height: 36px;
+  padding: 8px 13px;
   border-radius: 8px;
   color: var(--sc-text-secondary);
   font-size: 12px;
@@ -92,7 +92,7 @@
   color: var(--sc-bg-surface);
 }
 .toolbar {
-  padding: 18px 20px !important;
+  padding: 14px 18px !important;
   box-shadow: none;
 }
 .updatedAt {
@@ -108,7 +108,7 @@
 }
 .filterForm {
   border-top: 1px solid var(--sc-border-light);
-  padding-top: 16px;
+  padding-top: 12px;
 }
 .metrics {
   display: grid;

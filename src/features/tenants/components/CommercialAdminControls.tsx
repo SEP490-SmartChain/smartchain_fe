@@ -299,6 +299,7 @@ export function CommercialAdminControls({
             </p>
             <p className="break-all text-xs">ORCA-{request.id}</p>
             <Input
+              isRequired
               label={t('providerDocument')}
               error={reconcile.formState.errors.documentId ? t('invalid') : undefined}
               {...reconcile.register('documentId')}

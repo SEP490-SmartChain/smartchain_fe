@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+
 import { createPortal } from 'react-dom';
 
 import { useTranslations } from 'next-intl';
@@ -6,8 +7,8 @@ import QRCode from 'qrcode';
 
 import { Alert, Button, Checkbox, Input } from '@/components/Common';
 
-import { putawayApi, type PutawayTask } from '../api/putawayApi';
 import { InboundScanButton } from './InboundScanButton';
+import { putawayApi, type PutawayTask } from '../api/putawayApi';
 
 type Label = { title: string; src: string; productName?: string };
 

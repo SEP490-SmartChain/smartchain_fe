@@ -63,7 +63,8 @@ function InvoiceList({
     [cursor, setCursor] = useState<string | null>(null),
     [selected, setSelected] = useState<string | null>(initialId),
     [revision, setRevision] = useState(0),
-    [notice, setNotice] = useState<string | null>(null);
+    [notice, setNotice] = useState<string | null>(null),
+    [statusFilter, setStatusFilter] = useState<'ALL' | 'DUE' | 'OVERDUE' | 'PAID'>('ALL');
   const request = useRef<AbortController | null>(null);
   const closeForm = useForm<z.infer<typeof closeInvoicePeriodSchema>>({
     resolver: zodResolver(closeInvoicePeriodSchema),
@@ -106,7 +107,7 @@ function InvoiceList({
       new Date(`${value}T12:00:00Z`),
     );
   const formatPeriod = (periodKey: string) =>
-    periodKey.startsWith('INITIAL') ? t('kinds.ONBOARDING') : periodKey;
+    periodKey.startsWith('INITIAL') ? t('oneTimePeriod') : periodKey;
 
   const more = async () => {
     const current = request.current;
@@ -151,6 +152,15 @@ function InvoiceList({
     () => notifyInvalidForm(),
   );
 
+  const visibleItems = items.filter((item) => {
+    if (statusFilter === 'ALL') return true;
+    if (statusFilter === 'PAID') return item.paymentStatus === 'PAID';
+    if (statusFilter === 'OVERDUE') return item.paymentStatus === 'EXPIRED';
+    return (
+      item.documentStatus !== 'DRAFT' &&
+      (item.paymentStatus === 'UNPAID' || item.paymentStatus === 'PARTIAL')
+    );
+  });
   const totalAmount = items.reduce((sum, item) => sum + BigInt(item.totalVnd), BigInt(0));
   const outstandingAmount = items.reduce(
     (sum, item) => sum + BigInt(item.outstandingVnd),
@@ -257,6 +267,7 @@ function InvoiceList({
                 name="month"
                 render={({ field, fieldState }) => (
                   <MonthPicker
+                    required
                     label={t('closeMonth')}
                     placeholder={t('chooseMonth')}
                     value={field.value}
@@ -311,19 +322,51 @@ function InvoiceList({
               <p className="mb-0 mt-0.5 text-xs text-[var(--sc-text-secondary)]">{t('listHelp')}</p>
             )}
           </div>
-          {compact && (
-            <Button
-              variant="outline"
-              size="sm"
-              disabled={loading}
-              onClick={() => {
-                setRevision((value) => value + 1);
-              }}
-            >
-              <RefreshCw size={14} aria-hidden />
-              {t('refresh')}
-            </Button>
-          )}
+          <div className="flex flex-wrap items-center gap-2">
+            {!compact && (
+              <div
+                className="inline-flex flex-wrap items-center gap-1 rounded-lg bg-[var(--sc-bg-secondary)] p-0.5"
+                role="group"
+                aria-label={t('status')}
+              >
+                {(
+                  [
+                    { id: 'ALL', label: t('statusFilters.all') },
+                    { id: 'DUE', label: t('statusFilters.due') },
+                    { id: 'OVERDUE', label: t('statusFilters.overdue') },
+                    { id: 'PAID', label: t('statusFilters.paid') },
+                  ] as const
+                ).map((option) => (
+                  <button
+                    key={option.id}
+                    type="button"
+                    aria-pressed={statusFilter === option.id}
+                    onClick={() => setStatusFilter(option.id)}
+                    className={`rounded-md px-2.5 py-1 text-xs font-medium transition-colors ${
+                      statusFilter === option.id
+                        ? 'bg-[var(--sc-bg-surface)] text-[var(--sc-primary)] shadow-xs'
+                        : 'text-[var(--sc-text-secondary)] hover:text-[var(--sc-text-primary)]'
+                    }`}
+                  >
+                    {option.label}
+                  </button>
+                ))}
+              </div>
+            )}
+            {compact && (
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={loading}
+                onClick={() => {
+                  setRevision((value) => value + 1);
+                }}
+              >
+                <RefreshCw size={14} aria-hidden />
+                {t('refresh')}
+              </Button>
+            )}
+          </div>
         </div>
 
         {filterBar && (
@@ -337,19 +380,19 @@ function InvoiceList({
             {t('loading')}
           </p>
         )}
-        {!loading && !error && !items.length && (
+        {!loading && !error && !visibleItems.length && (
           <div className={compact ? 'px-4 py-6 text-center' : 'px-6 py-12 text-center'}>
             <FileText className="mx-auto mb-3 text-[var(--sc-text-secondary)]" size={28} />
             <h3 className="m-0 text-sm font-semibold">{t('empty')}</h3>
             <p className="mb-0 mt-1 text-xs text-[var(--sc-text-secondary)]">{t('emptyHelp')}</p>
           </div>
         )}
-        {items.length > 0 && (
+        {visibleItems.length > 0 && (
           <>
             <div
               className={`divide-y divide-[var(--sc-border-default)] ${compact ? '' : 'md:hidden'}`}
             >
-              {items.map((item) => (
+              {visibleItems.map((item) => (
                 <article
                   key={item.id}
                   className={compact ? 'space-y-2 px-4 py-3' : 'space-y-3 p-5'}
@@ -425,7 +468,7 @@ function InvoiceList({
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-[var(--sc-border-default)]">
-                    {items.map((item) => (
+                    {visibleItems.map((item) => (
                       <tr
                         key={item.id}
                         className="transition-colors hover:bg-[var(--sc-bg-secondary)]/30 motion-reduce:transition-none"

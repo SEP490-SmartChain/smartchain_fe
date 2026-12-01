@@ -181,6 +181,7 @@ export function DemandForecast() {
           <h2 className="text-base leading-6 font-semibold">{t('formTitle')}</h2>
           <div className="grid items-start gap-4 md:grid-cols-[minmax(0,2fr)_minmax(0,1fr)_auto]">
             <Select
+              isRequired
               label={t('sku')}
               placeholder={t('choose')}
               options={catalog.products.map((p) => ({
@@ -192,6 +193,7 @@ export function DemandForecast() {
               error={errors.productId ? t('chooseRequired') : undefined}
             />
             <Select
+              isRequired
               label={t('region')}
               options={(['NORTH', 'CENTRAL', 'SOUTH'] as const).map((value) => ({
                 value,
