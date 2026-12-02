@@ -4946,6 +4946,8 @@
     "loadError": "Không tải được công việc. Vui lòng tải lại.",
     "noWarehouse": "Bạn chưa được phân công kho đang hoạt động.",
     "waves": "Đợt soạn",
+    "activeWaves": "Còn việc",
+    "completedWaves": "Đã hoàn tất",
     "waveCount": "{count} đợt trong trang này",
     "waveReference": "Đợt {code}",
     "backlog": "Hàng chờ soạn chưa phân đợt",
@@ -4959,7 +4961,8 @@
       "READY": "Đủ điều kiện",
       "RESERVATION_REQUIRED": "Cần giữ tồn trước"
     },
-    "empty": "Kho chưa có đợt soạn.",
+    "noActiveWaves": "Không có đợt soạn nào còn việc.",
+    "noCompletedWaves": "Chưa có đợt soạn nào hoàn tất.",
     "chooseWave": "Chọn một đợt để xem",
     "chooseWaveHint": "Chọn đợt ở danh sách bên trái.",
     "pickList": "Danh sách soạn",

@@ -193,7 +193,10 @@ test('the lot scan is optional in the form so the server decides when the bin im
   assert.equal(scanSchema.safeParse({ ...scan, binScan: '' }).success, false);
 });
 
-function pickingSession(result, { activeRequest = null, requestStatus, interval } = {}) {
+function pickingSession(
+  result,
+  { activeRequest = null, requestStatus, interval, waveView = 'active', wavePage = null } = {},
+) {
   const tree = sourceTree('../src/features/orders/components/PickingWorkspace.tsx');
   const declaration = tree.statements.find(
     (node) => ts.isFunctionDeclaration(node) && node.name?.text === 'PickingScope',
@@ -202,14 +205,14 @@ function pickingSession(result, { activeRequest = null, requestStatus, interval 
   const state = [
     [],
     'warehouse-a',
-    [],
+    waveView,
+    wavePage,
     null,
     null,
     'wave',
     { waveCode: 'wave', status: 'IN_PROGRESS', lines: [line], nextCursor: 'another-page' },
     null,
     [],
-    null,
     null,
     false,
     '',
@@ -265,6 +268,30 @@ function pickingSession(result, { activeRequest = null, requestStatus, interval 
   );
   return { ui: render({ realtimeConnected: true }), navigations, effects, updates };
 }
+
+test('completed waves are available in history and stale history rows stay out of the open list', () => {
+  const wavePage = {
+    view: 'completed',
+    cursor: null,
+    nextCursor: null,
+    items: [{ id: 'old', waveCode: 'finished-wave', status: 'COMPLETED', cutoffAt: validCutoff }],
+  };
+  const open = pickingSession(null, { wavePage });
+  const openNodes = nodes(open.ui);
+  assert.ok(!openNodes.some((node) => node.props.title === 'finished-wave'));
+  const historyButton = openNodes.find((node) => node.children.includes('completedWaves'));
+  assert.equal(historyButton.props['aria-pressed'], false);
+  historyButton.props.onClick();
+  assert.equal(open.updates.at(-1), 'completed');
+  assert.equal(open.updates.at(-2), null);
+
+  const history = nodes(pickingSession(null, { wavePage, waveView: 'completed' }).ui);
+  assert.equal(
+    history.find((node) => node.children.includes('completedWaves')).props['aria-pressed'],
+    true,
+  );
+  assert.ok(history.some((node) => node.props.title === 'finished-wave'));
+});
 
 test('an accepted wave request skips refreshing the pick list and backlog until it completes', async () => {
   const { ui, updates } = pickingSession({ status: 'PROCESSING', requestId: 'pending-wave' });

@@ -181,7 +181,7 @@ test('refresh returns to the first wave page without altering the pending comman
   }
 });
 
-test('the first wave page control resets its cursor and stays blocked during uncertain writes', () => {
+test('the first wave page control resets its cursor and stays blocked during a fetch or write', () => {
   let cursor = 'later-page';
   const node = translatedElement('firstWaves');
   let visibility = node.parent;
@@ -192,13 +192,20 @@ test('the first wave page control resets its cursor and stays blocked during unc
   const control = evaluate(node, {
     pending: null,
     busy: false,
+    loading: false,
     waveRequest: null,
     setCursor: (value) => (cursor = value),
   });
   control.props.onClick();
   assert.equal(cursor, null);
-  for (const blocked of [{ pending: { path: 'confirm' } }, { busy: true }]) {
-    const guarded = evaluate(node, { pending: null, busy: false, waveRequest: null, ...blocked });
+  for (const blocked of [{ pending: { path: 'confirm' } }, { busy: true }, { loading: true }]) {
+    const guarded = evaluate(node, {
+      pending: null,
+      busy: false,
+      loading: false,
+      waveRequest: null,
+      ...blocked,
+    });
     assert.equal(guarded.props.disabled, true);
   }
 });

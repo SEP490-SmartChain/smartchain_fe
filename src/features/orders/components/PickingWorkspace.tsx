@@ -38,6 +38,7 @@ import {
   type PickPending,
   pickPendingSchema,
   type PickWave,
+  type PickWaveView,
   type PickBacklog,
   type PickDetail,
   type PickLine,
@@ -163,7 +164,13 @@ function PickingScope({
     { can } = useAccess();
   const [warehouses, setWarehouses] = useState<{ id: string; name: string; code: string }[]>([]),
     [warehouse, setWarehouse] = useState(''),
-    [waves, setWaves] = useState<PickWave[]>([]),
+    [waveView, setWaveView] = useState<PickWaveView>('active'),
+    [wavePage, setWavePage] = useState<{
+      view: PickWaveView;
+      cursor: string | null;
+      items: PickWave[];
+      nextCursor: string | null;
+    } | null>(null),
     [backlog, setBacklog] = useState<PickBacklog | null>(null),
     [backlogCursor, setBacklogCursor] = useState<string | null>(null),
     [waveId, setWaveId] = useState(''),
@@ -171,7 +178,6 @@ function PickingScope({
     [lineCursor, setLineCursor] = useState<string | null>(null),
     [staff, setStaff] = useState<{ id: string; fullName: string }[]>([]),
     [cursor, setCursor] = useState<string | null>(null),
-    [next, setNext] = useState<string | null>(null),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(''),
     [notice, setNotice] = useState(''),
@@ -179,6 +185,10 @@ function PickingScope({
     [pending, setPending] = useState<PickPending | null>(null),
     [waveRequest, setWaveRequest] = useState<string | null>(null),
     [busy, setBusy] = useState(false);
+  const currentWavePage =
+    wavePage?.view === waveView && wavePage.cursor === cursor ? wavePage : null;
+  const waves = currentWavePage?.items ?? [];
+  const next = currentWavePage?.nextCursor ?? null;
   const [pendingDeepLink, setPendingDeepLink] = useState<PendingPickingDeepLink | null>(null);
   const [highlightedLineId, setHighlightedLineId] = useState<string | null>(null);
   const [deepLinkFetchSeq, setDeepLinkFetchSeq] = useState(0);
@@ -197,6 +207,16 @@ function PickingScope({
   const updatePendingDeepLink = (nextLink: PendingPickingDeepLink | null) => {
     pendingDeepLinkRef.current = nextLink;
     setPendingDeepLink(nextLink);
+  };
+  const changeWaveView = (view: PickWaveView) => {
+    if (view === waveView) return;
+    updatePendingDeepLink(null);
+    setHighlightedLineId(null);
+    setWaveId('');
+    setDetail(null);
+    setLoading(true);
+    setCursor(null);
+    setWaveView(view);
   };
   const manager = can('warehouse.picking.manage');
   const navigate = useNavigate();
@@ -359,7 +379,7 @@ function PickingScope({
       updatePendingDeepLink(null);
     }
     setDetail(null);
-    setWaves([]);
+    setWavePage(null);
     setBacklog(null);
     setBacklogCursor(null);
     setCursor(null);
@@ -385,14 +405,13 @@ function PickingScope({
     const startTimer = window.setTimeout(() => {
       if (!active) return;
       void Promise.all([
-        pickingApi.waves(warehouse, cursor, c.signal),
+        pickingApi.waves(warehouse, waveView, cursor, c.signal),
         manager ? pickingApi.staff(warehouse, c.signal) : Promise.resolve([]),
         manager ? pickingApi.backlog(warehouse, backlogCursor, c.signal) : Promise.resolve(null),
       ])
         .then(([page, options, backlogPage]) => {
           if (active && !c.signal.aborted) {
-            setWaves(page.items);
-            setNext(page.nextCursor);
+            setWavePage({ ...page, view: waveView, cursor });
             setStaff(options);
             if (backlogPage) setBacklog(backlogPage);
           }
@@ -409,7 +428,7 @@ function PickingScope({
       window.clearTimeout(startTimer);
       c.abort();
     };
-  }, [warehouse, cursor, backlogCursor, manager, refresh, syncRevision, t]);
+  }, [warehouse, waveView, cursor, backlogCursor, manager, refresh, syncRevision, t]);
   useEffect(() => {
     setLineCursor(null);
   }, [warehouse, waveId]);
@@ -566,6 +585,8 @@ function PickingScope({
         if (c.signal.aborted) return;
         if (result.status === 'COMPLETED' && result.waveId) {
           setWaveRequest(null);
+          setWaveView('active');
+          setCursor(null);
           setWaveId(result.waveId);
           setLineCursor(null);
           setError('');
@@ -631,7 +652,13 @@ function PickingScope({
       setNotice(t('confirmed'));
       setLineCursor(null);
       setRefresh((x) => x + 1);
-      if (result.waveId) setWaveId(result.waveId);
+      if (result.waveId) {
+        if (command.path === 'waves') {
+          setWaveView('active');
+          setCursor(null);
+        }
+        setWaveId(result.waveId);
+      }
       if (result.fulfillmentStatus === 'PICKED' && result.fulfillmentOrderId) {
         setNotice(t('packNext'));
         void navigate({
@@ -720,7 +747,7 @@ function PickingScope({
           <Button onClick={() => void execute(pending)}>{t('retrySame')}</Button>
         </Alert>
       )}
-      {loading && <p role="status">{t('loading')}</p>}
+      {loading && (!warehouse || currentWavePage) && <p role="status">{t('loading')}</p>}
       {!loading && !warehouses.length && <Alert>{t('noWarehouse')}</Alert>}
       {warehouse && canClaim && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--sc-border-default)] bg-[var(--sc-bg-elevated)] px-4 py-3">
@@ -865,15 +892,43 @@ function PickingScope({
                 <h2 className="text-base font-semibold text-[var(--sc-text-primary)]">
                   {t('waves')}
                 </h2>
-                {!loading && (
+                {!loading && currentWavePage && (
                   <span className="inline-flex items-center rounded-full bg-[var(--sc-bg-secondary)] px-2.5 py-0.5 text-xs font-medium text-[var(--sc-text-secondary)]">
                     {t('waveCount', { count: waves.length })}
                   </span>
                 )}
               </div>
-              {!loading && !waves.length && (
+              <div className="mb-3 grid grid-cols-2 gap-1" role="group" aria-label={t('waves')}>
+                <Button
+                  variant={waveView === 'active' ? 'primary' : 'ghost'}
+                  size="sm"
+                  aria-pressed={waveView === 'active'}
+                  disabled={!!pending || busy}
+                  onClick={() => changeWaveView('active')}
+                >
+                  {t('activeWaves')}
+                </Button>
+                <Button
+                  variant={waveView === 'completed' ? 'primary' : 'ghost'}
+                  size="sm"
+                  aria-pressed={waveView === 'completed'}
+                  disabled={!!pending || busy}
+                  onClick={() => changeWaveView('completed')}
+                >
+                  {t('completedWaves')}
+                </Button>
+              </div>
+              {loading && !currentWavePage && (
+                <p
+                  role="status"
+                  className="py-6 text-center text-sm text-[var(--sc-text-secondary)]"
+                >
+                  {t('loading')}
+                </p>
+              )}
+              {!loading && currentWavePage && !waves.length && (
                 <div className="rounded-xl border border-dashed border-[var(--sc-border-strong)] bg-[var(--sc-bg-secondary)]/50 px-4 py-6 text-center text-sm text-[var(--sc-text-secondary)]">
-                  {t('empty')}
+                  {t(waveView === 'active' ? 'noActiveWaves' : 'noCompletedWaves')}
                 </div>
               )}
               {waves.length > 0 && (
@@ -936,7 +991,7 @@ function PickingScope({
                     <Button
                       variant="ghost"
                       size="sm"
-                      disabled={!!pending || busy}
+                      disabled={!!pending || busy || loading}
                       onClick={() => setCursor(null)}
                     >
                       {t('firstWaves')}
@@ -948,7 +1003,7 @@ function PickingScope({
                     <Button
                       variant="outline"
                       size="sm"
-                      disabled={!!pending || busy}
+                      disabled={!!pending || busy || loading}
                       onClick={() => setCursor(next)}
                     >
                       {t('next')}

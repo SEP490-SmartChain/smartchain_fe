@@ -195,12 +195,33 @@ test('pick reads opt into and accept a display code while preserving the technic
     };
   };
   try {
-    const { items } = await api.pickingApi.waves('warehouse', null);
+    const { items } = await api.pickingApi.waves('warehouse', 'active', null);
     assert.equal(items[0].displayCode, code.displayCode);
     assert.equal(items[0].waveCode, code.waveCode);
     const detail = await api.pickingApi.detail('warehouse', id);
     assert.equal(detail.displayCode, code.displayCode);
     assert.equal(detail.waveCode, code.waveCode);
+  } finally {
+    client.get = original;
+  }
+});
+
+test('paginates each picking wave view through the API', async () => {
+  const original = client.get;
+  const cursor = '00000000-0000-4000-8000-000000000002';
+  const calls = [];
+  client.get = async (path, { params }) => {
+    assert.equal(path, '/v1/warehouse-ops/waves');
+    calls.push(params);
+    return { data: { items: [], nextCursor: null } };
+  };
+  try {
+    await api.pickingApi.waves('warehouse', 'active', null);
+    await api.pickingApi.waves('warehouse', 'completed', cursor);
+    assert.deepEqual(calls, [
+      { warehouseId: 'warehouse', displayContract: '2', view: 'active' },
+      { warehouseId: 'warehouse', displayContract: '2', view: 'completed', cursor },
+    ]);
   } finally {
     client.get = original;
   }

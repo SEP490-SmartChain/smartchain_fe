@@ -63,6 +63,7 @@ const detail = z
   .strict();
 export type PickLine = z.infer<typeof pickLineSchema>;
 export type PickWave = z.infer<typeof wave>;
+export type PickWaveView = 'active' | 'completed';
 const backlog = z
   .object({
     lines: z
@@ -161,9 +162,14 @@ export const pickingApi = {
     }
     throw new Error('Warehouse directory exceeds page limit');
   },
-  async waves(warehouseId: string, cursor: string | null, signal?: AbortSignal) {
+  async waves(
+    warehouseId: string,
+    view: PickWaveView,
+    cursor: string | null,
+    signal?: AbortSignal,
+  ) {
     const { data } = await apiClient.get<ApiResponse<unknown>>(`${base}/waves`, {
-      params: { warehouseId, displayContract: '2', ...(cursor ? { cursor } : {}) },
+      params: { warehouseId, displayContract: '2', view, ...(cursor ? { cursor } : {}) },
       signal,
       silent: true,
     });

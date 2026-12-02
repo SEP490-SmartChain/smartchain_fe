@@ -4946,6 +4946,8 @@
     "loadError": "Could not load assigned work. Refresh to retry.",
     "noWarehouse": "No active warehouse assignment.",
     "waves": "Waves",
+    "activeWaves": "Open",
+    "completedWaves": "Completed",
     "waveCount": "{count} waves on this page",
     "waveReference": "Wave {code}",
     "backlog": "Unassigned picking backlog",
@@ -4959,7 +4961,8 @@
       "READY": "Ready",
       "RESERVATION_REQUIRED": "Reserve stock first"
     },
-    "empty": "No waves at this warehouse.",
+    "noActiveWaves": "No open picking waves.",
+    "noCompletedWaves": "No completed picking waves yet.",
     "chooseWave": "Choose a wave to view",
     "chooseWaveHint": "Choose a wave from the list on the left.",
     "pickList": "Pick list",
