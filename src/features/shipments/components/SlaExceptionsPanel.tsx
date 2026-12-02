@@ -38,7 +38,7 @@ const ALLOWED_REASON_FILTERS = new Set<SlaException['reasonCode']>([
   'DISPATCH.LABEL_RETRIES_EXHAUSTED',
 ]);
 
-type FulfillmentStageKey =
+export type FulfillmentStageKey =
   | 'WAITING_PICK'
   | 'PICKING'
   | 'WAITING_PACK'
@@ -58,13 +58,13 @@ type OverdueJumpAction = {
     | 'actionOpenShipments';
 };
 
-type SlaOverdueElapsed =
+export type SlaOverdueElapsed =
   | { readonly kind: 'days_hours'; readonly days: number; readonly hours: number }
   | { readonly kind: 'hours_minutes'; readonly hours: number; readonly minutes: number }
   | { readonly kind: 'minutes'; readonly minutes: number }
   | { readonly kind: 'under_minute' };
 
-function computeOverdueElapsed(
+export function computeOverdueElapsed(
   deadlineIso: string | null | undefined,
   nowMs: number,
 ): SlaOverdueElapsed | null {
@@ -83,7 +83,7 @@ function computeOverdueElapsed(
   return { kind: 'days_hours', days: Math.floor(totalHours / 24), hours: totalHours % 24 };
 }
 
-function mapFulfillmentStatusToStageKey(
+export function mapFulfillmentStatusToStageKey(
   status: string | null | undefined,
 ): FulfillmentStageKey | null {
   if (!status) return null;

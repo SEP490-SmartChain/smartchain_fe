@@ -161,9 +161,22 @@ export const pickingApi = {
     }
     throw new Error('Warehouse directory exceeds page limit');
   },
-  async waves(warehouseId: string, cursor: string | null, signal?: AbortSignal) {
+  async sellers(warehouseId: string, signal?: AbortSignal) {
+    const { data } = await apiClient.get<ApiResponse<unknown>>(`${base}/sellers`, {
+      params: { warehouseId },
+      signal,
+      silent: true,
+    });
+    return z.array(z.object({ id: z.uuid(), name: z.string() }).strict()).parse(data);
+  },
+  async waves(warehouseId: string, cursor: string | null, signal?: AbortSignal, sellerId?: string) {
     const { data } = await apiClient.get<ApiResponse<unknown>>(`${base}/waves`, {
-      params: { warehouseId, displayContract: '2', ...(cursor ? { cursor } : {}) },
+      params: {
+        warehouseId,
+        displayContract: '2',
+        ...(cursor ? { cursor } : {}),
+        ...(sellerId ? { sellerId } : {}),
+      },
       signal,
       silent: true,
     });
@@ -172,9 +185,14 @@ export const pickingApi = {
       .strict()
       .parse(data);
   },
-  async backlog(warehouseId: string, cursor: string | null, signal?: AbortSignal) {
+  async backlog(
+    warehouseId: string,
+    cursor: string | null,
+    signal?: AbortSignal,
+    sellerId?: string,
+  ) {
     const { data } = await apiClient.get<ApiResponse<unknown>>(`${base}/backlog`, {
-      params: { warehouseId, ...(cursor ? { cursor } : {}) },
+      params: { warehouseId, ...(cursor ? { cursor } : {}), ...(sellerId ? { sellerId } : {}) },
       signal,
       silent: true,
     });
@@ -185,15 +203,22 @@ export const pickingApi = {
     cutoffAt: string,
     maxParcels: number,
     signal?: AbortSignal,
+    sellerId?: string,
   ) {
     const { data } = await apiClient.post<ApiResponse<unknown>>(
       `${base}/waves/preview`,
-      { cutoffAt, maxParcels },
+      { cutoffAt, maxParcels, ...(sellerId ? { sellerId } : {}) },
       { params: { warehouseId }, signal, silent: true },
     );
     return wavePreview.parse(data);
   },
-  async detail(warehouseId: string, id: string, signal?: AbortSignal, cursor?: string | null) {
+  async detail(
+    warehouseId: string,
+    id: string,
+    signal?: AbortSignal,
+    cursor?: string | null,
+    sellerId?: string,
+  ) {
     const { data } = await apiClient.get<ApiResponse<unknown>>(
       `${base}/waves/${encodeURIComponent(id)}`,
       {
@@ -202,6 +227,7 @@ export const pickingApi = {
           scanContract: '2',
           displayContract: '2',
           ...(cursor ? { cursor } : {}),
+          ...(sellerId ? { sellerId } : {}),
         },
         signal,
         silent: true,

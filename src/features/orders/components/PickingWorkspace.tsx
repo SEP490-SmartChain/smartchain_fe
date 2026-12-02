@@ -56,6 +56,12 @@ import {
   pickApprovalSchema,
 } from '../schemas/pickingSchema';
 
+import type {
+  OutboundSeller,
+  OutboundWarehouse,
+  OutboundWarehouseScope,
+} from '../types/outboundWarehouse.types';
+
 const CLAIM_WAVE_MAX_PARCELS = 20;
 const MAX_DEEP_LINK_LINE_PAGES = 10;
 const PICK_SCAN_FIELDS = ['binScan', 'skuScan', 'lotScan'] as const;
@@ -81,7 +87,7 @@ function currentCutoffInput(): string {
   return localDateTimeInput(new Date(Date.now() - 60_000));
 }
 
-export function PickingWorkspace() {
+export function PickingWorkspace({ scope }: { scope?: OutboundWarehouseScope } = {}) {
   const user = useAuthStore((s) => s.user),
     revision = useAuthStore((s) => s.revision);
   const [syncRevision, setSyncRevision] = useState(0);
@@ -102,6 +108,7 @@ export function PickingWorkspace() {
       (previous) => {
         const nextParams = new URLSearchParams(previous);
         nextParams.delete('warehouse');
+        nextParams.delete('seller');
         nextParams.delete('wave');
         nextParams.delete('line');
         nextParams.delete('fulfillment');
@@ -115,6 +122,9 @@ export function PickingWorkspace() {
   return (
     <PickingScope
       key={`${user?.userId}:${revision}`}
+      scopedWarehouse={scope?.warehouse}
+      scopedSeller={scope?.seller}
+      onNavigationLockChange={scope?.onNavigationLockChange}
       handoffWarehouse={handoffWarehouse}
       handoffWave={handoffWave}
       handoffLine={handoffLine}
@@ -138,6 +148,9 @@ type PendingPickingDeepLink = {
 };
 
 function PickingScope({
+  scopedWarehouse,
+  scopedSeller,
+  onNavigationLockChange,
   handoffWarehouse = null,
   handoffWave = null,
   handoffLine = null,
@@ -147,6 +160,9 @@ function PickingScope({
   clearHandoffParams,
   syncRevision = 0,
 }: {
+  scopedWarehouse?: OutboundWarehouse;
+  scopedSeller?: OutboundSeller;
+  onNavigationLockChange?: (locked: boolean) => void;
   handoffWarehouse?: string | null;
   handoffWave?: string | null;
   handoffLine?: string | null;
@@ -162,7 +178,7 @@ function PickingScope({
   const t = useTranslations('Picking'),
     { can } = useAccess();
   const [warehouses, setWarehouses] = useState<{ id: string; name: string; code: string }[]>([]),
-    [warehouse, setWarehouse] = useState(''),
+    [localWarehouse, setWarehouse] = useState(''),
     [waves, setWaves] = useState<PickWave[]>([]),
     [backlog, setBacklog] = useState<PickBacklog | null>(null),
     [backlogCursor, setBacklogCursor] = useState<string | null>(null),
@@ -182,6 +198,9 @@ function PickingScope({
   const [pendingDeepLink, setPendingDeepLink] = useState<PendingPickingDeepLink | null>(null);
   const [highlightedLineId, setHighlightedLineId] = useState<string | null>(null);
   const [deepLinkFetchSeq, setDeepLinkFetchSeq] = useState(0);
+  const warehouse = scopedWarehouse?.id ?? localWarehouse;
+  const sellerId = scopedSeller?.id;
+  const availableWarehouses = scopedWarehouse ? [scopedWarehouse] : warehouses;
   const mounted = useRef(true),
     abort = useRef(new AbortController()),
     backlogRef = useRef<HTMLDivElement>(null),
@@ -268,6 +287,7 @@ function PickingScope({
         cutoffAt: new Date(currentCutoffInput()).toISOString(),
         maxParcels: CLAIM_WAVE_MAX_PARCELS,
         clientScanId: createUuid(),
+        ...(sellerId ? { sellerId } : {}),
       },
     });
   useEffect(() => {
@@ -280,6 +300,10 @@ function PickingScope({
   }, []);
   // Fetch authorized warehouses once per session; clearing URL handoff params must never re-fetch (M1).
   useEffect(() => {
+    if (scopedWarehouse) {
+      setLoading(false);
+      return;
+    }
     const c = new AbortController();
     let active = true;
     setLoading(true);
@@ -307,11 +331,12 @@ function PickingScope({
       window.clearTimeout(startTimer);
       c.abort();
     };
-  }, [t]);
+  }, [scopedWarehouse, t]);
   // Apply URL deep-link handoff (?warehouse=&wave=&line=&exception=&intent=) after warehouses resolve (M1 + M2).
   useEffect(() => {
-    if (!warehouses.length || !handoffWarehouse) return;
-    const authorizedTarget = warehouses.find((item) => item.id === handoffWarehouse);
+    const targetWarehouses = scopedWarehouse ? [scopedWarehouse] : warehouses;
+    if (!targetWarehouses.length || !handoffWarehouse) return;
+    const authorizedTarget = targetWarehouses.find((item) => item.id === handoffWarehouse);
     if (authorizedTarget) {
       if (handoffWave) {
         const resolvedIntent: PendingPickingDeepLink['intent'] =
@@ -332,9 +357,16 @@ function PickingScope({
         setLineCursor(null);
         setDeepLinkFetchSeq(nextFetchSeq);
       }
-      setWarehouse(authorizedTarget.id);
-    } else if (!warehouse && warehouses.length === 1 && warehouses[0]) {
-      setWarehouse(warehouses[0].id);
+      if (!scopedWarehouse) {
+        setWarehouse(authorizedTarget.id);
+      }
+    } else if (
+      !scopedWarehouse &&
+      !warehouse &&
+      targetWarehouses.length === 1 &&
+      targetWarehouses[0]
+    ) {
+      setWarehouse(targetWarehouses[0].id);
     }
     clearHandoffParamsRef.current?.();
   }, [
@@ -345,8 +377,13 @@ function PickingScope({
     handoffFulfillment,
     handoffException,
     handoffIntent,
+    scopedWarehouse,
     warehouse,
   ]);
+  useEffect(() => {
+    onNavigationLockChange?.(Boolean(pending) || busy);
+    return () => onNavigationLockChange?.(false);
+  }, [busy, onNavigationLockChange, pending]);
   useEffect(() => {
     // M1: Preserve an active deep-link intent that specifically targets THIS warehouse scope;
     // reset wave & intent whenever switching away to a different warehouse or actor.
@@ -385,9 +422,11 @@ function PickingScope({
     const startTimer = window.setTimeout(() => {
       if (!active) return;
       void Promise.all([
-        pickingApi.waves(warehouse, cursor, c.signal),
+        pickingApi.waves(warehouse, cursor, c.signal, sellerId),
         manager ? pickingApi.staff(warehouse, c.signal) : Promise.resolve([]),
-        manager ? pickingApi.backlog(warehouse, backlogCursor, c.signal) : Promise.resolve(null),
+        manager
+          ? pickingApi.backlog(warehouse, backlogCursor, c.signal, sellerId)
+          : Promise.resolve(null),
       ])
         .then(([page, options, backlogPage]) => {
           if (active && !c.signal.aborted) {
@@ -409,10 +448,10 @@ function PickingScope({
       window.clearTimeout(startTimer);
       c.abort();
     };
-  }, [warehouse, cursor, backlogCursor, manager, refresh, syncRevision, t]);
+  }, [warehouse, sellerId, cursor, backlogCursor, manager, refresh, syncRevision, t]);
   useEffect(() => {
     setLineCursor(null);
-  }, [warehouse, waveId]);
+  }, [warehouse, sellerId, waveId]);
   // M1 + High #3: Keep deep-link intent out of detail fetch deps so clearing intent after locating a line
   // NEVER re-fetches detail or unmounts the focused line, while deepLinkFetchSeq forces a fresh live read on CTA click.
   useEffect(() => {
@@ -421,7 +460,7 @@ function PickingScope({
     const c = new AbortController();
     const fetchSeqAtStart = detailFetchSeqRef.current;
     void pickingApi
-      .detail(warehouse, waveId, c.signal, lineCursor)
+      .detail(warehouse, waveId, c.signal, lineCursor, sellerId)
       .then((data) => {
         if (!c.signal.aborted) {
           loadedDetailSeqRef.current = fetchSeqAtStart;
@@ -441,7 +480,7 @@ function PickingScope({
         }
       });
     return () => c.abort();
-  }, [warehouse, waveId, refresh, syncRevision, lineCursor, deepLinkFetchSeq, t]);
+  }, [warehouse, sellerId, waveId, refresh, syncRevision, lineCursor, deepLinkFetchSeq, t]);
   // Resolve verified deep-link wave/line focus across line pagination pages with live intent/exceptionId
   // and strict same-parcel fallback only (M1 + M2 + High #3).
   useEffect(() => {
@@ -639,6 +678,7 @@ function PickingScope({
           search: new URLSearchParams({
             warehouse,
             fulfillment: result.fulfillmentOrderId,
+            ...(sellerId ? { seller: sellerId } : {}),
           }).toString(),
         });
       }
@@ -663,35 +703,42 @@ function PickingScope({
   }
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--sc-border-default)] pb-3.5">
-        {warehouses.length === 1 && warehouses[0] ? (
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-sm text-[var(--sc-text-primary)]">
-            <span
-              aria-hidden="true"
-              className="h-2 w-2 shrink-0 rounded-full bg-[var(--sc-primary)]"
-            />
-            <span className="text-xs font-medium uppercase tracking-wider text-[var(--sc-text-secondary)]">
-              {t('warehouse')}
-            </span>
-            <span className="rounded-md bg-[var(--sc-bg-secondary)] px-2 py-0.5 text-xs font-semibold text-[var(--sc-primary-dark)] tabular-nums">
-              {warehouses[0].code}
-            </span>
-            <strong className="font-semibold text-[var(--sc-text-primary)]">
-              {warehouses[0].name}
-            </strong>
-          </div>
-        ) : (
-          <div className="min-w-64 max-w-md flex-1">
-            <Select
-              label={t('warehouse')}
-              value={warehouse}
-              disabled={!!pending || busy}
-              options={warehouses.map((w) => ({ value: w.id, label: `${w.code} · ${w.name}` }))}
-              onChange={(e) => setWarehouse(e.target.value)}
-              placeholder={t('chooseWarehouse')}
-            />
-          </div>
-        )}
+      <div
+        className={
+          scopedWarehouse
+            ? 'flex justify-end'
+            : 'flex flex-wrap items-center justify-between gap-3 border-b border-[var(--sc-border-default)] pb-3.5'
+        }
+      >
+        {!scopedWarehouse &&
+          (warehouses.length === 1 && warehouses[0] ? (
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-sm text-[var(--sc-text-primary)]">
+              <span
+                aria-hidden="true"
+                className="h-2 w-2 shrink-0 rounded-full bg-[var(--sc-primary)]"
+              />
+              <span className="text-xs font-medium uppercase tracking-wider text-[var(--sc-text-secondary)]">
+                {t('warehouse')}
+              </span>
+              <span className="rounded-md bg-[var(--sc-bg-secondary)] px-2 py-0.5 text-xs font-semibold text-[var(--sc-primary-dark)] tabular-nums">
+                {warehouses[0].code}
+              </span>
+              <strong className="font-semibold text-[var(--sc-text-primary)]">
+                {warehouses[0].name}
+              </strong>
+            </div>
+          ) : (
+            <div className="min-w-64 max-w-md flex-1">
+              <Select
+                label={t('warehouse')}
+                value={warehouse}
+                disabled={!!pending || busy}
+                options={warehouses.map((w) => ({ value: w.id, label: `${w.code} · ${w.name}` }))}
+                onChange={(e) => setWarehouse(e.target.value)}
+                placeholder={t('chooseWarehouse')}
+              />
+            </div>
+          ))}
         <Button
           variant="outline"
           size="sm"
@@ -721,7 +768,7 @@ function PickingScope({
         </Alert>
       )}
       {loading && <p role="status">{t('loading')}</p>}
-      {!loading && !warehouses.length && <Alert>{t('noWarehouse')}</Alert>}
+      {!loading && !availableWarehouses.length && <Alert>{t('noWarehouse')}</Alert>}
       {warehouse && canClaim && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--sc-border-default)] bg-[var(--sc-bg-elevated)] px-4 py-3">
           <div className="min-w-0">
@@ -739,9 +786,10 @@ function PickingScope({
       )}
       {warehouse && can('warehouse.fulfillmentSlaRisk.view') && (
         <FulfillmentSlaRiskPanel
-          key={`${actorId}:${revision}:${warehouse}`}
+          key={`${actorId}:${revision}:${warehouse}:${sellerId ?? ''}`}
           warehouseId={warehouse}
-          warehouseName={warehouses.find((item) => item.id === warehouse)?.name}
+          sellerId={sellerId}
+          warehouseName={availableWarehouses.find((item) => item.id === warehouse)?.name}
           showWarehouseName={false}
           canManagePicking={manager}
           onFocusBacklog={focusBacklog}
@@ -836,6 +884,7 @@ function PickingScope({
             <div className="mt-4">
               <WaveForm
                 warehouseId={warehouse}
+                sellerId={sellerId}
                 staff={staff}
                 disabled={!!pending || busy || !!waveRequest}
                 onSubmit={(values) =>
@@ -845,6 +894,7 @@ function PickingScope({
                       ...values,
                       cutoffAt: new Date(values.cutoffAt).toISOString(),
                       clientScanId: createUuid(),
+                      ...(sellerId ? { sellerId } : {}),
                     },
                   })
                 }
@@ -1076,11 +1126,13 @@ function PickingScope({
 }
 function WaveForm({
   warehouseId,
+  sellerId,
   staff,
   disabled,
   onSubmit,
 }: {
   warehouseId: string;
+  sellerId?: string;
   staff: { id: string; fullName: string }[];
   disabled: boolean;
   onSubmit: (v: z.infer<typeof pickWaveFormSchema>) => void;
@@ -1101,7 +1153,7 @@ function WaveForm({
   useEffect(() => {
     setPreview(null);
     setPreviewError(null);
-  }, [cutoffAt, maxParcels, warehouseId]);
+  }, [cutoffAt, maxParcels, warehouseId, sellerId]);
   const requestPreview = async () => {
     if (!(await f.trigger(['cutoffAt', 'maxParcels']))) {
       notifyInvalidForm();
@@ -1115,11 +1167,19 @@ function WaveForm({
     setPreviewBusy(true);
     setPreviewError(null);
     try {
-      const result = await pickingApi.previewWave(
-        warehouseId,
-        new Date(values.cutoffAt).toISOString(),
-        values.maxParcels,
-      );
+      const result = sellerId
+        ? await pickingApi.previewWave(
+            warehouseId,
+            new Date(values.cutoffAt).toISOString(),
+            values.maxParcels,
+            undefined,
+            sellerId,
+          )
+        : await pickingApi.previewWave(
+            warehouseId,
+            new Date(values.cutoffAt).toISOString(),
+            values.maxParcels,
+          );
       if (staysCurrent()) setPreview(result);
     } catch (cause) {
       if (!staysCurrent()) return;

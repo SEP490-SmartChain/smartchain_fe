@@ -93,6 +93,9 @@ export function SellerOrders() {
       owner={access.create}
       initialId={linkedOrder}
       initialParcelId={linkedParcel}
+      openWithdrawal={
+        new URLSearchParams(search).get('action') === 'withdrawal' && sellerWithdrawalAccess()
+      }
     />
   );
 }
@@ -102,11 +105,13 @@ function SellerOrdersSession({
   owner,
   initialId,
   initialParcelId,
+  openWithdrawal,
 }: {
   scope: string;
   owner: boolean;
   initialId: string | null;
   initialParcelId: string | null;
+  openWithdrawal: boolean;
 }) {
   const canIntake = useAuthStore((state) => state.user?.serviceStatus === 'ACTIVE');
   const t = useTranslations('Orders');
@@ -158,7 +163,7 @@ function SellerOrdersSession({
     | 'freight'
     | 'freight-assumption'
     | null
-  >(null);
+  >(owner && openWithdrawal ? 'withdrawal' : null);
   const [manualSeed, setManualSeed] = useState<FreightDraftSeed | null>(null);
   const [assumptionTargets, setAssumptionTargets] = useState<string[]>([]);
   const [assumptionParcelsByKey, setAssumptionParcelsByKey] = useState<
@@ -1057,6 +1062,7 @@ function SellerOrdersSession({
           scope={scope}
           isOpen={modal === 'withdrawal'}
           onClose={() => setModal(null)}
+          onOrderCreated={() => void orders.reload()}
           onAccepted={(id, code) => {
             setAccepted({ id, code });
             setModal(null);

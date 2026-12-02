@@ -77,3 +77,69 @@ test('stock option starts with product identity and retains complete warehouse, 
     assert.equal(label.includes(value), true);
   assert.notEqual(label, review.withdrawalStockLabel({ ...stock, lotCode: 'ANOTHER-LOT' }));
 });
+
+test('suggested address builder fills shop profile, normalizes +84 phones, and filters invalid codes', () => {
+  const locations = [
+    { code: '79', name: 'TP. Hồ Chí Minh', type: 'PROVINCE', parentCode: null },
+    { code: '26734', name: 'Phường Bến Nghé', type: 'WARD', parentCode: '79' },
+  ];
+  assert.deepEqual(
+    review.buildSuggestedAddressDraft(
+      {
+        recipientName: 'Nguyễn Văn A',
+        recipientPhone: '+84 901 234 567',
+        address: '12 Lê Lợi',
+        provinceCode: '79',
+        wardCode: '26734',
+      },
+      { fullName: 'Fallback Owner', phone: '0911111111' },
+      locations,
+    ),
+    {
+      recipientName: 'Nguyễn Văn A',
+      recipientPhone: '0901234567',
+      address: '12 Lê Lợi',
+      provinceCode: '79',
+      wardCode: '26734',
+    },
+  );
+  assert.deepEqual(
+    review.buildSuggestedAddressDraft(
+      {
+        recipientName: '',
+        recipientPhone: 'invalid',
+        address: '12 Lê Lợi',
+        provinceCode: '99',
+        wardCode: '26734',
+      },
+      { fullName: 'Fallback Owner', phone: '84909998888' },
+      locations,
+    ),
+    {
+      recipientName: 'Fallback Owner',
+      recipientPhone: '0909998888',
+      address: '12 Lê Lợi',
+      provinceCode: '',
+      wardCode: '',
+    },
+  );
+});
+
+test('batch review validates unsaved edits on existing address, selected lots, and quantities', () => {
+  assert.equal(review.withdrawalBatchReviewError(null, saved, [{ item: stock, qty: 10 }]), null);
+  assert.equal(review.withdrawalBatchReviewError(saved, saved, []), 'NO_ITEMS');
+  assert.equal(
+    review.withdrawalBatchReviewError(saved, saved, [{ item: stock, qty: 99 }]),
+    'INVALID_QTY',
+  );
+  assert.equal(
+    review.withdrawalBatchReviewError(saved, { ...saved, recipientName: 'Edited' }, [
+      { item: stock, qty: 5 },
+    ]),
+    'ADDRESS_UNSAVED',
+  );
+  assert.equal(
+    review.withdrawalBatchReviewError(saved, saved, [{ item: stock, qty: 98 }]),
+    null,
+  );
+});

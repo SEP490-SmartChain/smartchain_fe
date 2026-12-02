@@ -1521,3 +1521,85 @@ test('ORCA freight section in OrderDetail is gated cleanly away from Staff and s
   });
   assert.ok(!staffWithoutFreight.includes('Cước ORCA'));
 });
+
+test('OrderDetail separates outbound and return waybill statuses, applies info tone to HANDED_OVER, and renders custom disclosure chevrons', () => {
+  const deliveryOverrides = {
+    status: 'HANDED_OVER',
+    fulfillmentOrders: [
+      {
+        id,
+        sequenceNo: 1,
+        status: 'HANDED_OVER',
+        warehouseName: 'Ba Đình',
+        items: [],
+        parcels: [],
+        shipments: [
+          {
+            id: '00000000-0000-4000-8000-000000000011',
+            active: true,
+            trackingNumber: 'OUTBOUND-01',
+            status: 'DELIVERED',
+            direction: 'OUTBOUND',
+            bookingState: 'CONFIRMED',
+            latestEvent: {
+              standardStatus: 'DELIVERED',
+              eventTime: '2026-12-02T13:05:00.000Z',
+              isApplied: true,
+            },
+          },
+          {
+            id: '00000000-0000-4000-8000-000000000012',
+            active: true,
+            trackingNumber: 'RETURN-01',
+            status: 'DELIVERED',
+            direction: 'RETURN',
+            bookingState: 'CONFIRMED',
+            latestEvent: {
+              standardStatus: 'DELIVERED',
+              eventTime: '2026-12-02T13:06:00.000Z',
+              isApplied: true,
+            },
+          },
+        ],
+      },
+    ],
+  };
+
+  const viHtml = renderDetail(deliveryOverrides, 'vi');
+  assert.ok(viHtml.includes('data-order-status="HANDED_OVER" data-tone="info"'));
+  assert.ok(viHtml.includes('Đã giao'));
+  assert.ok(viHtml.includes('Đã hoàn về kho'));
+  assert.ok(viHtml.includes('list-none'));
+
+  const enMessages = JSON.parse(
+    readFileSync(new URL('../messages/en.json', import.meta.url), 'utf8'),
+  );
+  const enOrder = {
+    ...summary,
+    ...financial,
+    totalAmount: '400000',
+    codAmount: '400000',
+    declaredValue: '400000',
+    recipientName: 'Synthetic recipient',
+    recipientPhone: '0900000000',
+    recipientAddress: 'Synthetic address',
+    provinceName: 'Test province',
+    wardName: 'Test ward',
+    items: [
+      { productId: id, productName: 'Test product', sku: 'TEST-SKU', qty: 2, unitPrice: '200000' },
+    ],
+    statusHistory: [
+      { fromStatus: null, toStatus: 'RECEIVED', reason: null, changedAt: summary.createdAt },
+    ],
+    ...deliveryOverrides,
+  };
+  const enHtml = renderToStaticMarkup(
+    createElement(
+      NextIntlClientProvider,
+      { locale: 'en', messages: enMessages, timeZone: 'Asia/Ho_Chi_Minh' },
+      createElement(OrderDetail, { order: enOrder }),
+    ),
+  );
+  assert.ok(enHtml.includes('Delivered'));
+  assert.ok(enHtml.includes('Returned to warehouse'));
+});

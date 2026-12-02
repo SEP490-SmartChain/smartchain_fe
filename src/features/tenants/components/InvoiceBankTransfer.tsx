@@ -13,8 +13,12 @@ export function InvoiceBankTransfer({
   payment,
   busy,
   onRefresh,
+  title,
+  qrAlt,
 }: {
-  payment: InvoicePayment;
+  payment: Pick<InvoicePayment, 'reference' | 'amountVnd' | 'bankTransfer'>;
+  title?: string;
+  qrAlt?: string;
   busy: boolean;
   onRefresh: () => void;
 }) {
@@ -45,11 +49,11 @@ export function InvoiceBankTransfer({
   return (
     <section
       className="overflow-hidden rounded-2xl border border-[var(--sc-border-default)] bg-[var(--sc-bg-secondary)]"
-      aria-label={t('bankTitle')}
+      aria-label={title ?? t('bankTitle')}
     >
       <div className="flex items-center gap-3 border-b border-[var(--sc-border-default)] px-5 py-4">
         <QrCode size={22} className="text-[var(--sc-primary)]" aria-hidden />
-        <h4 className="font-semibold">{t('bankTitle')}</h4>
+        <h4 className="font-semibold">{title ?? t('bankTitle')}</h4>
       </div>
       <div
         className={`grid gap-6 p-5 sm:p-6 ${transfer ? 'md:grid-cols-[256px_minmax(0,1fr)]' : ''}`}
@@ -59,7 +63,7 @@ export function InvoiceBankTransfer({
             {readyImage ? (
               <img
                 src={readyImage.url}
-                alt={t('qrAlt')}
+                alt={qrAlt ?? t('qrAlt')}
                 width={256}
                 height={256}
                 className="h-auto max-w-full rounded-xl"

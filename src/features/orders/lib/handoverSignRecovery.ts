@@ -46,6 +46,7 @@ export function createHandoverSignRecovery(
   manifestId: string,
   api: Pick<typeof packingApi, 'sign'> = packingApi,
   requestId: () => string = createUuid,
+  sellerId?: string,
 ) {
   initializeMemory();
   const scope = memoryScope;
@@ -83,7 +84,13 @@ export function createHandoverSignRecovery(
       signal.addEventListener('abort', abort, { once: true });
       const current = () => active() && !controller.signal.aborted;
       try {
-        const response = await api.sign(warehouseId, manifestId, entry.command, controller.signal);
+        const response = await api.sign(
+          warehouseId,
+          manifestId,
+          entry.command,
+          controller.signal,
+          sellerId,
+        );
         if (!current()) return false;
         if (response.id !== manifestId || response.status !== 'SIGNED') {
           throw new Error('Handover sign outcome is not confirmed.');

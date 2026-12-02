@@ -1125,7 +1125,8 @@ test('PickingWorkspace & HandoverWorkspace integration and i18n parity without f
   );
 
   assert.ok(pickingSource.includes("can('warehouse.fulfillmentSlaRisk.view')"));
-  assert.ok(pickingSource.includes('key={`${actorId}:${revision}:${warehouse}`}'));
+  assert.ok(pickingSource.includes("key={`${actorId}:${revision}:${warehouse}:${sellerId ?? ''}`}"));
+  assert.ok(pickingSource.includes('sellerId={sellerId}'));
   assert.ok(pickingSource.includes('onFocusWaves={focusWaves}'));
   assert.ok(pickingSource.includes('onOpenPickingTarget={handleOpenPickingTarget}'));
   assert.ok(pickingSource.includes('data-pick-line-id={line.id}'));
@@ -2178,4 +2179,85 @@ test('Manager & time review (2026-11-23): token-structured Gemini patterns, High
   );
   assert.ok(panelSourceAfter.includes('handleRephraseParcel'));
   assert.ok(panelSourceAfter.includes("t('rephraseAction')"));
+});
+
+test('P2-2: SLA risk, overdue summary, explanation controllers, and packing/handover deep links forward sellerId', async () => {
+  const SELLER_1 = '00000800-0000-4000-8000-000000000001';
+  let capturedRiskSeller = null;
+  const riskCtrl = riskApi.createScopedRiskController(
+    async (_wh, _limit, _signal, sellerId) => {
+      capturedRiskSeller = sellerId ?? null;
+      return { kind: 'ok', data: makePayload({ risks: [] }) };
+    },
+  );
+  await riskCtrl.load(`mgr:${WAREHOUSE_A}:${SELLER_1}`, WAREHOUSE_A, 20, {
+    sellerId: SELLER_1,
+  });
+  assert.equal(capturedRiskSeller, SELLER_1);
+
+  let capturedOverdueSeller = null;
+  const overdueCtrl = riskApi.createScopedOverdueController(
+    async (_wh, _signal, sellerId) => {
+      capturedOverdueSeller = sellerId ?? null;
+      return { count: 0, hasMorePages: false };
+    },
+  );
+  await overdueCtrl.load(`mgr:${WAREHOUSE_A}:${SELLER_1}`, WAREHOUSE_A, SELLER_1);
+  assert.equal(capturedOverdueSeller, SELLER_1);
+
+  let capturedExplanationSeller = null;
+  const expCtrl = riskApi.createScopedExplanationController(
+    async (_wh, _id, _asOf, _locale, _signal, options) => {
+      capturedExplanationSeller = options?.sellerId ?? null;
+      return { kind: 'ok', data: makeExplanationPayload() };
+    },
+  );
+  await expCtrl.request({
+    scopePrefix: `mgr:${WAREHOUSE_A}:${SELLER_1}:2026-11-22T09:00:00.000Z`,
+    warehouseId: WAREHOUSE_A,
+    sellerId: SELLER_1,
+    fulfillmentOrderId: PARCEL_1,
+    asOf: '2026-11-22T09:00:00.000Z',
+    expiresAtMs: Date.now() + 60_000,
+    locale: 'vi',
+  });
+  assert.equal(capturedExplanationSeller, SELLER_1);
+
+  const perms = {
+    canManagePicking: true,
+    canPackingRoute: true,
+    canHandoverRoute: true,
+    canShipmentsRoute: true,
+    canExceptionsRoute: true,
+  };
+  const packingNav = riskApi.resolveRiskNavigation(
+    makeRiskItem({
+      stage: 'WAITING_PACK',
+      recommendationCode: 'REVIEW_PACK_QUEUE',
+      target: { kind: 'packing_parcel', fulfillmentOrderId: PARCEL_1 },
+    }),
+    WAREHOUSE_A,
+    perms,
+    null,
+    SELLER_1,
+  );
+  assert.equal(
+    packingNav.to,
+    `/warehouse/packing?warehouse=${WAREHOUSE_A}&seller=${SELLER_1}&fulfillment=${PARCEL_1}`,
+  );
+  const handoverNav = riskApi.resolveRiskNavigation(
+    makeRiskItem({
+      stage: 'WAITING_HANDOVER',
+      recommendationCode: 'REVIEW_HANDOVER_QUEUE',
+      target: null,
+    }),
+    WAREHOUSE_A,
+    perms,
+    null,
+    SELLER_1,
+  );
+  assert.equal(
+    handoverNav.to,
+    `/warehouse/handover?warehouse=${WAREHOUSE_A}&seller=${SELLER_1}&fulfillment=${PARCEL_1}`,
+  );
 });

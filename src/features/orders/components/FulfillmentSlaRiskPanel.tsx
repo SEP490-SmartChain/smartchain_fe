@@ -106,6 +106,7 @@ export type PickingDeepLinkRequest =
 
 interface FulfillmentSlaRiskPanelProps {
   readonly warehouseId: string;
+  readonly sellerId?: string;
   readonly warehouseName?: string;
   readonly showWarehouseName?: boolean;
   readonly canManagePicking?: boolean;
@@ -136,6 +137,7 @@ function probabilityTickClass(tier: FulfillmentSlaRiskTier): string {
 
 export function FulfillmentSlaRiskPanel({
   warehouseId,
+  sellerId,
   warehouseName,
   showWarehouseName = false,
   canManagePicking = true,
@@ -145,7 +147,7 @@ export function FulfillmentSlaRiskPanel({
 }: FulfillmentSlaRiskPanelProps) {
   const actorId = useAuthStore((s) => s.user?.userId) ?? '';
   const revision = useAuthStore((s) => s.revision);
-  const scopeKey = `${actorId}:${revision}:${warehouseId}`;
+  const scopeKey = `${actorId}:${revision}:${warehouseId}:${sellerId ?? ''}`;
 
   const locale = useLocale();
   const explanationLocale: FulfillmentSlaRiskExplanationLocale = locale === 'en' ? 'en' : 'vi';
@@ -261,6 +263,7 @@ export function FulfillmentSlaRiskPanel({
         .load(scopeKey, warehouseId, nextLimit, {
           isLoadMore: options?.isLoadMore,
           preserveOnError: options?.preserveOnError,
+          sellerId,
         })
         .then((nextState) => {
           if (!mountedRef.current || nextState.scopeKey !== scopeKey) return;
@@ -297,10 +300,10 @@ export function FulfillmentSlaRiskPanel({
           }
         });
       if (canExceptionsRoute && !options?.isLoadMore) {
-        void overdueCtrlRef.current?.load(scopeKey, warehouseId);
+        void overdueCtrlRef.current?.load(scopeKey, warehouseId, sellerId);
       }
     },
-    [canExceptionsRoute, scopeKey, warehouseId],
+    [canExceptionsRoute, scopeKey, sellerId, warehouseId],
   );
 
   useEffect(() => {
@@ -346,7 +349,10 @@ export function FulfillmentSlaRiskPanel({
         const staleAsOf = previousAsOfRef.current;
         setConflictRefreshing(true);
         void ctrl
-          .load(scopeKey, warehouseId, apiLimitRef.current, { preserveOnError: true })
+          .load(scopeKey, warehouseId, apiLimitRef.current, {
+            preserveOnError: true,
+            sellerId,
+          })
           .then((nextState) => {
             if (!active || !mountedRef.current || nextState.scopeKey !== scopeKey) return;
             const openId = selectedParcelIdRef.current;
@@ -368,6 +374,7 @@ export function FulfillmentSlaRiskPanel({
                 void expCtrl.request({
                   scopePrefix: nextScopePrefix,
                   warehouseId,
+                  sellerId,
                   fulfillmentOrderId: freshItem.fulfillmentOrderId,
                   asOf: nextData.asOf,
                   expiresAtMs: getItemEffectiveExpiryMs(freshItem.deadlineAt, nextData.validUntil),
@@ -393,7 +400,10 @@ export function FulfillmentSlaRiskPanel({
         });
         setSelectedParcelId((prev) => (prev === parcelId ? null : prev));
         setConflictRefreshing(false);
-        void ctrl.load(scopeKey, warehouseId, apiLimitRef.current, { preserveOnError: true });
+        void ctrl.load(scopeKey, warehouseId, apiLimitRef.current, {
+          preserveOnError: true,
+          sellerId,
+        });
       },
       onForbidden: () => {
         if (active && mountedRef.current) {
@@ -425,7 +435,7 @@ export function FulfillmentSlaRiskPanel({
 
     const startTimer = window.setTimeout(() => {
       if (!active) return;
-      void ctrl.load(scopeKey, warehouseId, INITIAL_API_LIMIT);
+      void ctrl.load(scopeKey, warehouseId, INITIAL_API_LIMIT, { sellerId });
     }, 0);
 
     return () => {
@@ -439,7 +449,7 @@ export function FulfillmentSlaRiskPanel({
       explanationCtrlRef.current = null;
       overdueCtrlRef.current = null;
     };
-  }, [scopeKey, warehouseId]);
+  }, [scopeKey, sellerId, warehouseId]);
 
   const view = useMemo(
     () => evaluateRiskViewState(snapshot, scopeKey, nowMs),
@@ -488,6 +498,7 @@ export function FulfillmentSlaRiskPanel({
         void explanationCtrlRef.current?.request({
           scopePrefix: snapshotScopePrefix,
           warehouseId,
+          sellerId,
           fulfillmentOrderId: freshItem.fulfillmentOrderId,
           asOf: readyAsOf,
           expiresAtMs,
@@ -501,6 +512,7 @@ export function FulfillmentSlaRiskPanel({
     locale,
     readyAsOf,
     readyTimeZone,
+    sellerId,
     snapshotScopePrefix,
     t,
     view.kind,
@@ -604,8 +616,15 @@ export function FulfillmentSlaRiskPanel({
       overdueCtrlRef.current?.reset();
       return;
     }
-    void overdueCtrlRef.current?.load(scopeKey, warehouseId);
-  }, [canShowOverdueBridge, deadlineCrossingSignal, scopeKey, snapshotScopePrefix, warehouseId]);
+    void overdueCtrlRef.current?.load(scopeKey, warehouseId, sellerId);
+  }, [
+    canShowOverdueBridge,
+    deadlineCrossingSignal,
+    scopeKey,
+    sellerId,
+    snapshotScopePrefix,
+    warehouseId,
+  ]);
 
   // Re-evaluate expiry and refresh stale snapshots on window focus or returning from a background tab.
   useEffect(() => {
@@ -618,7 +637,7 @@ export function FulfillmentSlaRiskPanel({
       setNowMs(currentNow);
       explanationCtrlRef.current?.evictExpired(currentNow);
       if (canShowOverdueBridge) {
-        void overdueCtrlRef.current?.load(scopeKey, warehouseId);
+        void overdueCtrlRef.current?.load(scopeKey, warehouseId, sellerId);
       }
       if (!current || current.loading) return;
       const currentData = current.result?.kind === 'ok' ? current.result.data : null;
@@ -639,7 +658,7 @@ export function FulfillmentSlaRiskPanel({
       window.removeEventListener('focus', checkForeground);
       document.removeEventListener('visibilitychange', checkForeground);
     };
-  }, [canShowOverdueBridge, scopeKey, triggerLoad, warehouseId]);
+  }, [canShowOverdueBridge, scopeKey, sellerId, triggerLoad, warehouseId]);
 
   const formatRemaining = useCallback(
     (deadlineAt: string) => {
@@ -728,6 +747,7 @@ export function FulfillmentSlaRiskPanel({
       void explanationCtrlRef.current?.request({
         scopePrefix: snapshotScopePrefix,
         warehouseId,
+        sellerId,
         fulfillmentOrderId: item.fulfillmentOrderId,
         asOf,
         expiresAtMs,
@@ -735,7 +755,7 @@ export function FulfillmentSlaRiskPanel({
         targetSignature: computeParcelTargetSignature(item),
       });
     },
-    [explanationLocale, snapshotScopePrefix, warehouseId],
+    [explanationLocale, sellerId, snapshotScopePrefix, warehouseId],
   );
 
   const handleCloseParcelModal = useCallback(() => {
@@ -753,6 +773,7 @@ export function FulfillmentSlaRiskPanel({
       void explanationCtrlRef.current?.request({
         scopePrefix: snapshotScopePrefix,
         warehouseId,
+        sellerId,
         fulfillmentOrderId: item.fulfillmentOrderId,
         asOf,
         expiresAtMs,
@@ -760,7 +781,7 @@ export function FulfillmentSlaRiskPanel({
         targetSignature: computeParcelTargetSignature(item),
       });
     },
-    [explanationLocale, snapshotScopePrefix, warehouseId],
+    [explanationLocale, sellerId, snapshotScopePrefix, warehouseId],
   );
 
   const handleRephraseParcel = useCallback(
@@ -772,6 +793,7 @@ export function FulfillmentSlaRiskPanel({
       void explanationCtrlRef.current?.request({
         scopePrefix: snapshotScopePrefix,
         warehouseId,
+        sellerId,
         fulfillmentOrderId: item.fulfillmentOrderId,
         asOf,
         expiresAtMs,
@@ -780,7 +802,7 @@ export function FulfillmentSlaRiskPanel({
         forceRefresh: true,
       });
     },
-    [explanationLocale, snapshotScopePrefix, warehouseId],
+    [explanationLocale, sellerId, snapshotScopePrefix, warehouseId],
   );
 
   if (view.kind === 'scope_mismatch') return null;
@@ -1140,6 +1162,7 @@ export function FulfillmentSlaRiskPanel({
         canExceptionsRoute,
       },
       remoteEntry?.data?.target ?? null,
+      sellerId,
     );
     const modalPrimaryCta = renderPrimaryAction(
       item,
@@ -1407,6 +1430,7 @@ export function FulfillmentSlaRiskPanel({
                     canExceptionsRoute,
                   },
                   remoteEntry?.data?.target ?? null,
+                  sellerId,
                 );
                 const actionElement = renderPrimaryAction(item, nav, 'row', isGeminiSelected);
 
@@ -1537,6 +1561,7 @@ export function FulfillmentSlaRiskPanel({
                 canExceptionsRoute,
               },
               remoteEntry?.data?.target ?? null,
+              sellerId,
             );
             const actionElement = renderPrimaryAction(item, nav, 'mobile', isGeminiSelected);
 

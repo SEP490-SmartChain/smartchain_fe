@@ -1,9 +1,15 @@
 import assert from 'node:assert/strict';
+import { readFile } from 'node:fs/promises';
 import { after, before, beforeEach, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+
+import react from '@vitejs/plugin-react';
+import { NextIntlClientProvider } from 'next-intl';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { createServer } from 'vite';
 
-let server, api, store, policy;
+let server, api, debtApi, debtSchema, store, policy;
 const originalFetch = globalThis.fetch;
 const id = '00000000-0000-4000-8000-000000000001';
 const row = {
@@ -37,12 +43,16 @@ before(async () => {
   server = await createServer({
     configFile: false,
     envFile: false,
+    plugins: [react()],
     optimizeDeps: { noDiscovery: true, include: [] },
     root: fileURLToPath(new URL('..', import.meta.url)),
     resolve: { alias: { '@': fileURLToPath(new URL('../src', import.meta.url)) } },
     server: { middlewareMode: true, watch: null, ws: false },
   });
   ({ invoiceApi: api } = await server.ssrLoadModule('/src/features/tenants/api/invoiceApi.ts'));
+  ({ debtPaymentApi: debtApi, debtPaymentSchema: debtSchema } = await server.ssrLoadModule(
+    '/src/features/tenants/api/debtPaymentApi.ts',
+  ));
   ({ useAuthStore: store } = await server.ssrLoadModule('/src/stores/authStore.ts'));
   policy = await server.ssrLoadModule('/src/lib/accessPolicy.ts');
 });
@@ -66,6 +76,89 @@ beforeEach(() => {
     },
   });
 });
+test('shows the verified debt receipt with separate invoice, freight and COD lines', async () => {
+  const reference = 'DBT-00000000000040008000000000000001';
+  const receipt = {
+    id,
+    reference,
+    status: 'POSTED',
+    receiptId: id,
+    amountVnd: '4083698',
+    currentDebtVnd: '0',
+    createdAt: '2026-12-02T08:00:00Z',
+    lines: [
+      {
+        lineId: id,
+        kind: 'INVOICE',
+        sourceType: 'SUBSCRIPTION',
+        sourceId: id,
+        invoiceNo: row.invoiceNo,
+        description: 'PLAN_FEE',
+        amountVnd: '4000000',
+      },
+      {
+        lineId: '00000000-0000-4000-8000-000000000002',
+        kind: 'LEDGER',
+        sourceType: 'FREIGHT',
+        sourceId: id,
+        description: 'FREIGHT',
+        amountVnd: '187698',
+      },
+      {
+        lineId: '00000000-0000-4000-8000-000000000003',
+        kind: 'LEDGER',
+        sourceType: 'COD_CREDIT',
+        sourceId: id,
+        description: 'COD_CREDIT',
+        amountVnd: '-104000',
+      },
+    ],
+  };
+  globalThis.fetch = async (url) => {
+    assert.ok(String(url).endsWith('/v1/billing/ledger/debt-payments/latest'));
+    return ok(receipt);
+  };
+  assert.deepEqual((await debtApi.latest()).lines, receipt.lines);
+  const { DebtBillLines } = await server.ssrLoadModule(
+    '/src/features/tenants/components/DebtPaymentDialog.tsx',
+  );
+  const messages = JSON.parse(
+    await readFile(new URL('../messages/vi.json', import.meta.url), 'utf8'),
+  );
+  const html = renderToStaticMarkup(
+    createElement(
+      NextIntlClientProvider,
+      { locale: 'vi', messages, timeZone: 'Asia/Ho_Chi_Minh' },
+      createElement(DebtBillLines, {
+        bill: receipt,
+        money: (value) => BigInt(value).toLocaleString('vi-VN'),
+      }),
+    ),
+  );
+  assert.match(html, /Phí gói thuê bao.*4\.000\.000/);
+  assert.match(html, /Cước vận chuyển.*187\.698/);
+  assert.match(html, /COD đã xác minh.*-104\.000/);
+  assert.match(html, /Tổng tiền đã ghi nhận.*4\.083\.698/);
+  assert.equal(debtSchema.safeParse({ ...receipt, amountVnd: '4000000' }).success, false);
+  assert.equal(debtSchema.safeParse({ ...receipt, amountVnd: 'invalid' }).success, false);
+  assert.equal(debtSchema.safeParse({ ...receipt, receiptId: null }).success, false);
+});
+
+test('does not treat a previously cleared request with new fees as still cleared', () => {
+  const result = {
+    id: null,
+    reference: null,
+    status: 'SUPERSEDED',
+    receiptId: null,
+    amountVnd: '0',
+    currentDebtVnd: '83698',
+    createdAt: null,
+    lines: [],
+  };
+  assert.equal(debtSchema.safeParse(result).success, true);
+  assert.equal(debtSchema.safeParse({ ...result, status: 'CLEAR' }).success, false);
+});
+
 test('reads cursor metadata and preserves money beyond the JS integer range', async () => {
   globalThis.fetch = async (url) => {
     assert.ok(String(url).includes('/v1/billing/invoices'));

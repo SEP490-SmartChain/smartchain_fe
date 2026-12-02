@@ -42,15 +42,7 @@ const paginationSchema = z.object({
   hasNext: z.boolean(),
   nextCursor: z.string().uuid().nullable(),
 });
-const paymentSchema = z.object({
-  invoiceId: z.string().uuid(),
-  reference: z.string(),
-  amountVnd: money,
-  dueOn: z.string(),
-  method: z.literal('VERIFIED_BANK_TRANSFER'),
-  verificationRequired: z.literal(true),
-  bankTransfer: z
-    .object({
+export const bankTransferSchema = z.object({
       bankCode: z.string().regex(/^[A-Za-z0-9_-]{2,20}$/),
       bankBin: z.string().regex(/^\d{6}$/),
       accountNumber: z.string().regex(/^[A-Za-z0-9]{1,19}$/),
@@ -58,7 +50,15 @@ const paymentSchema = z.object({
       content: z.string().regex(/^ORCA[A-Z0-9]{1,46}$/),
       qrPayload: z.string().min(50).max(512),
     })
-    .optional(),
+;
+const paymentSchema = z.object({
+  invoiceId: z.string().uuid(),
+  reference: z.string(),
+  amountVnd: money,
+  dueOn: z.string(),
+  method: z.literal('VERIFIED_BANK_TRANSFER'),
+  verificationRequired: z.literal(true),
+  bankTransfer: bankTransferSchema.optional(),
 });
 export type FeeInvoice = z.infer<typeof invoiceSchema>;
 export type FeeInvoiceLine = z.infer<typeof invoiceLineSchema>;

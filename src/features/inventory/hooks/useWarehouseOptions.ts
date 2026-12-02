@@ -1,9 +1,19 @@
 import { useCallback, useEffect, useState } from 'react';
 
+import { ApiError } from '@/services/apiClient';
+
 import {
   listInventoryWarehouses,
+  listSellerContractWarehouses,
+  listSellerReturnWarehouses,
+  mergeWarehouseOptions,
   type InventoryWarehouseOption,
 } from '../api/inventoryWarehouseApi';
+
+export interface UseWarehouseOptionsConfig {
+  scopeToContract?: boolean;
+  includeReturnOriginWarehouses?: boolean;
+}
 
 /** Chặn vòng lặp nếu API trả cursor lỗi: 20 trang × 50 kho là đủ cho một tenant. */
 const MAX_WAREHOUSE_PAGES = 20;
@@ -20,7 +30,33 @@ async function fetchAllWarehouses(signal: AbortSignal): Promise<InventoryWarehou
   return warehouses;
 }
 
-export function useWarehouseOptions(enabled = true) {
+async function fetchWarehouses(
+  signal: AbortSignal,
+  scopeToContract: boolean,
+  includeReturnOriginWarehouses: boolean,
+): Promise<InventoryWarehouseOption[]> {
+  if (scopeToContract && includeReturnOriginWarehouses) {
+    const [contracted, returnOrigins] = await Promise.all([
+      listSellerContractWarehouses(signal),
+      listSellerReturnWarehouses(signal).catch((error: unknown) =>
+        error instanceof ApiError && error.status === 404 ? null : Promise.reject(error),
+      ),
+    ]);
+    if (contracted === null || returnOrigins === null) {
+      return fetchAllWarehouses(signal);
+    }
+    return mergeWarehouseOptions(contracted, returnOrigins);
+  }
+  if (scopeToContract) {
+    const contracted = await listSellerContractWarehouses(signal);
+    if (contracted !== null) return contracted;
+  }
+  return fetchAllWarehouses(signal);
+}
+
+export function useWarehouseOptions(enabled = true, config?: UseWarehouseOptionsConfig) {
+  const scopeToContract = config?.scopeToContract ?? false;
+  const includeReturnOriginWarehouses = config?.includeReturnOriginWarehouses ?? false;
   const [warehouses, setWarehouses] = useState<InventoryWarehouseOption[]>([]);
   const [error, setError] = useState<Error | null>(null);
   const [isLoading, setIsLoading] = useState(true);
@@ -34,7 +70,7 @@ export function useWarehouseOptions(enabled = true) {
     setIsLoading(true);
     setError(null);
     setWarehouses([]);
-    fetchAllWarehouses(controller.signal)
+    fetchWarehouses(controller.signal, scopeToContract, includeReturnOriginWarehouses)
       .then((result) => {
         if (!isCancelled) setWarehouses(result);
       })
@@ -50,7 +86,7 @@ export function useWarehouseOptions(enabled = true) {
       isCancelled = true;
       controller.abort();
     };
-  }, [attempt, enabled]);
+  }, [attempt, enabled, includeReturnOriginWarehouses, scopeToContract]);
 
   return { warehouses, error, isLoading, refetch };
 }
