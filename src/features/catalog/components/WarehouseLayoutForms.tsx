@@ -5,13 +5,12 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslations } from 'next-intl';
 
-import { Button } from '@/components/Common/Button/Button';
 import { Alert } from '@/components/Common/Alert/Alert';
+import { Button } from '@/components/Common/Button/Button';
 import { Checkbox } from '@/components/Common/Checkbox/Checkbox';
 import { Input } from '@/components/Common/Input/Input';
 import Modal from '@/components/Common/Modal/Modal';
 import { Select } from '@/components/Common/Select/Select';
-
 import { notifyInvalidForm } from '@/lib/errorNotifications';
 
 import {
@@ -69,12 +68,14 @@ export function ZoneForm({
       >
         {saveError && <Alert variant="error">{saveError}</Alert>}
         <Input
+          isRequired
           label={t('code')}
           readOnly={zone !== null}
           {...register('code')}
           error={errors.code ? t('invalid') : undefined}
         />
         <Select
+          isRequired
           label={t('zoneType')}
           {...register('zoneType')}
           error={errors?.zoneType?.message}
@@ -158,6 +159,7 @@ export function BinForm({
         {saveError && <Alert variant="error">{saveError}</Alert>}
         {!bin && storage && (
           <Select
+            isRequired
             label={t('mode')}
             {...register('mode')}
             error={errors?.mode?.message}
@@ -169,6 +171,7 @@ export function BinForm({
         )}
         {mode === 'single' ? (
           <Input
+            isRequired={bin === null}
             label={t('code')}
             readOnly={bin !== null}
             {...register('code')}
@@ -189,6 +192,7 @@ export function BinForm({
                 ] as const
               ).map((field) => (
                 <Input
+                  isRequired
                   key={field}
                   type="number"
                   min={1}
@@ -202,6 +206,7 @@ export function BinForm({
           </>
         )}
         <Input
+          isRequired
           label={t('maxWeightG')}
           inputMode="numeric"
           {...register('maxWeightG')}

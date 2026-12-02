@@ -46,6 +46,7 @@ export function LotTracePanel({ warehouseId }: { warehouseId: string }) {
         className="grid gap-3 sm:grid-cols-[180px_1fr_auto]"
       >
         <Select
+          isRequired
           label={t('direction')}
           {...register('kind')}
           error={errors?.kind?.message}
@@ -55,6 +56,7 @@ export function LotTracePanel({ warehouseId }: { warehouseId: string }) {
           ]}
         />
         <Input
+          isRequired
           label={t('reference')}
           {...register('id')}
           error={errors.id ? t('invalidId') : undefined}
@@ -340,6 +342,7 @@ function RecallForm({
         ) : (
           <>
             <Input
+              isRequired
               label={t('reason')}
               disabled={busy || !!pending.current}
               {...register('reason')}

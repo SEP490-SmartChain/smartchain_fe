@@ -122,6 +122,7 @@ function OrderPolicySession() {
           </div>
           <div className="max-w-sm">
             <Input
+              isRequired
               label={t('threshold')}
               helperText={t('thresholdHint')}
               inputMode="numeric"

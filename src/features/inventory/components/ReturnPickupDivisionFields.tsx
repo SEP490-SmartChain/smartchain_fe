@@ -98,6 +98,7 @@ export function ReturnPickupDivisionFields({
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <Select
+        isRequired
         label={t('province')}
         placeholder={provinceState === 'loading' ? t('loading') : t('selectProvince')}
         options={provinces.map((row) => ({ value: row.code, label: row.name }))}
@@ -108,6 +109,7 @@ export function ReturnPickupDivisionFields({
         error={errors.provinceCode ? t('selectProvince') : undefined}
       />
       <Select
+        isRequired
         label={t('ward')}
         placeholder={wardState === 'loading' ? t('loading') : t('selectWard')}
         options={wards.map((row) => ({ value: row.code, label: row.name }))}

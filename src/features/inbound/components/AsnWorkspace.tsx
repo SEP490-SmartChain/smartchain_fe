@@ -57,7 +57,9 @@ export function AsnWorkspace() {
   const { can } = useAccess();
   const user = useAuthStore((state) => state.user);
   const [items, setItems] = useState<Asn[]>([]);
-  const [cursor, setCursor] = useState<string | null>(null);
+  const [cursorStack, setCursorStack] = useState<(string | undefined)[]>([undefined]);
+  const [pageIndex, setPageIndex] = useState(0);
+  const [nextCursor, setNextCursor] = useState<string | null>(null);
   const [search, setSearch] = useState('');
   const [status, setStatus] = useState<AsnStatus | ''>('');
   const [loading, setLoading] = useState(false);
@@ -69,20 +71,26 @@ export function AsnWorkspace() {
   const [detailLoading, setDetailLoading] = useState(false);
   const generation = useRef(0);
   const canWrite = can('asns.view'); // UC-31–34: the seller page is available to Owner and Staff.
+  const currentCursor = cursorStack[pageIndex];
   useEffect(() => {
     const controller = new AbortController();
     const request = ++generation.current;
     setItems([]);
-    setCursor(null);
+    setNextCursor(null);
     setFailed(false);
     setLoading(true);
     const timer = window.setTimeout(() => {
       void asnApi
-        .list(search, status || undefined, undefined, controller.signal)
+        .list(search, status || undefined, currentCursor, controller.signal)
         .then((page) => {
           if (request !== generation.current || user !== useAuthStore.getState().user) return;
-          setItems(page.items);
-          setCursor(page.pagination.hasNext ? page.pagination.nextCursor : null);
+          const sorted = [...page.items].sort((left, right) => {
+            if (left.status === 'DRAFT' && right.status !== 'DRAFT') return -1;
+            if (left.status !== 'DRAFT' && right.status === 'DRAFT') return 1;
+            return 0;
+          });
+          setItems(sorted);
+          setNextCursor(page.pagination.hasNext ? page.pagination.nextCursor : null);
         })
         .catch(() => {
           if (!controller.signal.aborted && request === generation.current) setFailed(true);
@@ -96,27 +104,25 @@ export function AsnWorkspace() {
       controller.abort();
       generation.current = request + 1;
     };
-  }, [search, status, refresh, user]);
-  const [pageError, setPageError] = useState('');
+  }, [search, status, refresh, user, currentCursor]);
   const [detailError, setDetailError] = useState<{ id: string; message: string }>();
-  async function more() {
-    if (!cursor || loading) return;
-    const request = generation.current;
-    setLoading(true);
-    setPageError('');
-    try {
-      const page = await asnApi.list(search, status || undefined, cursor);
-      if (request !== generation.current || user !== useAuthStore.getState().user) return;
-      setItems((previous) => [...previous, ...page.items]);
-      setCursor(page.pagination.hasNext ? page.pagination.nextCursor : null);
-    } catch (error) {
-      if (request === generation.current) {
-        setPageError(error instanceof ApiError ? error.message : t('loadError'));
-      }
-    } finally {
-      if (request === generation.current) setLoading(false);
-    }
-  }
+  const resetToFirstPage = () => {
+    setPageIndex(0);
+    setCursorStack([undefined]);
+  };
+  const goToPreviousPage = () => {
+    if (pageIndex === 0 || loading) return;
+    setPageIndex((index) => Math.max(0, index - 1));
+  };
+  const goToNextPage = () => {
+    if (!nextCursor || loading) return;
+    setCursorStack((stack) => {
+      const next = stack.slice(0, pageIndex + 1);
+      next.push(nextCursor);
+      return next;
+    });
+    setPageIndex((index) => index + 1);
+  };
   async function open(asn: Asn) {
     const request = generation.current;
     setDetailLoading(true);
@@ -139,6 +145,8 @@ export function AsnWorkspace() {
   }
   const changed = useCallback(() => {
     setSelected(null);
+    setPageIndex(0);
+    setCursorStack([undefined]);
     setRefresh((value) => value + 1);
   }, []);
   return (
@@ -161,7 +169,10 @@ export function AsnWorkspace() {
             aria-label={t('searchLabel')}
             placeholder={t('searchPlaceholder')}
             value={search}
-            onChange={(event) => setSearch(event.target.value)}
+            onChange={(event) => {
+              resetToFirstPage();
+              setSearch(event.target.value);
+            }}
           />
           <Select
             aria-label={t('statusFilter')}
@@ -169,7 +180,10 @@ export function AsnWorkspace() {
             isPlaceholderDisabled={false}
             value={status}
             options={statuses.map((value) => ({ value, label: t(`status.${value}`) }))}
-            onChange={(event) => setStatus(event.target.value as AsnStatus | '')}
+            onChange={(event) => {
+              resetToFirstPage();
+              setStatus(event.target.value as AsnStatus | '');
+            }}
           />
         </div>
         {failed && (
@@ -262,11 +276,22 @@ export function AsnWorkspace() {
           </table>
         </div>
         {loading && <p role="status">{t('loading')}</p>}
-        {pageError && <Alert variant="error">{pageError}</Alert>}
-        {cursor && (
-          <Button variant="outline" disabled={loading} onClick={() => void more()}>
-            {t('loadMore')}
-          </Button>
+        {(pageIndex > 0 || nextCursor) && (
+          <div className="flex items-center justify-end gap-2">
+            <Button
+              variant="outline"
+              disabled={pageIndex === 0 || loading}
+              onClick={goToPreviousPage}
+            >
+              {t('previousPage')}
+            </Button>
+            <span className="px-2 text-sm text-[var(--sc-text-secondary)]">
+              {t('pageNumber', { page: pageIndex + 1 })}
+            </span>
+            <Button variant="outline" disabled={!nextCursor || loading} onClick={goToNextPage}>
+              {t('nextPage')}
+            </Button>
+          </div>
         )}
       </div>
       {form && <AsnForm draft={form.draft} onClose={() => setForm(null)} onSaved={changed} />}
@@ -437,6 +462,7 @@ function AsnCommand({
         {action === 'submit' && <p className="text-sm">{t('submitLotPolicySnapshot')}</p>}
         {action === 'cancel' && (
           <Input
+            isRequired
             label={t('cancelReason')}
             {...register('reason')}
             error={errors.reason ? t('invalidReason') : undefined}

@@ -1155,6 +1155,7 @@ function WaveForm({
             error={f.formState.errors.assigneeId ? t('required') : undefined}
           />
           <Input
+            isRequired
             type="number"
             min={1}
             max={50}

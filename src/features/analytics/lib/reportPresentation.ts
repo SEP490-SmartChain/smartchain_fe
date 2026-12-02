@@ -18,6 +18,13 @@ export function headlineMetrics(report: ReportView): ReportMetric[] {
   return [...preferred, ...metrics.filter((metric) => !preferred.includes(metric))].slice(0, 4);
 }
 
+export function formatReportDate(value: string, locale: string): string {
+  const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value.trim());
+  if (!match) return value;
+  const [, year, month, day] = match;
+  return locale === 'vi' ? `${day}/${month}/${year}` : `${month}/${day}/${year}`;
+}
+
 export function formatReportValue(value: string | null, locale: string, unit?: string): string {
   if (value === null) return '—';
   const numeric = /^-?\d+$/.test(value) ? BigInt(value) : Number(value);
@@ -73,7 +80,7 @@ function statusRank(key: string) {
   const index = STATUS_ORDER.indexOf(key);
   return index < 0 ? STATUS_ORDER.length : index;
 }
-function orderGroups<T extends { key: string }>(groups: T[]) {
+export function orderGroups<T extends { key: string }>(groups: T[]) {
   return [...groups].sort(
     (left, right) =>
       statusRank(left.key) - statusRank(right.key) || left.key.localeCompare(right.key),

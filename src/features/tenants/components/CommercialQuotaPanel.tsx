@@ -534,6 +534,7 @@ function CommercialQuotaContent({ tenantId, compact }: { tenantId?: string; comp
                     </Button>
                     <form onSubmit={reject(item.id)} className="flex flex-wrap items-end gap-2">
                       <Input
+                        isRequired
                         label={t('rejectionReason')}
                         {...rejection.register('reason')}
                         error={rejection.formState.errors.reason ? t('invalid') : undefined}
@@ -602,6 +603,7 @@ function CommercialQuotaContent({ tenantId, compact }: { tenantId?: string; comp
                   {pendingChange && <Alert variant="info">{t('pendingHint')}</Alert>}
                   <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
                     <Select
+                      isRequired
                       disabled={busy || pendingChange}
                       label={t('newPlan')}
                       placeholder={t('choose')}
@@ -667,6 +669,7 @@ function CommercialQuotaContent({ tenantId, compact }: { tenantId?: string; comp
               >
                 <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
                   <Input
+                    isRequired
                     label={t('reason')}
                     error={close.formState.errors.reason ? t('invalid') : undefined}
                     {...close.register('reason')}

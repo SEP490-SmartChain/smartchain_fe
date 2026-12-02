@@ -272,6 +272,7 @@ export function ReceivingWorkspace({
               >
                 <div className="w-full min-w-0">
                   <Input
+                    isRequired
                     aria-label={t('scan')}
                     placeholder={t('scanPlaceholder')}
                     {...register('code')}

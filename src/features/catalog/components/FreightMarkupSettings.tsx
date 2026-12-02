@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
 
+import { useForm, useWatch } from 'react-hook-form';
+
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslations } from 'next-intl';
-import { useForm, useWatch } from 'react-hook-form';
 
 import { Alert, Button, Card, CardHeader, Input } from '@/components/Common';
 import { ApiError } from '@/services/apiClient';
@@ -119,6 +120,7 @@ export function FreightMarkupSettings({ onLoaded }: FreightMarkupSettingsProps) 
           >
             <div className="w-full sm:max-w-xs">
               <Input
+                isRequired
                 label={t('markupField')}
                 inputMode="numeric"
                 disabled={isSubmitting}

@@ -220,6 +220,7 @@ export function EditProductModal({ product, onClose, onChanged }: EditProductMod
         </dl>
 
         <Select
+          isRequired
           label={t('fieldStatus')}
           disabled={product?.isActive}
           options={[

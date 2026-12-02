@@ -32,10 +32,18 @@ import {
 
 import type { z } from 'zod';
 
+export interface DefaultContractBusinessProfile {
+  legalName?: string;
+  registrationNumber?: string | null;
+  phone?: string | null;
+  representativeName?: string | null;
+}
+
 interface PreparationProps {
   plan: CommercialPlan;
   busy: boolean;
   error?: Error | null;
+  defaultProfile?: DefaultContractBusinessProfile;
   warehouseSelectionEnabled?: boolean;
   onSubmit: (profile?: ContractBusinessProfile, warehouseIds?: string[]) => Promise<void>;
   onPreview: () => void;
@@ -59,6 +67,7 @@ export function CommercialPreparationForm({
   plan,
   busy,
   error,
+  defaultProfile,
   warehouseSelectionEnabled = false,
   onSubmit,
   onPreview,
@@ -126,13 +135,13 @@ export function CommercialPreparationForm({
     resolver: zodResolver(schema),
     mode: 'onTouched',
     defaultValues: {
-      legalName: '',
+      legalName: defaultProfile?.legalName ?? '',
       address: '',
-      registrationNumber: '',
-      representativeName: '',
+      registrationNumber: defaultProfile?.registrationNumber ?? '',
+      representativeName: defaultProfile?.representativeName ?? '',
       authorityBasis: '',
       authorizationReference: '',
-      phone: '',
+      phone: defaultProfile?.phone ?? '',
       hasReviewedTerms: false,
     },
   });

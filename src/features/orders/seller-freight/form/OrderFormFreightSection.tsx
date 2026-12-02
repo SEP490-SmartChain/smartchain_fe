@@ -4,20 +4,21 @@ import { Alert, Button, Input, Select } from '@/components/Common';
 
 import { FreightTierCards, formatFreightVnd } from '../lookup/components/FreightTierCards';
 import { useQuickFreightLookup } from '../lookup/hooks/useQuickFreightLookup';
-import type { QuickParcelSkuOption } from '../lookup/model/quickLookupController';
 import {
   preventInvalidIntegerKeyDown,
   validateParcelIntegerField,
   type FreightDraftSeed,
   type Tier,
 } from '../shared';
-import type { ManualDraft } from '../../api/ordersApi';
 import {
   createInitialFormParcel,
   deriveFormFreightContext,
   evaluateFormQuoteApply,
   type FormParcelAssumptions,
 } from './formFreightModel';
+
+import type { ManualDraft } from '../../api/ordersApi';
+import type { QuickParcelSkuOption } from '../lookup/model/quickLookupController';
 
 interface ManualParcelRaw {
   readonly weightG: string;

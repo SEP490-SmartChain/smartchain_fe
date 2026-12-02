@@ -3,9 +3,9 @@ import { useTranslations } from 'next-intl';
 
 import { Button } from '@/components/Common';
 
-import type { OrderFreightRow } from '../../shared';
-
 import { FreightStateBadge, WaybillTrackingChip } from './OrderStatusBadges';
+
+import type { OrderFreightRow } from '../../shared';
 
 export function OrderWaybillCell({
   row,

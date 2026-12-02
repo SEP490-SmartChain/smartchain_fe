@@ -136,6 +136,7 @@ function SettlementUploadForm({ onUploaded }: UploadFormProps) {
       noValidate
     >
       <Select
+        isRequired
         label={t('carrier')}
         options={SETTLEMENT_CARRIERS.map((code) => ({ value: code, label: code }))}
         {...register('carrierCode')}

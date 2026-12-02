@@ -125,7 +125,7 @@ export function TenantStatusModal({
           <div>
             <Input
               id="activation-reason-input"
-              label={`${t('activation_reason_label')} *`}
+              label={t('activation_reason_label')}
               placeholder={t('activation_reason_placeholder')}
               value={activationReason}
               onChange={(e) => setActivationReason(e.target.value)}

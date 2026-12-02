@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 
-import type { EstimateClient, EstimateInput, Tier } from '../../shared';
 import { freightEstimateApi } from '../api/freightEstimateApi';
 import {
   QuickLookupController,
@@ -8,6 +7,8 @@ import {
   isQuickResultFresh,
   type QuickLookupState,
 } from '../model/quickLookupController';
+
+import type { EstimateClient, EstimateInput, Tier } from '../../shared';
 
 export function useQuickFreightLookup(options: {
   readonly scope: string;

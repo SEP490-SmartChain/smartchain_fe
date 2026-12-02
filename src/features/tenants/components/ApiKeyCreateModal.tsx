@@ -11,7 +11,6 @@ import { Checkbox } from '@/components/Common/Checkbox/Checkbox';
 import { Input } from '@/components/Common/Input/Input';
 import Modal from '@/components/Common/Modal/Modal';
 import { Select } from '@/components/Common/Select/Select';
-
 import { notifyInvalidForm } from '@/lib/errorNotifications';
 
 import { apiKeyApi } from '../api/apiKeyApi';
@@ -123,6 +122,7 @@ export function ApiKeyCreateModal({ isOpen, onClose, onCreated }: ApiKeyCreateMo
         </fieldset>
 
         <Select
+          isRequired
           label={t('fieldExpiry')}
           options={API_KEY_EXPIRY_OPTIONS.map((option) => ({
             value: option,

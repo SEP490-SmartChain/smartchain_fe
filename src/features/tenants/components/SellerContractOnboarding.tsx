@@ -26,6 +26,7 @@ import { Card } from '@/components/Common/Card/Card';
 import Modal from '@/components/Common/Modal/Modal';
 import { LivePaymentSuccessBanner } from '@/features/realtime-notifications';
 import { useAccess } from '@/hooks/useAccess';
+import { useAuthStore } from '@/stores/authStore';
 import { useLocaleStore } from '@/stores/localeStore';
 
 import { CommercialCustomInquiry } from './CommercialCustomInquiry';
@@ -34,6 +35,7 @@ import { CommercialPreparationForm } from './CommercialPreparationForm';
 import { CommercialQuotaPanel } from './CommercialQuotaPanel';
 import { PlanIncludedServices } from './PlanIncludedServices';
 import { useSellerCommercial } from '../hooks/useSellerCommercial';
+import { isValidRepresentativeName } from '../schemas/contractBusinessProfileSchema';
 
 import type { CommercialPlan } from '../api/commercialApi';
 
@@ -42,7 +44,19 @@ export function SellerContractOnboarding() {
   const nt = useTranslations('Notifications');
   const navigate = useNavigate();
   const locale = useLocaleStore((state) => state.locale);
+  const userFullName = useAuthStore((state) => state.user?.fullName);
   const flow = useSellerCommercial();
+  const registeredProfile = flow.state?.registeredBusinessProfile;
+  const defaultProfile = registeredProfile
+    ? {
+        legalName: registeredProfile.legalName,
+        phone: registeredProfile.phone,
+        registrationNumber: registeredProfile.registrationNumber,
+        ...(userFullName && isValidRepresentativeName(userFullName)
+          ? { representativeName: userFullName.trim() }
+          : {}),
+      }
+    : undefined;
   const { can } = useAccess();
   const [selectedPlan, setSelectedPlan] = useState<CommercialPlan | null>(null);
   const signingInWindow = true;
@@ -369,6 +383,7 @@ export function SellerContractOnboarding() {
             plan={selectedPlan}
             busy={flow.busy}
             error={flow.error}
+            defaultProfile={defaultProfile}
             warehouseSelectionEnabled={flow.warehouseSelectionEnabled}
             onPreview={() => {
               void flow.preview(selectedPlan.agreementId);

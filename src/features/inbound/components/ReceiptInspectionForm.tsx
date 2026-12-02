@@ -274,6 +274,7 @@ export function ReceiptInspectionForm({
                 {requiresQuarantine && <Alert variant="warning" title={t('qcAcceptanceBlocked')} />}
                 <div className="grid gap-3 sm:grid-cols-3">
                   <Input
+                    isRequired
                     label={t('qcAccepted')}
                     type="number"
                     min={0}
@@ -291,6 +292,7 @@ export function ReceiptInspectionForm({
                     }
                   />
                   <Input
+                    isRequired
                     label={t('qcQuarantined')}
                     type="number"
                     min={0}
@@ -300,6 +302,7 @@ export function ReceiptInspectionForm({
                     error={errors.quarantinedQty ? t('qcInvalid') : undefined}
                   />
                   <Input
+                    isRequired
                     label={t('qcRejected')}
                     type="number"
                     min={0}
@@ -313,6 +316,7 @@ export function ReceiptInspectionForm({
                   {t('qcPartition', { count: classified, actual: receivedQty })}
                 </p>
                 <Select
+                  isRequired
                   label={t('qcReasonCode')}
                   options={qcReasons.map((value) => ({ value, label: t(`qcReason${value}`) }))}
                   {...register('reasonCode')}

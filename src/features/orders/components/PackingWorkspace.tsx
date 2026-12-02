@@ -482,6 +482,7 @@ function PackingForm({
                 />
                 {form.watch('materialCode') && (
                   <Input
+                    isRequired
                     label={t('materialQty')}
                     inputMode="numeric"
                     {...form.register('materialQty')}

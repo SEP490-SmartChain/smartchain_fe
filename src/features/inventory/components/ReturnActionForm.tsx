@@ -225,12 +225,14 @@ export function ReturnActionForm({
           {action.kind === 'inspection' && (
             <>
               <Input
+                isRequired
                 label={t('receivedQty')}
                 type="number"
                 {...register('qty', { valueAsNumber: true })}
                 error={errors?.qty?.message}
               />
               <Select
+                isRequired
                 label={t('classification')}
                 {...register('classification')}
                 error={errors?.classification?.message}
@@ -259,6 +261,7 @@ export function ReturnActionForm({
           {action.kind === 'review' && (
             <>
               <Select
+                isRequired
                 label={t('decision')}
                 {...register('decision')}
                 error={errors?.decision?.message}
@@ -271,6 +274,7 @@ export function ReturnActionForm({
             <>
               <Alert variant="info" title={t('stockHint')} />
               <Select
+                isRequired
                 label={t('destination')}
                 {...register('destination')}
                 error={errors?.destination?.message}

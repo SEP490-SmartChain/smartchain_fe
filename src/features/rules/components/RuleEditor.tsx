@@ -49,11 +49,19 @@ function StepTitle({ number, title, hint }: StepTitleProps) {
 interface RuleEditorProps {
   rule: RuleRecord | null;
   kind: RuleKind;
+  defaultWarehouseId?: string;
   nextPriority: number;
   onClose: () => void;
   onSaved: () => void;
 }
-export function RuleEditor({ rule, kind, nextPriority, onClose, onSaved }: RuleEditorProps) {
+export function RuleEditor({
+  rule,
+  kind,
+  defaultWarehouseId,
+  nextPriority,
+  onClose,
+  onSaved,
+}: RuleEditorProps) {
   const t = useTranslations('Rules');
   const operationKey = useRef<string | null>(null);
   const [current, setCurrent] = useState(rule);
@@ -84,7 +92,7 @@ export function RuleEditor({ rule, kind, nextPriority, onClose, onSaved }: RuleE
     defaultValues: {
       name: rule?.name ?? '',
       kind: rule?.kind ?? kind,
-      warehouseId: rule?.warehouseId ?? '',
+      warehouseId: rule?.warehouseId ?? defaultWarehouseId ?? '',
       exceptionTenantId: rule?.exceptionTenantId ?? '',
       priority: rule?.priority ?? nextPriority,
       condition: rule?.condition ?? { kind: 'ALL', conditions: [] },
@@ -282,6 +290,7 @@ export function RuleEditor({ rule, kind, nextPriority, onClose, onSaved }: RuleE
           <input type="hidden" {...register('kind')} />
           <div className="grid gap-4 sm:grid-cols-[2fr_1fr]">
             <Input
+              isRequired
               label={t('name')}
               placeholder={t(
                 ruleKind === 'ALLOCATION' ? 'namePlaceholderAllocation' : 'namePlaceholder',
@@ -297,25 +306,25 @@ export function RuleEditor({ rule, kind, nextPriority, onClose, onSaved }: RuleE
               <Badge status="info" variant="solid" label={t(`types.${ruleKind}`)} />
             </div>
           </div>
+          <Select
+            label={t('warehouse')}
+            {...register('warehouseId')}
+            options={warehouseOptions}
+            placeholder={t('allWarehouses')}
+            isPlaceholderDisabled={false}
+            disabled={busy || !!rule}
+            error={errors.warehouseId?.message}
+            helperText={t('warehouseHint')}
+          />
           <details
             className="rounded-xl border border-[var(--sc-border-default)] bg-[var(--sc-bg-secondary)] p-3"
-            open={!!(errors.warehouseId || errors.exceptionTenantId || errors.priority)}
+            open={!!(errors.exceptionTenantId || errors.priority)}
           >
             <summary className="cursor-pointer text-sm font-medium text-[var(--sc-text-primary)]">
               {t('advanced')}
             </summary>
             <p className="mt-2 text-sm text-[var(--sc-text-secondary)]">{t('advancedHint')}</p>
-            <div className="mt-3 grid gap-4 sm:grid-cols-2">
-              <Select
-                label={t('warehouse')}
-                {...register('warehouseId')}
-                options={warehouseOptions}
-                placeholder={t('allWarehouses')}
-                isPlaceholderDisabled={false}
-                disabled={busy || !!rule}
-                error={errors.warehouseId?.message}
-                helperText={t('warehouseHint')}
-              />
+            <div className="mt-3">
               <Input
                 label={t('sellerException')}
                 {...register('exceptionTenantId')}
@@ -420,6 +429,7 @@ export function RuleEditor({ rule, kind, nextPriority, onClose, onSaved }: RuleE
           ) : (
             <div className="space-y-3">
               <Select
+                isRequired
                 label={t('primaryService')}
                 {...register('carrierServiceId')}
                 options={serviceOptions}
@@ -511,6 +521,7 @@ export function RuleEditor({ rule, kind, nextPriority, onClose, onSaved }: RuleE
           )}
         </section>
         <Input
+          isRequired={!!rule}
           label={t(rule ? 'reason' : 'reasonOptional')}
           placeholder={t(rule ? 'reasonPlaceholder' : 'reasonOptionalPlaceholder')}
           {...register('reason')}

@@ -7,7 +7,6 @@ import { useTranslations } from 'next-intl';
 
 import { Alert, Button, DatePicker, Input } from '@/components/Common';
 import Modal from '@/components/Common/Modal/Modal';
-
 import { notifyInvalidForm } from '@/lib/errorNotifications';
 
 import { serviceTariffApi } from '../api/serviceTariffApi';
@@ -102,6 +101,7 @@ export function ServiceTariffCommand({
         {error && <Alert variant="error">{error}</Alert>}
         {mode === 'close' && (
           <DatePicker
+            isRequired
             label={t('closeDate')}
             placeholder={t('closeDatePlaceholder')}
             date={endDate}
