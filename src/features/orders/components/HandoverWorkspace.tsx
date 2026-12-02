@@ -36,6 +36,11 @@ import { createHandoverSignRecovery } from '../lib/handoverSignRecovery';
 import { carrierPickupRecorded } from '../lib/handoverTracking';
 import { handoverAckSchema, putbackFormSchema } from '../schemas/packingSchema';
 
+import type {
+  OutboundSeller,
+  OutboundWarehouse,
+  OutboundWarehouseScope,
+} from '../types/outboundWarehouse.types';
 import type { z } from 'zod';
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -48,29 +53,82 @@ function prefersReducedMotion(): boolean {
   );
 }
 
-export function HandoverWorkspace() {
+export function HandoverWorkspace({ scope }: { scope?: OutboundWarehouseScope } = {}) {
   const revision = useAuthStore((s) => s.revision),
     user = useAuthStore((s) => s.user);
   const [syncRevision, setSyncRevision] = useState(0);
   useRealtimeSync(['outbound.handover', 'shipments.tracking'], () => {
     setSyncRevision((n) => n + 1);
   });
-  return <HandoverSession key={`${user?.userId}:${revision}`} syncRevision={syncRevision} />;
+  return (
+    <HandoverSession
+      key={`${user?.userId}:${revision}`}
+      scopedWarehouse={scope?.warehouse}
+      scopedSeller={scope?.seller}
+      warehouseCount={scope?.warehouseCount}
+      onNavigationLockChange={scope?.onNavigationLockChange}
+      syncRevision={syncRevision}
+    />
+  );
 }
-function HandoverSession({ syncRevision = 0 }: { syncRevision?: number }) {
+function HandoverSession({
+  scopedWarehouse,
+  scopedSeller,
+  warehouseCount,
+  onNavigationLockChange,
+  syncRevision = 0,
+}: {
+  scopedWarehouse?: OutboundWarehouse;
+  scopedSeller?: OutboundSeller;
+  warehouseCount?: number;
+  onNavigationLockChange?: (locked: boolean) => void;
+  syncRevision?: number;
+} = {}) {
   const t = useTranslations('Packing'),
     { can } = useAccess();
   const actorId = useAuthStore((s) => s.user?.userId) ?? '';
   const [warehouses, setWarehouses] = useState<{ id: string; name: string; code: string }[]>([]),
-    [warehouse, setWarehouse] = useState('');
+    [localWarehouse, setWarehouse] = useState('');
   const [error, setError] = useState('');
   const [targetFulfillmentId, setTargetFulfillmentId] = useState<string | null>(null);
+  const warehouse = scopedWarehouse?.id ?? localWarehouse;
+  const warehouseName =
+    scopedWarehouse?.name ?? warehouses.find((w) => w.id === warehouse)?.name ?? warehouse;
   const [searchParams, setSearchParams] = useSearchParams();
   const handoffWarehouse = searchParams.get('warehouse');
   const handoffFulfillmentRaw = searchParams.get('fulfillment');
   const handoffFulfillment =
     handoffFulfillmentRaw && UUID_RE.test(handoffFulfillmentRaw) ? handoffFulfillmentRaw : null;
   useEffect(() => {
+    if (scopedWarehouse) {
+      if (handoffWarehouse && handoffWarehouse === scopedWarehouse.id) {
+        if (handoffFulfillment) {
+          setTargetFulfillmentId(handoffFulfillment);
+        }
+        setSearchParams(
+          (previous) => {
+            const next = new URLSearchParams(previous);
+            next.delete('warehouse');
+            next.delete('seller');
+            next.delete('fulfillment');
+            return next;
+          },
+          { replace: true },
+        );
+      } else if (!handoffWarehouse && handoffFulfillment && warehouseCount === 1) {
+        setTargetFulfillmentId(handoffFulfillment);
+        setSearchParams(
+          (previous) => {
+            const next = new URLSearchParams(previous);
+            next.delete('seller');
+            next.delete('fulfillment');
+            return next;
+          },
+          { replace: true },
+        );
+      }
+      return;
+    }
     const c = new AbortController();
     void pickingApi
       .warehouses(c.signal)
@@ -114,8 +172,8 @@ function HandoverSession({ syncRevision = 0 }: { syncRevision?: number }) {
         if (!c.signal.aborted) setError(t('loadError'));
       });
     return () => c.abort();
-  }, [handoffFulfillment, handoffWarehouse, setSearchParams, t]);
-  const warehouseSelector = (
+  }, [handoffFulfillment, handoffWarehouse, scopedWarehouse, setSearchParams, t, warehouseCount]);
+  const warehouseSelector = scopedWarehouse ? undefined : (
     <Select
       label={t('warehouse')}
       value={warehouse}
@@ -128,21 +186,25 @@ function HandoverSession({ syncRevision = 0 }: { syncRevision?: number }) {
   );
   return (
     <div className="space-y-5">
-      <p className="text-sm text-[var(--sc-text-secondary)]">{t('handoverHint')}</p>
-      {!warehouse && <Card>{warehouseSelector}</Card>}
+      {!scopedWarehouse && (
+        <p className="text-sm text-[var(--sc-text-secondary)]">{t('handoverHint')}</p>
+      )}
+      {!warehouse && warehouseSelector && <Card>{warehouseSelector}</Card>}
       {error && <Alert variant="error">{error}</Alert>}
       {warehouse && (
         <WarehouseHandover
           key={warehouse}
           actorId={actorId}
           warehouse={warehouse}
+          sellerId={scopedSeller?.id}
           warehouseSelector={warehouseSelector}
-          warehouseName={warehouses.find((w) => w.id === warehouse)?.name ?? warehouse}
+          warehouseName={warehouseName}
           targetFulfillmentId={targetFulfillmentId}
           create={can('warehouse.handover.create')}
           sign={can('warehouse.handover.confirm')}
           putback={can('warehouse.putback.confirm')}
           syncRevision={syncRevision}
+          onNavigationLockChange={onNavigationLockChange}
         />
       )}
     </div>
@@ -151,6 +213,7 @@ function HandoverSession({ syncRevision = 0 }: { syncRevision?: number }) {
 function WarehouseHandover({
   actorId,
   warehouse,
+  sellerId,
   warehouseSelector,
   warehouseName,
   targetFulfillmentId,
@@ -158,9 +221,11 @@ function WarehouseHandover({
   sign,
   putback,
   syncRevision = 0,
+  onNavigationLockChange,
 }: {
   actorId: string;
   warehouse: string;
+  sellerId?: string;
   warehouseName: string;
   warehouseSelector?: ReactNode;
   targetFulfillmentId?: string | null;
@@ -168,6 +233,7 @@ function WarehouseHandover({
   sign: boolean;
   putback: boolean;
   syncRevision?: number;
+  onNavigationLockChange?: (locked: boolean) => void;
 }) {
   const t = useTranslations('Packing');
   const locale = useLocale();
@@ -221,12 +287,16 @@ function WarehouseHandover({
     return () => c.abort();
   }, []);
   useEffect(() => {
+    onNavigationLockChange?.(busy || !!pending.current);
+    return () => onNavigationLockChange?.(false);
+  }, [busy, onNavigationLockChange]);
+  useEffect(() => {
     const c = new AbortController();
     setData(null);
     setError('');
     void Promise.all([
-      packingApi.options(warehouse, c.signal, cursors.shipments, cursors.manifests),
-      packingApi.putbacks(warehouse, c.signal, cursors.putbacks),
+      packingApi.options(warehouse, c.signal, cursors.shipments, cursors.manifests, sellerId),
+      packingApi.putbacks(warehouse, c.signal, cursors.putbacks, sellerId),
     ])
       .then(([d, p]) => {
         if (!c.signal.aborted) {
@@ -240,7 +310,7 @@ function WarehouseHandover({
         if (!c.signal.aborted) setError(t('loadError'));
       });
     return () => c.abort();
-  }, [warehouse, reload, syncRevision, t, cursors]);
+  }, [warehouse, sellerId, reload, syncRevision, t, cursors]);
   useEffect(() => {
     if (!targetFulfillmentId || !data) return;
     const match = data.shipments.find((item) => item.fulfillmentOrderId === targetFulfillmentId);
@@ -290,7 +360,7 @@ function WarehouseHandover({
       }
     }
     try {
-      await packingApi.manifest(warehouse, pending.current, abort.current.signal);
+      await packingApi.manifest(warehouse, pending.current, abort.current.signal, sellerId);
       if (!abort.current.signal.aborted) {
         clearFulfillmentPending(pendingScope, pending.current);
         pending.current = null;
@@ -327,11 +397,28 @@ function WarehouseHandover({
   }));
   return (
     <>
-      <Card>
-        <div className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
-          <div>{warehouseSelector}</div>
+      {warehouseSelector ? (
+        <Card>
+          <div className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_auto]">
+            <div>{warehouseSelector}</div>
+            <Button
+              variant="outline"
+              disabled={busy || !!pending.current}
+              onClick={() => {
+                setCursors({});
+                setReload((n) => n + 1);
+              }}
+            >
+              {t('reload')}
+            </Button>
+          </div>
+        </Card>
+      ) : (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-[var(--sc-text-secondary)]">{t('handoverHint')}</p>
           <Button
             variant="outline"
+            size="sm"
             disabled={busy || !!pending.current}
             onClick={() => {
               setCursors({});
@@ -341,7 +428,7 @@ function WarehouseHandover({
             {t('reload')}
           </Button>
         </div>
-      </Card>
+      )}
       {error && <Alert variant="error">{error}</Alert>}
       {!data && !error && <p role="status">{t('loading')}</p>}
       {data && (
@@ -572,6 +659,7 @@ function WarehouseHandover({
                     <div className="space-y-3">
                       {viewManifests.map((m) => {
                         const isSigned = m.status === 'SIGNED';
+                        const isMixedSeller = Boolean(m.hasOtherSellerParcels);
                         const isExpanded = expandedManifest === m.id;
                         const signedTime =
                           isSigned && m.signedAt
@@ -616,7 +704,12 @@ function WarehouseHandover({
                                     {isSigned ? t('warehouseConfirmed') : t('draft')}
                                   </span>
                                   <span className="inline-flex items-center rounded-full bg-[var(--sc-bg-secondary)] px-2.5 py-0.5 text-xs font-medium text-[var(--sc-text-secondary)]">
-                                    {t('parcelCount', { qty: m.parcelCount })}
+                                    {isMixedSeller
+                                      ? t('parcelCountMixed', {
+                                          shopQty: m.shipments.length,
+                                          totalQty: m.parcelCount,
+                                        })
+                                      : t('parcelCount', { qty: m.parcelCount })}
                                   </span>
                                 </div>
                                 {isSigned && (m.carrierSignerName || signedTime) && (
@@ -696,6 +789,7 @@ function WarehouseHandover({
                                         {m.status === 'DRAFT' && create && (
                                           <RemoveDraftParcel
                                             warehouse={warehouse}
+                                            sellerId={sellerId}
                                             manifestId={m.id}
                                             shipmentId={s.id}
                                             onDone={() => setReload((n) => n + 1)}
@@ -710,6 +804,7 @@ function WarehouseHandover({
                                 <Button
                                   variant="outline"
                                   size="sm"
+                                  disabled={m.status === 'DRAFT' && isMixedSeller}
                                   onClick={() => setPrintManifest(m)}
                                 >
                                   {t(isSigned ? 'printSignedManifest' : 'printDraftManifest')}
@@ -726,14 +821,23 @@ function WarehouseHandover({
                                   {t('warehouseConfirmationHint')}
                                 </p>
                               )}
-                              {m.status === 'DRAFT' && sign && (
+                              {m.status === 'DRAFT' && isMixedSeller && (
+                                <Alert variant="warning">
+                                  {t('mixedSellerManifestGuard', {
+                                    shopQty: m.shipments.length,
+                                    totalQty: m.parcelCount,
+                                  })}
+                                </Alert>
+                              )}
+                              {m.status === 'DRAFT' && sign && !isMixedSeller && (
                                 <div className="rounded-xl border border-[var(--sc-border-default)] bg-[var(--sc-bg-surface)] p-4">
                                   <SignManifest
-                                    key={`${m.id}:${m.shipments
+                                    key={`${m.id}:${sellerId ?? ''}:${m.shipments
                                       .map((s) => s.id)
                                       .sort()
                                       .join(',')}`}
                                     warehouse={warehouse}
+                                    sellerId={sellerId}
                                     id={m.id}
                                     parcelCount={m.parcelCount}
                                     onSigned={() => setReload((n) => n + 1)}
@@ -958,11 +1062,13 @@ function WarehouseHandover({
 }
 function SignManifest({
   warehouse,
+  sellerId,
   id,
   parcelCount,
   onSigned,
 }: {
   warehouse: string;
+  sellerId?: string;
   id: string;
   parcelCount: number;
   onSigned: () => void;
@@ -973,7 +1079,7 @@ function SignManifest({
   const [uploading, setUploading] = useState(false),
     [photoName, setPhotoName] = useState('');
   const recovery = useRef<ReturnType<typeof createHandoverSignRecovery> | null>(null);
-  recovery.current ??= createHandoverSignRecovery(warehouse, id);
+  recovery.current ??= createHandoverSignRecovery(warehouse, id, undefined, undefined, sellerId);
   const pending = useRef(recovery.current.pending());
   const form = useForm<z.infer<typeof handoverAckSchema>>({
       resolver: zodResolver(handoverAckSchema),
@@ -1066,7 +1172,7 @@ function SignManifest({
               setError('');
               setPhotoName('');
               form.setValue('evidenceKey', '');
-              void uploadHandoverEvidence(warehouse, id, file, abort.current.signal)
+              void uploadHandoverEvidence(warehouse, id, file, abort.current.signal, sellerId)
                 .then((key) => {
                   if (!abort.current.signal.aborted) {
                     form.setValue('evidenceKey', key, { shouldValidate: true });
@@ -1148,11 +1254,13 @@ function HandoverPhoto({ warehouse, id }: { warehouse: string; id: string }) {
 }
 function RemoveDraftParcel({
   warehouse,
+  sellerId,
   manifestId,
   shipmentId,
   onDone,
 }: {
   warehouse: string;
+  sellerId?: string;
   manifestId: string;
   shipmentId: string;
   onDone: () => void;
@@ -1181,7 +1289,13 @@ function RemoveDraftParcel({
           setError('');
           pending.current ??= { operationId: createUuid(), shipmentId };
           void packingApi
-            .removeDraftParcel(warehouse, manifestId, pending.current, abort.current.signal)
+            .removeDraftParcel(
+              warehouse,
+              manifestId,
+              pending.current,
+              abort.current.signal,
+              sellerId,
+            )
             .then(() => {
               if (!abort.current.signal.aborted) onDone();
             })

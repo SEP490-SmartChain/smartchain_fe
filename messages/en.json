@@ -75,7 +75,12 @@
       "QUEUE_FAILED": "Queue processing failed",
       "ORDER_FAILED": "Order processing failed",
       "ALLOCATION_FAILED": "Warehouse allocation failed",
-      "DISPATCH_FAILED": "Shipment booking failed"
+      "DISPATCH_FAILED": "Shipment booking failed",
+      "VALIDATION_FAILED": "Order data validation failed",
+      "ORDERS_INVALID_ADDRESS": "Delivery address is invalid",
+      "PARCEL_LIMIT": "Order parcel limit exceeded",
+      "PICK_QUEUE_FAILED": "Picking wave queue failed",
+      "ORDER_MANUAL_REVIEW": "Order requires manual review"
     },
     "sourceStatuses": {
       "FAILED": "Failed",
@@ -1060,6 +1065,12 @@
     "childCod": "COD allocated to this delivery",
     "latestUpdate": "Latest update",
     "returnTracking": "Return tracking number",
+    "returnStatuses": {
+      "DELIVERED": "Returned to warehouse",
+      "IN_TRANSIT": "Returning to warehouse",
+      "PICKED_UP": "Return picked up",
+      "OUT_FOR_DELIVERY": "Out for warehouse return"
+    },
     "bookingStates": {
       "UNKNOWN": "Booking result is not yet known.",
       "CANCEL_UNKNOWN": "Cancellation result is not yet known.",
@@ -1227,7 +1238,7 @@
     "admin_warehouses": "Warehouses & Bins",
     "carrier_setup_heading": "Carrier setup",
     "shipping_heading": "Shipping flow",
-    "exceptions": "Shipping alerts",
+    "exceptions": "Work queue",
     "seller_profile": "Seller Profile",
     "general": "Seller profile",
     "contract": "Electronic contract",
@@ -3689,7 +3700,7 @@
     "stockTotalLoad": "Total {quantity} units entering stock",
     "stockLoadMeasurements": "{weight} kg · {volume} m³",
     "stockBinSpace": "free {availableWeight}/{maxWeight} kg · {availableVolume}/{maxVolume} m³",
-    "stockCapacityHint": "Free / total capacity. Incompatible bins are disabled.",
+    "stockCapacityHint": "Free capacity accounts for stock and space already reserved.",
     "stockBinBlockWEIGHT": "Insufficient weight capacity",
     "stockBinBlockVOLUME": "Insufficient volume",
     "stockBinBlockOWNER": "Occupied by another seller",
@@ -4761,8 +4772,8 @@
     "completedReadOnly": "This task has ended. Decision history remains available; the bin cannot be changed."
   },
   "SepayReconciliation": {
-    "title": "Transfers without a matching invoice",
-    "description": "Payments received but not matched to an invoice. Choose the invoice to record them.",
+    "title": "Transfers awaiting reconciliation",
+    "description": "Match received funds to the store’s invoice or debt payment request.",
     "refresh": "Refresh",
     "loadMore": "Load more",
     "empty": "No transfers need review.",
@@ -4773,15 +4784,15 @@
     "content": "Transfer content",
     "reference": "Bank transaction ID",
     "actions": "Actions",
-    "match": "Link to invoice",
-    "matchTitle": "Link payment to invoice",
-    "matchHelp": "The amount {amount} is applied to what the invoice still owes. Any overpayment is kept for later.",
-    "invoiceNo": "Invoice number",
-    "invoiceNoInvalid": "Enter a valid invoice number (letters, digits and hyphens).",
+    "match": "Match transfer",
+    "matchTitle": "Reconcile transfer",
+    "matchHelp": "Verify the evidence and enter the correct store’s invoice number or DBT reference to record {amount}.",
+    "invoiceNo": "Invoice number or debt payment reference",
+    "invoiceNoInvalid": "Enter a valid invoice number or the full DBT reference from the bill.",
     "confirm": "Confirm",
     "cancel": "Cancel",
     "matched": "Payment recorded. Unused overpayment: {amount}.",
-    "matchError": "Could not link the payment to the invoice. Please try again."
+    "matchError": "The transfer could not be recorded. Verify the evidence and try again."
   },
   "CarrierSettlement": {
     "title": "Carrier reconciliation",
@@ -5136,7 +5147,27 @@
     "selectedLot": "Lot: {code}",
     "selectedQuantity": "Requested quantity: {requested} · Available to withdraw: {available}",
     "editAddress": "Edit delivery address",
-    "chooseGoods": "Goods to withdraw"
+    "chooseGoods": "Goods to withdraw",
+    "shopPrefillHint": "Pre-filled from your shop profile. Please review and select Province/City and Ward if blank before submitting.",
+    "selectAll": "Select all",
+    "deselectAll": "Deselect all",
+    "fillMaxQty": "Fill max qty",
+    "searchGoods": "Search by product name, SKU, warehouse or lot...",
+    "selectionSummary": "Selected {selected}/{total} lots · Total {units} units",
+    "availableShort": "Available: {available}",
+    "rowSubmitted": "Submitted {code}",
+    "saveAddressAndSubmit": "Save address & request withdrawal",
+    "submitBatch": "Submit {count} withdrawal requests",
+    "saveAddressAndSubmitBatch": "Save address & submit {count} withdrawal requests",
+    "batchProgress": "Submitting request {done}/{total}...",
+    "batchAcceptedCode": "{count} requests (first: {firstCode})",
+    "batchAcceptedNotice": "Accepted {count} withdrawal requests.",
+    "batchPartialNotice": "Accepted {succeeded}/{total} withdrawal requests.",
+    "batchPartialError": "{failed} lots failed. Review the errors below and retry the remaining lots.",
+    "batchPendingRemaining": "{remaining} remaining lot(s) will continue automatically once this request succeeds.",
+    "qtyInvalidRange": "Enter a whole number from 1 to {max}.",
+    "reasonTooShort": "Withdrawal reason must be between 3 and 1000 characters.",
+    "noSearchMatch": "No eligible lots match your search."
   },
   "Warehouse3D": {
     "title": "Warehouse 3D · {code}",
@@ -5394,6 +5425,39 @@
     "accept": "Accept verified values into form",
     "retryAccept": "Retry same acceptance",
     "manual": "Close and continue manual entry"
+  },
+  "DebtPayment": {
+    "pay": "Pay full outstanding debt",
+    "latest": "View latest debt payment",
+    "title": "Debt payment details",
+    "receipt": "Debt payment receipt",
+    "breakdown": "Payment items and credits",
+    "item": "Item and source",
+    "amount": "Amount",
+    "received": "Total received",
+    "overpayment": "Overpayment credited to the operating balance",
+    "total": "Total to transfer",
+    "loading": "Checking the debt balance…",
+    "error": "Payment status is unavailable. Check again before making a transfer.",
+    "retry": "Check again",
+    "empty": "There is no full debt payment on record.",
+    "reference": "Payment request {reference}",
+    "receiptId": "Receipt {id}",
+    "current": "Current ledger debt: {amount}",
+    "transfer": "Transfer for full debt payment",
+    "qrAlt": "QR code for the full debt payment",
+    "unavailable": "Receiving account details are unavailable for this request. Contact accounting.",
+    "changed": "The balance has changed. If you have already transferred money, check its status before requesting a new bill.",
+    "refresh": "Check status",
+    "update": "Request updated amount",
+    "withdraw": "Request stock withdrawal",
+    "status": {
+      "PENDING": "Awaiting bank transfer verification.",
+      "POSTED": "ORCA has recorded the payment in the ledger.",
+      "REVIEW": "Accounting is reviewing the received transfer. Please wait for the outcome and avoid a second transfer.",
+      "SUPERSEDED": "This request has been replaced. If you have transferred money, check its status with accounting.",
+      "CLEAR": "The store’s operating debt is clear."
+    }
   },
   "Payouts": {
     "notApproved": "Not approved",
@@ -6062,7 +6126,7 @@
     "quarantinedQty": "Quarantined",
     "reviewed": "Reviewed by warehouse manager",
     "pendingReview": "Awaiting warehouse manager review",
-    "viewPhoto": "View photo",
+    "viewPhoto": "View inspection photo",
     "classification_PENDING": "Not inspected",
     "classification_ACCEPTED": "Accepted",
     "classification_DAMAGED": "Damaged",
@@ -6121,7 +6185,34 @@
     "cancelError": "Could not cancel. Reload and try again.",
     "status_CANCELLED": "Cancelled",
     "waybillLabel": "Waybill {code}",
-    "noWaybillYet": "No return waybill yet: scan the code on the parcel"
+    "noWaybillYet": "No return waybill yet: scan the code on the parcel",
+    "sellerDescription": "Track return requests, reverse waybills, and warehouse restock results.",
+    "opsDescription": "Receive, inspect, and restock returned parcels at the origin warehouse.",
+    "progressLabel": "Return processing progress",
+    "stepRequested": "Requested",
+    "stepTransit": "Return pickup",
+    "stepInspection": "Warehouse QC",
+    "stepDone": "Completed",
+    "hintRequested": "Waiting for ORCA to approve the request and book a return waybill.",
+    "hintInTransit": "The carrier is returning the parcel to the ORCA warehouse.",
+    "hintInspecting": "The warehouse has received the parcel and is inspecting it within 48 hours.",
+    "hintCancelled": "This return request has been cancelled.",
+    "reverseStatus_DELIVERED": "Returned to warehouse",
+    "reverseStatus_IN_TRANSIT": "In transit to warehouse",
+    "reverseStatus_PICKED_UP": "Picked up",
+    "reverseStatus_LABEL_CREATED": "Waybill created",
+    "reverseStatus_CREATED": "Waybill created",
+    "reverseStatus_CANCELLED": "Waybill cancelled",
+    "filterAll": "All",
+    "filterActive": "In progress",
+    "filterCompleted": "Completed",
+    "filterCancelled": "Cancelled",
+    "searchReturns": "Search SKU, reverse waybill, or reason…",
+    "emptyFiltered": "No return requests match the current filter.",
+    "clearFilters": "Clear filters",
+    "awaitingReceipt": "Awaiting receipt",
+    "awaitingPutaway": "Awaiting restock",
+    "technicalDetails": "Technical references"
   },
   "LotTrace": {
     "description": "Trace by lot or parcel ID using original allocation and confirmed pick provenance.",
@@ -6341,6 +6432,8 @@
     "manifests": "Handover manifests",
     "noManifests": "No manifests yet.",
     "parcelCount": "{qty} parcels",
+    "parcelCountMixed": "{shopQty} of {totalQty} parcels (this shop)",
+    "mixedSellerManifestGuard": "This draft manifest holds {shopQty} parcels for the selected shop out of {totalQty} total parcels across multiple shops. Remove this shop's parcels here to create a single-shop manifest, or remove the other shop's parcels before signing.",
     "signed": "Warehouse confirmed handover",
     "draft": "Draft",
     "carrierAckRef": "Carrier receipt number (if supplied)",
@@ -7320,6 +7413,17 @@
   },
   "WarehouseOutbound": {
     "description": "Pick, pack and hand parcels to the carrier on one screen.",
+    "warehouseLabel": "Working warehouse",
+    "sellerLabel": "Shop",
+    "selectSeller": "Select a shop",
+    "selectTitle": "Choose a warehouse to get started",
+    "selectDescription": "Select your working warehouse above to pick, pack and hand parcels to carriers.",
+    "noWarehouseTitle": "No warehouse assigned",
+    "selectSellerTitle": "Choose a shop to get started",
+    "selectSellerDescription": "Select a shop above to view its picking, packing and handover work.",
+    "noSellerTitle": "No shops in this warehouse",
+    "noSellerDescription": "This warehouse does not have any shops with stock or outbound orders yet.",
+    "sellerLoadError": "Could not load shops for this warehouse. Please try again.",
     "loading": "Loading…"
   },
   "SettlementMoney": {
@@ -7438,6 +7542,194 @@
     "payout": {
       "title": "Weekly payout",
       "help": "Statements are issued Monday, sellers review until the end of Tuesday, and accounting approves and transfers from Wednesday."
+    }
+  },
+  "ExceptionWorklist": {
+    "title": "Work queue",
+    "subtitle": "Track and act on operational issues and delivery alerts requiring intervention.",
+    "refresh": "Refresh",
+    "refreshing": "Refreshing…",
+    "backToOutbound": "Back to outbound dispatch",
+    "stats": {
+      "open": "Open",
+      "mine": "Mine",
+      "unassigned": "Unassigned"
+    },
+    "collection": {
+      "partial": "Data is partially synced ({count} queues scanned). Some recent alerts may not appear yet.",
+      "unavailable": "Could not sync alerts from the automated collector. Existing items remain available for review.",
+      "notReady": "The alert collector is initializing. The queue will update once ready.",
+      "lastChecked": "Checked at {time}",
+      "lastSuccess": "Last synced {time}"
+    },
+    "quickTabs": {
+      "ariaLabel": "Worklist scope",
+      "ALL": "All ({count})",
+      "ALL_OPEN": "All open ({count})",
+      "MINE": "Mine ({count})",
+      "UNASSIGNED": "Unassigned ({count})"
+    },
+    "filters": {
+      "heading": "Queue filters",
+      "warehouse": "Warehouse",
+      "allWarehouses": "All warehouses",
+      "source": "Source",
+      "allSources": "All sources",
+      "sources": {
+        "OPERATIONS": "Operations exceptions",
+        "SLA": "Delivery alerts"
+      },
+      "type": "Issue type",
+      "allTypes": "All types",
+      "types": {
+        "ORDER": "Order",
+        "DISPATCH": "Dispatch",
+        "PICK_WAVE": "Pick wave",
+        "QUEUE": "Queue",
+        "OTHER": "Other"
+      },
+      "reason": "Alert reason",
+      "allReasons": "All reasons",
+      "reasons": {
+        "SLA.HANDOVER_OVERDUE": "Handover overdue",
+        "SLA.TRACKING_STALLED": "Tracking stalled",
+        "DISPATCH.LABEL_RETRIES_EXHAUSTED": "Shipping label missing"
+      },
+      "state": "Status",
+      "states": {
+        "ACTIVE": "Open (all)",
+        "OPEN": "Unclaimed",
+        "ASSIGNED": "Claimed",
+        "RESOLVED": "Resolved",
+        "ALL": "All statuses"
+      },
+      "clearFilters": "Clear filters"
+    },
+    "states": {
+      "loading": "Loading work queue…",
+      "loadError": "Could not load the work queue. Please try again.",
+      "forbiddenError": "You do not have permission to view this scope.",
+      "validationError": "The current filter combination is invalid. Reset filters to continue.",
+      "refreshError": "Could not refresh the list ({message}). Showing the latest loaded items.",
+      "retry": "Try again",
+      "emptyFiltered": "No work items match the current filters.",
+      "emptyAll": "There are no work items needing attention in your scope.",
+      "listLabel": "Work queue list",
+      "loadMore": "Load more",
+      "loadingMore": "Loading more…",
+      "loadMoreError": "Could not load the next page. Try again to continue.",
+      "endOfList": "All matching items in this scope are loaded.",
+      "countsUnknownHint": "Counts show a dash because the latest totals could not be loaded."
+    },
+    "focusedBanner": {
+      "label": "Item opened from direct link",
+      "dismiss": "Unpin",
+      "notFound": "No matching work item was found in the current scope and filters.",
+      "clearToSearch": "Clear filters to view full scope"
+    },
+    "row": {
+      "titles": {
+        "handoverOverdueDaysHours": "Handover overdue by {days}d {hours}h",
+        "handoverOverdueHoursMinutes": "Handover overdue by {hours}h {minutes}m",
+        "handoverOverdueMinutes": "Handover overdue by {minutes}m",
+        "handoverOverdueUnderMinute": "Handover overdue by under 1m",
+        "handoverOverdueUnknown": "Parcel handover is overdue",
+        "addressInvalid": "Order blocked by delivery address",
+        "labelMissing": "Shipping label missing",
+        "trackingStalled": "Carrier tracking stalled",
+        "otherFallback": "Operational issue needs review"
+      },
+      "badges": {
+        "overdue": "Overdue",
+        "priorityHigh": "High priority",
+        "retryQueued": "Label retry queued",
+        "pendingCheck": "Status check needed",
+        "resolved": "Resolved"
+      },
+      "context": {
+        "order": "Order {code}",
+        "parcel": "Parcel {no}",
+        "warehouse": "Warehouse {name}",
+        "seller": "Seller {name}",
+        "tracking": "Waybill {code}",
+        "separator": " · "
+      },
+      "ownership": {
+        "MINE": "Assigned to you",
+        "OTHER": "Assigned",
+        "UNASSIGNED": "Unassigned"
+      },
+      "stages": {
+        "WAITING_PICK": "Waiting to pick",
+        "PICKING": "Picking",
+        "WAITING_PACK": "Waiting to pack",
+        "WAITING_LABEL": "Waiting for shipping label",
+        "WAITING_LABEL_VERIFYING": "Verifying label with carrier",
+        "WAITING_HANDOVER": "Parcel packed, awaiting handover",
+        "DISPATCH_FAILED": "Carrier dispatch failed",
+        "HANDED_OVER": "Handed over to carrier",
+        "OTHER": "In warehouse processing"
+      },
+      "impact": {
+        "handoverWithStage": "{stage}. Handover due {deadline}.",
+        "handoverFallback": "Parcel has passed its scheduled handover deadline ({deadline}).",
+        "handoverNoDeadline": "Check picking, packing, and handover progress at the warehouse.",
+        "addressConfirmed": "Order cannot proceed because delivery address details are invalid.",
+        "addressUnconfirmed": "Order is blocked at {status}. Open details to inspect the cause.",
+        "labelRetryQueued": "Label retry request is queued. Status will update once processed.",
+        "labelNeedsClaim": "Parcel is still missing a label after automatic retries. Claim it to request another attempt.",
+        "labelClaimedReady": "You are handling this item and can request a label retry now.",
+        "labelOtherAssignee": "Parcel is missing a label and already has an assignee. Open details to track.",
+        "trackingWithLastProgress": "Last tracking update: {time}. Alert closes automatically when the carrier reports progress.",
+        "trackingHoursOnly": "No carrier tracking updates in roughly {hours} hours. Alert closes automatically when the carrier reports progress.",
+        "trackingFallback": "Carrier has not reported a new tracking update. Alert closes automatically when progress resumes.",
+        "operationsWithStatus": "Source status: {status}. Updated {time}.",
+        "operationsNoStatus": "Updated {time}.",
+        "resolvedWithResolution": "Resolution: {resolution}. Updated {time}.",
+        "resolvedNoResolution": "Work item resolved at {time}."
+      },
+      "actions": {
+        "openPicking": "Open picking",
+        "openPacking": "Open packing",
+        "openHandover": "Open handover",
+        "correctAddress": "Fix address",
+        "claim": "Claim",
+        "claiming": "Claiming…",
+        "retryLabel": "Retry label",
+        "retryingLabel": "Requesting…",
+        "viewDetail": "View details"
+      }
+    },
+    "mutations": {
+      "claimSuccess": "You claimed this work item.",
+      "retrySuccess": "Label retry queued.",
+      "conflictError": "Item state changed from another action. The queue has been refreshed with the latest status.",
+      "uncertainError": "The server response was uncertain. Kept a safe state and refreshed the queue — verify the current state before retrying.",
+      "genericError": "Action failed: {message}"
+    },
+    "detailModal": {
+      "title": "Work item details",
+      "addressTitle": "Fix delivery address",
+      "close": "Close",
+      "backToSummary": "Back to item details",
+      "sourceLabel": "Source",
+      "statusLabel": "Status",
+      "statusOpen": "Open",
+      "statusAssigned": "Claimed",
+      "statusResolved": "Resolved",
+      "referenceLabel": "Reference",
+      "warehouseLabel": "Warehouse",
+      "ownershipLabel": "Assignee",
+      "stageLabel": "Parcel stage",
+      "deadlineLabel": "Handover deadline",
+      "lastProgressLabel": "Last tracking update",
+      "trackingLabel": "Waybill",
+      "updatedAtLabel": "Last updated",
+      "operationsSectionTitle": "Operational issue investigation",
+      "slaSectionTitle": "Delivery alert actions",
+      "slaReadOnlyHint": "This alert is read-only for your current role.",
+      "trackingGuidance": "Check the waybill with the carrier; this alert closes automatically once a new tracking event arrives.",
+      "openHandoverHint": "Your role does not include warehouse execution screens. Coordinate with warehouse operations or inspect parcel progress here."
     }
   }
 }

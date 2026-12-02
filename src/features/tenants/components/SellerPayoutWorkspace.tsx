@@ -29,6 +29,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { useLocaleStore } from '@/stores/localeStore';
 
 import { CloseoutSettlement } from './CloseoutSettlement';
+import { DebtPaymentDialog, type DebtPaymentAction } from './DebtPaymentDialog';
 import { OnDemandStatementForm } from './OnDemandStatementForm';
 import { PayoutStatementDetail } from './PayoutStatementDetail';
 import { commercialApi } from '../api/commercialApi';
@@ -52,6 +53,8 @@ function SellerMoney({
   headerActions?: React.ReactNode;
 }) {
   const t = useTranslations('Payouts');
+  const debtText = useTranslations('DebtPayment');
+  const [debtAction, setDebtAction] = useState<DebtPaymentAction | null>(null);
   const locale = useLocaleStore((s) => s.locale);
   const { can } = useAccess();
   const [summary, setSummary] = useState<PayoutSummary | null>(null),
@@ -305,6 +308,27 @@ function SellerMoney({
                       ? t('debtHelp')
                       : `${t('debtHint')} · ${t('dueDays', { days: summary.debtDueDays })}`}
                   </p>
+                  {!tenantId && can('debt.payment.create') && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {BigInt(summary.debtVnd) > BigInt(0) && (
+                        <Button
+                          size="sm"
+                          onClick={() =>
+                            setDebtAction({ mode: 'create', operationKey: crypto.randomUUID() })
+                          }
+                        >
+                          {debtText('pay')}
+                        </Button>
+                      )}
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setDebtAction({ mode: 'latest' })}
+                      >
+                        {debtText('latest')}
+                      </Button>
+                    </div>
+                  )}
                   {!tenantId && BigInt(summary.debtVnd) > BigInt(0) && (
                     <Link
                       to="/billing"
@@ -586,6 +610,13 @@ function SellerMoney({
         </Card>
       )}
 
+      {debtAction && !tenantId && can('debt.payment.create') && (
+        <DebtPaymentDialog
+          action={debtAction}
+          onClose={() => setDebtAction(null)}
+          onRecorded={() => setRevision((value) => value + 1)}
+        />
+      )}
       {selected && (
         <PayoutStatementDetail
           key={selected}

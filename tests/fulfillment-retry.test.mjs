@@ -120,6 +120,7 @@ for (const [file, outer, inner, method] of cases) {
         createUuid: () => `operation-${++serial}`,
         detail: { id: 'parcel', version: 1 },
         warehouse: 'warehouse',
+        sellerId: undefined,
         id: 'manifest',
         abort: { current: new AbortController() },
         t: (key) => key,

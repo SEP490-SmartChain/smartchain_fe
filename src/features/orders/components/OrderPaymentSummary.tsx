@@ -1,3 +1,4 @@
+import { ChevronDown } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 import { OrderCodCollection } from './OrderCodCollection';
@@ -67,9 +68,14 @@ export function OrderPaymentSummary({ payment, isSnapshot = false }: OrderPaymen
       )}
       {!autoCod && total === '0' && <p className="mt-3 text-sm">{t('noCollection')}</p>}
       {!direct && (
-        <details className="mt-4 border-t border-[var(--sc-border-default)] pt-3 text-sm">
-          <summary className="rounded font-medium focus-visible:outline-2 focus-visible:outline-[var(--sc-primary)]">
-            {t('paymentDetails')}
+        <details className="group mt-4 border-t border-[var(--sc-border-default)] pt-3 text-sm">
+          <summary className="flex list-none items-center justify-between gap-2 rounded font-medium focus-visible:outline-2 focus-visible:outline-[var(--sc-primary)] [&::-webkit-details-marker]:hidden">
+            <span>{t('paymentDetails')}</span>
+            <ChevronDown
+              size={16}
+              aria-hidden="true"
+              className="shrink-0 text-[var(--sc-text-secondary)] transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
+            />
           </summary>
           <dl className="mt-3 space-y-2">
             {row(t('goods_total'), payment.totalAmount)}
@@ -97,9 +103,14 @@ export function OrderPaymentSummary({ payment, isSnapshot = false }: OrderPaymen
         </details>
       )}
       {direct && (
-        <details className="mt-3 text-sm">
-          <summary className="rounded font-medium focus-visible:outline-2 focus-visible:outline-[var(--sc-primary)]">
-            {t('collectionExplanation')}
+        <details className="group mt-3 text-sm">
+          <summary className="flex list-none items-center justify-between gap-2 rounded font-medium focus-visible:outline-2 focus-visible:outline-[var(--sc-primary)] [&::-webkit-details-marker]:hidden">
+            <span>{t('collectionExplanation')}</span>
+            <ChevronDown
+              size={16}
+              aria-hidden="true"
+              className="shrink-0 text-[var(--sc-text-secondary)] transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
+            />
           </summary>
           <p className="mt-2 text-[var(--sc-text-secondary)]">{t('directCollectionSnapshot')}</p>
           <p className="mt-2 text-xs text-[var(--sc-text-secondary)]">{t('freightSeparateHint')}</p>

@@ -1,0 +1,519 @@
+.root {
+  display: flex;
+  flex-direction: column;
+  gap: 1.25rem;
+  font-family: var(--sc-font-sans);
+  color: var(--sc-text-primary);
+}
+
+.root:focus {
+  outline: none;
+}
+
+.headerActions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+.backLink {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  min-height: 2.35rem;
+  padding: 0.45rem 0.85rem;
+  border: 1px solid var(--sc-border-default);
+  border-radius: var(--sc-radius-md);
+  background: var(--sc-bg-surface);
+  color: var(--sc-text-primary);
+  font-size: var(--sc-font-size-sm);
+  font-weight: var(--sc-font-weight-medium);
+  text-decoration: none;
+  transition:
+    background-color var(--sc-transition-fast),
+    border-color var(--sc-transition-fast);
+}
+
+.backLink:hover {
+  background: var(--sc-bg-secondary);
+  border-color: var(--sc-border-strong);
+}
+
+.backLink:focus-visible {
+  outline: 2px solid var(--sc-primary);
+  outline-offset: 2px;
+}
+
+.statsGrid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 0.875rem;
+}
+
+.statCard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.35rem;
+  padding: 0.95rem 1.05rem;
+  border: 1px solid var(--sc-border-default);
+  border-radius: var(--sc-radius-lg);
+  background: var(--sc-bg-surface);
+  box-shadow: var(--sc-shadow-section);
+}
+
+.statLabel {
+  font-size: 0.8125rem;
+  font-weight: var(--sc-font-weight-medium);
+  color: var(--sc-text-secondary);
+}
+
+.statValue {
+  font-size: 1.625rem;
+  font-weight: var(--sc-font-weight-bold);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  color: var(--sc-text-primary);
+  font-variant-numeric: tabular-nums;
+}
+
+.toolbarCard {
+  display: flex;
+  flex-direction: column;
+  gap: 0.9rem;
+  padding: 1rem 1.1rem;
+  border: 1px solid var(--sc-border-default);
+  border-radius: var(--sc-radius-lg);
+  background: var(--sc-bg-surface);
+  box-shadow: var(--sc-shadow-section);
+}
+
+.quickTabsRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  padding-bottom: 0.85rem;
+  border-bottom: 1px solid var(--sc-border-default);
+}
+
+.quickTabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.5rem;
+}
+
+.quickTabButton {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 2.35rem;
+  padding: 0.45rem 0.95rem;
+  border: 1px solid var(--sc-border-default);
+  border-radius: var(--sc-radius-pill);
+  background: var(--sc-bg-surface);
+  color: var(--sc-text-secondary);
+  font-family: inherit;
+  font-size: var(--sc-font-size-sm);
+  font-weight: var(--sc-font-weight-semibold);
+  cursor: pointer;
+  transition:
+    background-color var(--sc-transition-fast),
+    border-color var(--sc-transition-fast),
+    color var(--sc-transition-fast);
+}
+
+.quickTabButton:hover {
+  background: var(--sc-bg-secondary);
+  color: var(--sc-text-primary);
+}
+
+.quickTabButton:focus-visible {
+  outline: 2px solid var(--sc-primary);
+  outline-offset: 2px;
+}
+
+.quickTabButtonActive {
+  border-color: var(--sc-primary);
+  background: var(--sc-primary-alpha-12);
+  color: var(--sc-primary-dark);
+}
+
+.filtersGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(11.5rem, 1fr));
+  gap: 0.75rem;
+  align-items: end;
+}
+
+.clearFiltersWrap {
+  display: flex;
+  align-items: flex-end;
+}
+
+.worklist {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.focusedSection {
+  display: flex;
+  flex-direction: column;
+  gap: 0.5rem;
+  padding: 0.85rem;
+  border: 1px solid var(--sc-primary-light);
+  border-radius: var(--sc-radius-lg);
+  background: var(--sc-primary-alpha-08);
+}
+
+.focusedHeader {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.focusedLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.8125rem;
+  font-weight: var(--sc-font-weight-semibold);
+  color: var(--sc-primary-dark);
+}
+
+.rowCard {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 1.25rem;
+  padding: 1.05rem 1.2rem;
+  border: 1px solid var(--sc-border-default);
+  border-left-width: 4px;
+  border-left-color: var(--sc-border-strong);
+  border-radius: var(--sc-radius-lg);
+  background: var(--sc-bg-surface);
+  box-shadow: var(--sc-shadow-section);
+  transition:
+    border-color var(--sc-transition-fast),
+    box-shadow var(--sc-transition-fast);
+}
+
+.rowCard:hover {
+  border-color: var(--sc-border-strong);
+}
+
+.rowCardOverdue {
+  border-left-color: var(--sc-error);
+}
+
+.rowCardPriority {
+  border-left-color: var(--sc-warning);
+}
+
+.rowCardResolved {
+  border-left-color: var(--sc-success);
+  opacity: 0.92;
+}
+
+.rowCardHighlighted {
+  box-shadow: var(--sc-shadow-focus);
+}
+
+.rowContent {
+  display: flex;
+  flex-direction: column;
+  gap: 0.4rem;
+  min-width: 0;
+  flex: 1 1 auto;
+}
+
+.rowTitleLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.rowTitleButton {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: var(--sc-text-primary);
+  font-family: inherit;
+  font-size: var(--sc-font-size-base);
+  font-weight: var(--sc-font-weight-bold);
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+}
+
+.rowTitleButton:hover {
+  color: var(--sc-primary-dark);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+
+.rowTitleButton:focus-visible {
+  outline: 2px solid var(--sc-primary);
+  outline-offset: 2px;
+  border-radius: var(--sc-radius-sm);
+}
+
+.rowBadges {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.375rem;
+}
+
+.rowMetaLine {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.35rem 0.65rem;
+  font-size: var(--sc-font-size-sm);
+  font-weight: var(--sc-font-weight-medium);
+  color: var(--sc-text-secondary);
+}
+
+.referenceChip {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 0.8125rem;
+  padding: 0.1rem 0.45rem;
+  border-radius: var(--sc-radius-sm);
+  background: var(--sc-bg-secondary);
+  color: var(--sc-text-primary);
+}
+
+.ownershipTag {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.3rem;
+  font-weight: var(--sc-font-weight-semibold);
+}
+
+.ownershipMine {
+  color: var(--sc-primary-dark);
+}
+
+.ownershipUnassigned {
+  color: var(--sc-warning-dark);
+}
+
+.ownershipOther {
+  color: var(--sc-text-secondary);
+}
+
+.rowImpactLine {
+  margin: 0;
+  font-size: var(--sc-font-size-sm);
+  line-height: 1.45;
+  color: var(--sc-text-secondary);
+}
+
+.rowActions {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 0.45rem;
+  flex-shrink: 0;
+}
+
+.primaryActionLink {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  min-height: 2.35rem;
+  padding: 0.45rem 1rem;
+  border: 1px solid var(--sc-primary);
+  border-radius: var(--sc-radius-md);
+  background: var(--sc-primary);
+  color: #ffffff;
+  font-family: inherit;
+  font-size: var(--sc-font-size-sm);
+  font-weight: var(--sc-font-weight-semibold);
+  text-decoration: none;
+  white-space: nowrap;
+  box-shadow: var(--sc-shadow-button);
+  transition:
+    background-color var(--sc-transition-fast),
+    border-color var(--sc-transition-fast);
+}
+
+.primaryActionLink:hover {
+  border-color: var(--sc-primary-hover);
+  background: var(--sc-primary-hover);
+}
+
+.primaryActionLink:focus-visible {
+  outline: 2px solid var(--sc-primary);
+  outline-offset: 2px;
+}
+
+.secondaryLinkButton {
+  padding: 0.25rem 0.45rem;
+  border: 0;
+  border-radius: var(--sc-radius-sm);
+  background: transparent;
+  color: var(--sc-text-secondary);
+  font-family: inherit;
+  font-size: 0.8125rem;
+  font-weight: var(--sc-font-weight-medium);
+  cursor: pointer;
+}
+
+.secondaryLinkButton:hover {
+  color: var(--sc-text-primary);
+  background: var(--sc-bg-secondary);
+}
+
+.secondaryLinkButton:focus-visible {
+  outline: 2px solid var(--sc-primary);
+  outline-offset: 2px;
+}
+
+.footerBar {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 0.625rem;
+  padding: 0.5rem 0 1rem;
+}
+
+.footerNote {
+  margin: 0;
+  font-size: 0.8125rem;
+  color: var(--sc-text-tertiary);
+}
+
+.stateBox {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.75rem;
+  padding: 2.25rem 1.5rem;
+  border: 1px dashed var(--sc-border-strong);
+  border-radius: var(--sc-radius-lg);
+  background: var(--sc-bg-surface);
+  text-align: center;
+  color: var(--sc-text-secondary);
+}
+
+.modalStack {
+  display: flex;
+  flex-direction: column;
+  gap: 1.1rem;
+}
+
+.modalSummaryGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.75rem 1.1rem;
+  margin: 0;
+  padding: 0.9rem 1rem;
+  border: 1px solid var(--sc-border-default);
+  border-radius: var(--sc-radius-lg);
+  background: var(--sc-bg-secondary);
+}
+
+.modalSummaryItem {
+  display: flex;
+  flex-direction: column;
+  gap: 0.15rem;
+  min-width: 0;
+}
+
+.modalSummaryTerm {
+  font-size: var(--sc-font-size-xs);
+  font-weight: var(--sc-font-weight-semibold);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--sc-text-tertiary);
+}
+
+.modalSummaryDesc {
+  margin: 0;
+  font-size: var(--sc-font-size-sm);
+  font-weight: var(--sc-font-weight-medium);
+  color: var(--sc-text-primary);
+  word-break: break-word;
+}
+
+.modalSection {
+  display: flex;
+  flex-direction: column;
+  gap: 0.75rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--sc-border-default);
+}
+
+.modalSectionTitle {
+  margin: 0;
+  font-size: 0.9375rem;
+  font-weight: var(--sc-font-weight-bold);
+  color: var(--sc-text-primary);
+}
+
+.modalActionRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.625rem;
+}
+
+@media (max-width: 640px) {
+  .statsGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 720px) {
+  .rowCard {
+    flex-direction: column;
+    align-items: stretch;
+  }
+
+  .rowActions {
+    flex-direction: row;
+    flex-wrap: wrap;
+    align-items: center;
+    justify-content: flex-start;
+    padding-top: 0.45rem;
+    border-top: 1px solid var(--sc-border-default);
+  }
+
+  .modalSummaryGrid {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (pointer: coarse) {
+  .quickTabButton,
+  .primaryActionLink,
+  .backLink {
+    min-height: 2.75rem;
+  }
+
+  .secondaryLinkButton {
+    min-height: 2.5rem;
+    padding: 0.4rem 0.65rem;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .backLink,
+  .quickTabButton,
+  .rowCard,
+  .primaryActionLink {
+    transition: none;
+  }
+}

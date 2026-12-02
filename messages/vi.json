@@ -75,7 +75,12 @@
       "QUEUE_FAILED": "Xử lý hàng đợi thất bại",
       "ORDER_FAILED": "Xử lý đơn thất bại",
       "ALLOCATION_FAILED": "Chưa phân bổ được kho",
-      "DISPATCH_FAILED": "Chưa tạo được vận đơn"
+      "DISPATCH_FAILED": "Chưa tạo được vận đơn",
+      "VALIDATION_FAILED": "Dữ liệu đơn chưa hợp lệ",
+      "ORDERS_INVALID_ADDRESS": "Địa chỉ giao hàng chưa hợp lệ",
+      "PARCEL_LIMIT": "Vượt giới hạn kiện hàng của đơn",
+      "PICK_QUEUE_FAILED": "Xếp hàng đợt lấy hàng thất bại",
+      "ORDER_MANUAL_REVIEW": "Đơn cần kiểm tra thủ công"
     },
     "sourceStatuses": {
       "FAILED": "Thất bại",
@@ -1060,6 +1065,12 @@
     "childCod": "COD phân bổ cho đơn giao",
     "latestUpdate": "Cập nhật gần nhất",
     "returnTracking": "Mã vận đơn hoàn",
+    "returnStatuses": {
+      "DELIVERED": "Đã hoàn về kho",
+      "IN_TRANSIT": "Đang hoàn về kho",
+      "PICKED_UP": "Đã lấy hàng hoàn",
+      "OUT_FOR_DELIVERY": "Đang giao hoàn về kho"
+    },
     "bookingStates": {
       "UNKNOWN": "Chưa xác định kết quả đặt vận chuyển.",
       "CANCEL_UNKNOWN": "Chưa xác định kết quả hủy vận chuyển.",
@@ -1227,7 +1238,7 @@
     "admin_warehouses": "Kho, khu, ô kệ",
     "carrier_setup_heading": "Cấu hình vận chuyển",
     "shipping_heading": "Luồng giao hàng",
-    "exceptions": "Cảnh báo giao hàng",
+    "exceptions": "Việc cần xử lý",
     "seller_profile": "Hồ sơ người bán",
     "general": "Hồ sơ người bán",
     "contract": "Hợp đồng điện tử",
@@ -3689,7 +3700,7 @@
     "stockTotalLoad": "Tổng {quantity} đơn vị vào kho",
     "stockLoadMeasurements": "{weight} kg · {volume} m³",
     "stockBinSpace": "trống {availableWeight}/{maxWeight} kg · {availableVolume}/{maxVolume} m³",
-    "stockCapacityHint": "Còn trống / tổng sức chứa. Kệ không phù hợp bị khóa.",
+    "stockCapacityHint": "Chỗ trống đã trừ hàng trong ô và phần đã giữ.",
     "stockBinBlockWEIGHT": "Thiếu tải trọng",
     "stockBinBlockVOLUME": "Thiếu thể tích",
     "stockBinBlockOWNER": "Kệ đang chứa hàng người bán khác",
@@ -4761,8 +4772,8 @@
     "completedReadOnly": "Công việc đã kết thúc. Bạn chỉ có thể xem lịch sử."
   },
   "SepayReconciliation": {
-    "title": "Chuyển khoản chưa xác định hóa đơn",
-    "description": "Tiền về nhưng chưa khớp hóa đơn. Chọn hóa đơn để ghi nhận.",
+    "title": "Chuyển khoản cần đối soát",
+    "description": "Đối chiếu tiền thực nhận với hóa đơn hoặc yêu cầu thanh toán công nợ của cửa hàng.",
     "refresh": "Tải lại",
     "loadMore": "Tải thêm",
     "empty": "Không có khoản chuyển khoản nào cần xử lý.",
@@ -4773,15 +4784,15 @@
     "content": "Nội dung chuyển khoản",
     "reference": "Mã giao dịch ngân hàng",
     "actions": "Thao tác",
-    "match": "Gắn vào hóa đơn",
-    "matchTitle": "Gắn khoản tiền vào hóa đơn",
-    "matchHelp": "Số tiền {amount} sẽ được trừ vào các khoản còn nợ của hóa đơn. Nếu chuyển dư, phần dư được giữ lại để xử lý sau.",
-    "invoiceNo": "Số hóa đơn",
-    "invoiceNoInvalid": "Nhập số hóa đơn hợp lệ (chữ, số và dấu gạch ngang).",
+    "match": "Đối soát",
+    "matchTitle": "Đối soát khoản chuyển tiền",
+    "matchHelp": "Kiểm tra chứng từ và nhập mã hóa đơn hoặc mã DBT của đúng cửa hàng để ghi nhận {amount}.",
+    "invoiceNo": "Mã hóa đơn hoặc mã yêu cầu công nợ",
+    "invoiceNoInvalid": "Nhập mã hóa đơn hợp lệ hoặc mã DBT đầy đủ trên chứng từ.",
     "confirm": "Xác nhận",
     "cancel": "Hủy",
     "matched": "Đã ghi nhận khoản tiền. Phần dư chưa dùng: {amount}.",
-    "matchError": "Chưa gắn được khoản tiền vào hóa đơn. Vui lòng thử lại."
+    "matchError": "Chưa ghi nhận được giao dịch. Vui lòng kiểm tra chứng từ và thử lại."
   },
   "CarrierSettlement": {
     "title": "Đối soát với hãng vận chuyển",
@@ -5136,7 +5147,27 @@
     "selectedLot": "Lô: {code}",
     "selectedQuantity": "Số lượng yêu cầu: {requested} · Có thể rút: {available}",
     "editAddress": "Sửa địa chỉ nhận hàng",
-    "chooseGoods": "Hàng cần rút"
+    "chooseGoods": "Hàng cần rút",
+    "shopPrefillHint": "Đã tự điền thông tin từ hồ sơ shop. Vui lòng kiểm tra lại và chọn Tỉnh/thành phố, Phường/xã nếu còn trống trước khi gửi.",
+    "selectAll": "Chọn tất cả",
+    "deselectAll": "Bỏ chọn tất cả",
+    "fillMaxQty": "Điền tối đa",
+    "searchGoods": "Tìm theo tên sản phẩm, mã sản phẩm, kho hoặc lô...",
+    "selectionSummary": "Đã chọn {selected}/{total} lô · Tổng {units} sản phẩm",
+    "availableShort": "Có thể rút: {available}",
+    "rowSubmitted": "Đã tạo yêu cầu {code}",
+    "saveAddressAndSubmit": "Lưu địa chỉ & gửi yêu cầu rút hàng",
+    "submitBatch": "Gửi {count} yêu cầu rút hàng",
+    "saveAddressAndSubmitBatch": "Lưu địa chỉ & gửi {count} yêu cầu rút hàng",
+    "batchProgress": "Đang gửi yêu cầu {done}/{total}...",
+    "batchAcceptedCode": "{count} yêu cầu (đầu tiên: {firstCode})",
+    "batchAcceptedNotice": "Đã tiếp nhận {count} yêu cầu rút hàng.",
+    "batchPartialNotice": "Đã tiếp nhận {succeeded}/{total} yêu cầu rút hàng.",
+    "batchPartialError": "Còn {failed} lô chưa tạo được yêu cầu. Kiểm tra lỗi bên dưới rồi gửi lại các lô còn lại.",
+    "batchPendingRemaining": "Còn {remaining} lô đang chờ và sẽ tiếp tục gửi sau khi yêu cầu này thành công.",
+    "qtyInvalidRange": "Nhập số nguyên từ 1 đến {max}.",
+    "reasonTooShort": "Lý do rút hàng phải có từ 3 đến 1000 ký tự.",
+    "noSearchMatch": "Không tìm thấy lô hàng khớp từ khóa tìm kiếm."
   },
   "Warehouse3D": {
     "title": "Kho 3D · {code}",
@@ -5394,6 +5425,39 @@
     "accept": "Chấp nhận giá trị vào biểu mẫu",
     "retryAccept": "Gửi lại xác nhận cũ",
     "manual": "Đóng và tiếp tục nhập tay"
+  },
+  "DebtPayment": {
+    "pay": "Thanh toán toàn bộ công nợ",
+    "latest": "Xem chứng từ công nợ gần nhất",
+    "title": "Chi tiết thanh toán công nợ",
+    "receipt": "Biên nhận thanh toán công nợ",
+    "breakdown": "Chi tiết các khoản thanh toán và bù trừ",
+    "item": "Khoản tiền và nguồn phát sinh",
+    "amount": "Số tiền",
+    "received": "Tổng tiền đã ghi nhận",
+    "overpayment": "Tiền chuyển dư ghi có vào số dư hoạt động",
+    "total": "Tổng cần chuyển",
+    "loading": "Đang kiểm tra công nợ…",
+    "error": "Chưa xác minh được trạng thái thanh toán. Hãy kiểm tra lại trước khi chuyển tiền.",
+    "retry": "Kiểm tra lại",
+    "empty": "Chưa có chứng từ thanh toán toàn bộ công nợ.",
+    "reference": "Mã yêu cầu thanh toán {reference}",
+    "receiptId": "Mã biên nhận {id}",
+    "current": "Công nợ hiện tại trên sổ tiền: {amount}",
+    "transfer": "Chuyển khoản thanh toán công nợ",
+    "qrAlt": "Mã QR thanh toán toàn bộ công nợ",
+    "unavailable": "Chưa có thông tin tài khoản nhận cho yêu cầu này. Vui lòng liên hệ kế toán.",
+    "changed": "Số nợ đã thay đổi. Nếu đã chuyển tiền, kiểm tra trạng thái trước khi tạo yêu cầu mới.",
+    "refresh": "Kiểm tra trạng thái",
+    "update": "Lấy yêu cầu theo số nợ mới",
+    "withdraw": "Tạo yêu cầu rút hàng",
+    "status": {
+      "PENDING": "Chờ ngân hàng xác minh chuyển khoản.",
+      "POSTED": "ORCA đã ghi nhận khoản thanh toán vào sổ tiền.",
+      "REVIEW": "Kế toán đang đối soát giao dịch đã nhận. Vui lòng chờ kết quả và chỉ chuyển tiền một lần.",
+      "SUPERSEDED": "Yêu cầu này đã được thay thế. Nếu đã chuyển khoản, hãy kiểm tra trạng thái với kế toán.",
+      "CLEAR": "Cửa hàng đã hết nợ trên sổ tiền."
+    }
   },
   "Payouts": {
     "notApproved": "Chưa duyệt",
@@ -6062,7 +6126,7 @@
     "quarantinedQty": "Đã cách ly",
     "reviewed": "Quản lý kho đã duyệt",
     "pendingReview": "Chờ quản lý kho duyệt",
-    "viewPhoto": "Xem ảnh",
+    "viewPhoto": "Xem ảnh kiểm tra",
     "classification_PENDING": "Chưa kiểm tra",
     "classification_ACCEPTED": "Đạt",
     "classification_DAMAGED": "Hư hỏng",
@@ -6121,7 +6185,34 @@
     "cancelError": "Chưa hủy được. Tải lại và thử lại.",
     "status_CANCELLED": "Đã hủy",
     "waybillLabel": "Vận đơn {code}",
-    "noWaybillYet": "Chưa có vận đơn hoàn: quét mã trên kiện hàng"
+    "noWaybillYet": "Chưa có vận đơn hoàn: quét mã trên kiện hàng",
+    "sellerDescription": "Theo dõi yêu cầu hoàn hàng, vận đơn hoàn và kết quả nhập lại kho.",
+    "opsDescription": "Tiếp nhận, kiểm tra chất lượng và nhập kho hàng hoàn tại kho xuất gốc.",
+    "progressLabel": "Tiến độ xử lý hoàn hàng",
+    "stepRequested": "Tạo yêu cầu",
+    "stepTransit": "Lấy hàng hoàn",
+    "stepInspection": "Kho kiểm tra",
+    "stepDone": "Nhập kho",
+    "hintRequested": "Đang chờ ORCA duyệt yêu cầu và tạo vận đơn hoàn.",
+    "hintInTransit": "Đơn vị vận chuyển đang đưa kiện hoàn về kho ORCA.",
+    "hintInspecting": "Kho đã nhận kiện hoàn và đang kiểm tra chất lượng trong vòng 48 giờ.",
+    "hintCancelled": "Yêu cầu hoàn hàng này đã được hủy.",
+    "reverseStatus_DELIVERED": "Đã về kho",
+    "reverseStatus_IN_TRANSIT": "Đang hoàn về kho",
+    "reverseStatus_PICKED_UP": "Đã lấy hàng hoàn",
+    "reverseStatus_LABEL_CREATED": "Đã tạo vận đơn",
+    "reverseStatus_CREATED": "Đã tạo vận đơn",
+    "reverseStatus_CANCELLED": "Đã hủy vận đơn",
+    "filterAll": "Tất cả",
+    "filterActive": "Đang xử lý",
+    "filterCompleted": "Hoàn tất",
+    "filterCancelled": "Đã hủy",
+    "searchReturns": "Tìm mã SKU, vận đơn hoàn hoặc lý do…",
+    "emptyFiltered": "Không có yêu cầu hoàn nào khớp bộ lọc hiện tại.",
+    "clearFilters": "Xóa bộ lọc",
+    "awaitingReceipt": "Chờ nhận tại kho",
+    "awaitingPutaway": "Chờ nhập lại kho",
+    "technicalDetails": "Mã tra cứu kỹ thuật"
   },
   "LotTrace": {
     "description": "Tìm theo mã lô hoặc mã kiện để xem nguồn hàng và lịch sử lấy hàng.",
@@ -6341,6 +6432,8 @@
     "manifests": "Biên bản bàn giao",
     "noManifests": "Chưa có biên bản.",
     "parcelCount": "{qty} kiện",
+    "parcelCountMixed": "{shopQty}/{totalQty} kiện (của shop này)",
+    "mixedSellerManifestGuard": "Biên bản nháp này gồm {shopQty} kiện của shop đang chọn trong tổng số {totalQty} kiện của nhiều shop. Hãy gỡ các kiện của shop này để lập biên bản riêng hoặc gỡ hết kiện của shop khác trước khi ký bàn giao.",
     "signed": "Kho đã xác nhận bàn giao",
     "draft": "Bản nháp",
     "carrierAckRef": "Mã biên nhận của hãng (nếu có)",
@@ -7320,6 +7413,17 @@
   },
   "WarehouseOutbound": {
     "description": "Soạn hàng, đóng gói và bàn giao hãng trên cùng một màn hình.",
+    "warehouseLabel": "Kho làm việc",
+    "sellerLabel": "Shop",
+    "selectSeller": "Chọn shop",
+    "selectTitle": "Chọn kho để bắt đầu",
+    "selectDescription": "Chọn kho làm việc ở phía trên để lấy hàng, đóng gói và bàn giao hãng.",
+    "noWarehouseTitle": "Chưa có kho được phân công",
+    "selectSellerTitle": "Chọn shop để bắt đầu",
+    "selectSellerDescription": "Chọn shop ở phía trên để xem dữ liệu lấy hàng, đóng gói và bàn giao hãng của shop đó.",
+    "noSellerTitle": "Chưa có shop nào tại kho này",
+    "noSellerDescription": "Kho này hiện chưa có shop nào có tồn kho hoặc đơn xuất kho.",
+    "sellerLoadError": "Không tải được danh sách shop của kho này. Vui lòng thử lại.",
     "loading": "Đang tải…"
   },
   "SettlementMoney": {
@@ -7438,6 +7542,194 @@
     "payout": {
       "title": "Chi trả hằng tuần",
       "help": "Thứ Hai lập bảng kê, shop kiểm tra đến hết thứ Ba, từ thứ Tư kế toán duyệt và chuyển khoản."
+    }
+  },
+  "ExceptionWorklist": {
+    "title": "Việc cần xử lý",
+    "subtitle": "Theo dõi và xử lý tập trung các sự cố vận hành và cảnh báo giao hàng cần can thiệp.",
+    "refresh": "Làm mới",
+    "refreshing": "Đang làm mới…",
+    "backToOutbound": "Về điều phối xuất kho",
+    "stats": {
+      "open": "Đang mở",
+      "mine": "Việc của tôi",
+      "unassigned": "Chưa có người nhận"
+    },
+    "collection": {
+      "partial": "Dữ liệu đang được đồng bộ một phần ({count} hàng đợi đã quét). Một số cảnh báo mới có thể chưa hiển thị ngay.",
+      "unavailable": "Chưa đồng bộ được danh sách cảnh báo từ bộ thu thập tự động. Dữ liệu hiện có vẫn giữ nguyên để bạn kiểm tra.",
+      "notReady": "Bộ thu thập cảnh báo đang khởi tạo. Danh sách sẽ cập nhật ngay khi sẵn sàng.",
+      "lastChecked": "Kiểm tra lúc {time}",
+      "lastSuccess": "Đồng bộ gần nhất {time}"
+    },
+    "quickTabs": {
+      "ariaLabel": "Phạm vi việc cần xử lý",
+      "ALL": "Tất cả ({count})",
+      "ALL_OPEN": "Tất cả việc đang mở ({count})",
+      "MINE": "Việc của tôi ({count})",
+      "UNASSIGNED": "Chưa có người nhận ({count})"
+    },
+    "filters": {
+      "heading": "Bộ lọc danh sách",
+      "warehouse": "Kho",
+      "allWarehouses": "Tất cả kho",
+      "source": "Nguồn",
+      "allSources": "Tất cả nguồn",
+      "sources": {
+        "OPERATIONS": "Sự cố vận hành",
+        "SLA": "Cảnh báo giao hàng"
+      },
+      "type": "Loại việc",
+      "allTypes": "Tất cả loại",
+      "types": {
+        "ORDER": "Đơn hàng",
+        "DISPATCH": "Điều phối vận đơn",
+        "PICK_WAVE": "Đợt lấy hàng",
+        "QUEUE": "Hàng đợi",
+        "OTHER": "Khác"
+      },
+      "reason": "Loại cảnh báo",
+      "allReasons": "Tất cả lý do",
+      "reasons": {
+        "SLA.HANDOVER_OVERDUE": "Quá hạn bàn giao",
+        "SLA.TRACKING_STALLED": "Chưa cập nhật hành trình",
+        "DISPATCH.LABEL_RETRIES_EXHAUSTED": "Chưa lấy được nhãn vận chuyển"
+      },
+      "state": "Trạng thái",
+      "states": {
+        "ACTIVE": "Đang mở (tất cả)",
+        "OPEN": "Chưa có người nhận",
+        "ASSIGNED": "Đã có người nhận",
+        "RESOLVED": "Đã xử lý",
+        "ALL": "Tất cả trạng thái"
+      },
+      "clearFilters": "Xóa bộ lọc"
+    },
+    "states": {
+      "loading": "Đang tải danh sách việc cần xử lý…",
+      "loadError": "Chưa thể tải danh sách việc cần xử lý. Vui lòng thử lại.",
+      "forbiddenError": "Bạn chưa được cấp quyền xem phạm vi việc này.",
+      "validationError": "Bộ lọc hiện tại chưa hợp lệ. Hãy đặt lại bộ lọc để tiếp tục.",
+      "refreshError": "Chưa làm mới được dữ liệu ({message}). Danh sách đang giữ bản gần nhất.",
+      "retry": "Thử lại",
+      "emptyFiltered": "Không có việc nào khớp bộ lọc hiện tại.",
+      "emptyAll": "Hiện chưa có việc nào cần xử lý trong phạm vi của bạn.",
+      "listLabel": "Danh sách việc cần xử lý",
+      "loadMore": "Tải thêm việc",
+      "loadingMore": "Đang tải thêm…",
+      "loadMoreError": "Chưa tải thêm được trang tiếp theo. Bấm thử lại để tiếp tục.",
+      "endOfList": "Đã hiển thị toàn bộ kết quả trong phạm vi đang chọn.",
+      "countsUnknownHint": "Số lượng hiển thị dấu gạch ngang vì chưa tải được bộ đếm mới nhất từ hệ thống."
+    },
+    "focusedBanner": {
+      "label": "Việc được mở từ liên kết trực tiếp",
+      "dismiss": "Bỏ ghim",
+      "notFound": "Không tìm thấy việc khớp liên kết trong phạm vi và bộ lọc hiện tại.",
+      "clearToSearch": "Bỏ lọc để xem toàn bộ phạm vi"
+    },
+    "row": {
+      "titles": {
+        "handoverOverdueDaysHours": "Quá hạn bàn giao {days} ngày {hours} giờ",
+        "handoverOverdueHoursMinutes": "Quá hạn bàn giao {hours} giờ {minutes} phút",
+        "handoverOverdueMinutes": "Quá hạn bàn giao {minutes} phút",
+        "handoverOverdueUnderMinute": "Quá hạn bàn giao dưới 1 phút",
+        "handoverOverdueUnknown": "Kiện hàng đã quá hạn bàn giao",
+        "addressInvalid": "Đơn bị chặn do địa chỉ giao hàng",
+        "labelMissing": "Chưa lấy được nhãn vận chuyển",
+        "trackingStalled": "Hãng chưa cập nhật hành trình",
+        "otherFallback": "Cần kiểm tra sự cố vận hành"
+      },
+      "badges": {
+        "overdue": "Quá hạn bàn giao",
+        "priorityHigh": "Ưu tiên cao",
+        "retryQueued": "Đã vào hàng đợi lấy nhãn",
+        "pendingCheck": "Cần kiểm tra trạng thái",
+        "resolved": "Đã xử lý"
+      },
+      "context": {
+        "order": "Đơn {code}",
+        "parcel": "Kiện {no}",
+        "warehouse": "Kho {name}",
+        "seller": "Cửa hàng {name}",
+        "tracking": "Mã vận đơn {code}",
+        "separator": " · "
+      },
+      "ownership": {
+        "MINE": "Bạn phụ trách",
+        "OTHER": "Đã có người nhận",
+        "UNASSIGNED": "Chưa có người nhận"
+      },
+      "stages": {
+        "WAITING_PICK": "Đang chờ lấy hàng",
+        "PICKING": "Đang lấy hàng",
+        "WAITING_PACK": "Đang chờ đóng gói",
+        "WAITING_LABEL": "Đang chờ nhãn vận chuyển",
+        "WAITING_LABEL_VERIFYING": "Đang xác minh nhãn với hãng",
+        "WAITING_HANDOVER": "Kiện đã đóng gói, chưa ghi nhận bàn giao",
+        "DISPATCH_FAILED": "Chưa tạo được vận đơn với hãng",
+        "HANDED_OVER": "Đã bàn giao cho hãng",
+        "OTHER": "Đang xử lý tại kho"
+      },
+      "impact": {
+        "handoverWithStage": "{stage}. Hạn bàn giao {deadline}.",
+        "handoverFallback": "Kiện hàng đã vượt quá mốc bàn giao dự kiến ({deadline}).",
+        "handoverNoDeadline": "Cần kiểm tra tiến độ lấy, đóng gói và bàn giao tại kho.",
+        "addressConfirmed": "Đơn chưa thể xử lý tiếp vì thông tin địa chỉ giao hàng chưa hợp lệ.",
+        "addressUnconfirmed": "Đơn đang bị chặn ở trạng thái {status}. Mở chi tiết để kiểm tra nguyên nhân cụ thể.",
+        "labelRetryQueued": "Yêu cầu lấy lại nhãn đã vào hàng đợi xử lý. Hệ thống sẽ cập nhật khi có kết quả.",
+        "labelNeedsClaim": "Kiện còn thiếu nhãn sau các lần thử tự động. Nhận xử lý để kích hoạt lấy lại nhãn.",
+        "labelClaimedReady": "Bạn đang phụ trách việc này và có thể gửi yêu cầu lấy lại nhãn vận chuyển.",
+        "labelOtherAssignee": "Kiện đang thiếu nhãn và đã có người nhận xử lý. Mở chi tiết để theo dõi.",
+        "trackingWithLastProgress": "Lần cập nhật hành trình gần nhất: {time}. Cảnh báo tự đóng khi có tiến triển từ hãng.",
+        "trackingHoursOnly": "Chưa có cập nhật hành trình trong khoảng {hours} giờ gần đây. Cảnh báo tự đóng khi có tiến triển từ hãng.",
+        "trackingFallback": "Hãng chưa cập nhật hành trình mới. Cảnh báo tự đóng khi có tiến triển từ hãng.",
+        "operationsWithStatus": "Trạng thái nguồn: {status}. Cập nhật lúc {time}.",
+        "operationsNoStatus": "Cập nhật lúc {time}.",
+        "resolvedWithResolution": "Kết quả xử lý: {resolution}. Cập nhật lúc {time}.",
+        "resolvedNoResolution": "Việc đã được xử lý xong lúc {time}."
+      },
+      "actions": {
+        "openPicking": "Mở lấy hàng",
+        "openPacking": "Mở đóng gói",
+        "openHandover": "Mở bàn giao",
+        "correctAddress": "Sửa địa chỉ",
+        "claim": "Nhận xử lý",
+        "claiming": "Đang nhận…",
+        "retryLabel": "Lấy lại nhãn",
+        "retryingLabel": "Đang gửi…",
+        "viewDetail": "Xem chi tiết"
+      }
+    },
+    "mutations": {
+      "claimSuccess": "Bạn đã nhận xử lý việc này.",
+      "retrySuccess": "Đã đưa yêu cầu lấy lại nhãn vào hàng đợi.",
+      "conflictError": "Trạng thái việc đã thay đổi bởi thao tác khác. Danh sách vừa được làm mới để bạn xem trạng thái mới nhất.",
+      "uncertainError": "Kết quả gửi lệnh chưa rõ trạng thái phản hồi. Đã giữ trạng thái an toàn và làm mới danh sách — vui lòng kiểm tra lại trước khi gửi tiếp.",
+      "genericError": "Không thể thực hiện thao tác: {message}"
+    },
+    "detailModal": {
+      "title": "Chi tiết việc cần xử lý",
+      "addressTitle": "Sửa địa chỉ giao hàng",
+      "close": "Đóng",
+      "backToSummary": "Quay lại chi tiết việc",
+      "sourceLabel": "Nguồn",
+      "statusLabel": "Trạng thái",
+      "statusOpen": "Đang mở",
+      "statusAssigned": "Đã có người nhận",
+      "statusResolved": "Đã xử lý",
+      "referenceLabel": "Mã tham chiếu",
+      "warehouseLabel": "Kho",
+      "ownershipLabel": "Người phụ trách",
+      "stageLabel": "Công đoạn kiện",
+      "deadlineLabel": "Hạn bàn giao",
+      "lastProgressLabel": "Cập nhật hành trình cuối",
+      "trackingLabel": "Mã vận đơn",
+      "updatedAtLabel": "Cập nhật lần cuối",
+      "operationsSectionTitle": "Điều tra và xử lý sự cố vận hành",
+      "slaSectionTitle": "Thao tác cảnh báo giao hàng",
+      "slaReadOnlyHint": "Cảnh báo này chỉ có quyền xem trong vai trò hiện tại.",
+      "trackingGuidance": "Đối chiếu mã vận đơn trên trang tra cứu của hãng vận chuyển; cảnh báo sẽ tự đóng khi có mốc hành trình mới.",
+      "openHandoverHint": "Bạn không có quyền mở màn hình thao tác kho. Hãy phối hợp cùng quản lý kho hoặc xem chi tiết tiến độ kiện hàng."
     }
   }
 }

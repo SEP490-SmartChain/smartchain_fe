@@ -269,7 +269,7 @@ function ExceptionSession({ mutable }: { mutable: boolean }) {
     </div>
   );
 }
-function ExceptionInvestigation({
+export function ExceptionInvestigation({
   id,
   mutable,
   onCompleted,

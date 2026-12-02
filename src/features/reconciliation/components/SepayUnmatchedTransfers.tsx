@@ -16,7 +16,11 @@ import { useLocaleStore } from '@/stores/localeStore';
 
 import { sepayReconciliationApi } from '../api/sepayReconciliationApi';
 import { useUnmatchedSepayTransfers } from '../hooks/useUnmatchedSepayTransfers';
-import { sepayMatchSchema, type SepayMatchFormValues } from '../schemas/sepayMatchSchema';
+import {
+  debtBillReference,
+  sepayMatchSchema,
+  type SepayMatchFormValues,
+} from '../schemas/sepayMatchSchema';
 
 import type { UnmatchedSepayTransfer } from '../types/sepayReconciliation.types';
 
@@ -54,11 +58,14 @@ function MatchTransferForm({ transfer, formatMoney, onCancel, onMatched }: Match
         !controller.current?.signal.aborted && authRevision === useAuthStore.getState().revision;
       try {
         // Success is shown only after the server confirms the single posting.
-        const result = await sepayReconciliationApi.match(
-          transfer.id,
-          invoiceNo,
-          controller.current?.signal,
-        );
+        const reference = debtBillReference(invoiceNo);
+        const result = reference
+          ? await sepayReconciliationApi.matchDebt(
+              transfer.id,
+              reference,
+              controller.current?.signal,
+            )
+          : await sepayReconciliationApi.match(transfer.id, invoiceNo, controller.current?.signal);
         if (isCurrent()) await onMatched(result.unallocatedVnd);
       } catch (failure) {
         if (isCurrent()) setError(failure instanceof Error ? failure.message : t('matchError'));

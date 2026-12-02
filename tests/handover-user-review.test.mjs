@@ -405,3 +405,77 @@ test('handover users assigned multiple warehouses can choose before a workspace 
     'no unscoped workspace before selection',
   );
 });
+
+test('P2-3: mixed-seller draft manifest shows mixed count badge and blocks signing from single-seller view', () => {
+  const mixedData = {
+    shipments: [],
+    manifests: [
+      {
+        id: 'mixed-draft',
+        status: 'DRAFT',
+        manifestCode: 'BG-MIXED',
+        parcelCount: 3,
+        hasOtherSellerParcels: true,
+        shipments: [
+          {
+            id: 'ship-a',
+            trackingNumber: 'TRK-A',
+            status: 'LABEL_CREATED',
+            pickedUpAt: null,
+          },
+        ],
+      },
+      {
+        id: 'single-draft',
+        status: 'DRAFT',
+        manifestCode: 'BG-SINGLE',
+        parcelCount: 1,
+        hasOtherSellerParcels: false,
+        shipments: [
+          {
+            id: 'ship-s',
+            trackingNumber: 'TRK-S',
+            status: 'LABEL_CREATED',
+            pickedUpAt: null,
+          },
+        ],
+      },
+    ],
+  };
+  const ui = render('WarehouseHandover', layoutState(mixedData, 'drafts', 'mixed-draft'), {
+    ...layoutProps,
+    sellerId: 'seller-a',
+  });
+  const all = flatten(ui);
+  assert.ok(
+    all.some((n) => String(n.children?.[0] ?? '').includes('parcelCountMixed{"shopQty":1,"totalQty":3}')),
+    'shows honest shopQty/totalQty badge for mixed-seller manifest',
+  );
+  assert.ok(
+    all.some(
+      (n) =>
+        n.type === 'Alert' &&
+        n.props.variant === 'warning' &&
+        String(n.children?.[0] ?? '').includes('mixedSellerManifestGuard'),
+    ),
+    'shows warning alert explaining why full manifest cannot be signed in shop view',
+  );
+  assert.equal(
+    all.some((n) => n.type === 'SignManifest' && n.props.id === 'mixed-draft'),
+    false,
+    'hides SignManifest on mixed-seller draft',
+  );
+  assert.ok(
+    all.some((n) => n.type === 'RemoveDraftParcel' && n.props.manifestId === 'mixed-draft'),
+    'retains RemoveDraftParcel for removing the selected shop parcel',
+  );
+  assert.ok(
+    all.some(
+      (n) =>
+        n.type === 'SignManifest' &&
+        n.props.id === 'single-draft' &&
+        n.props.sellerId === 'seller-a',
+    ),
+    'keeps SignManifest for single-seller draft with sellerId forwarded',
+  );
+});

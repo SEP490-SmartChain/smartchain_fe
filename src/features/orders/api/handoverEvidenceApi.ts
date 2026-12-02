@@ -12,6 +12,7 @@ export async function uploadHandoverEvidence(
   manifestId: string,
   file: File,
   signal: AbortSignal,
+  sellerId?: string,
 ): Promise<string> {
   if (
     !(types as readonly string[]).includes(file.type) ||
@@ -24,7 +25,10 @@ export async function uploadHandoverEvidence(
   if (signal.aborted) throw new Error('Upload cancelled');
   const digest = Array.from(hash, (v) => v.toString(16).padStart(2, '0')).join('');
   const route = `${base}/${encodeURIComponent(manifestId)}/evidence`;
-  const query = `?warehouseId=${encodeURIComponent(warehouseId)}`;
+  const query = `?${new URLSearchParams({
+    warehouseId,
+    ...(sellerId ? { sellerId } : {}),
+  }).toString()}`;
   const { data } = await apiClient.post<ApiResponse<unknown>>(
     `${route}/presign${query}`,
     { contentType: file.type, fileSizeBytes: file.size, sha256: digest },

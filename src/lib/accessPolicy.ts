@@ -699,6 +699,14 @@ export const CAPABILITIES: readonly CapabilityDef[] = [
     D8_APPROVED,
   ),
   capability(
+    'debt.payment.create',
+    'finance',
+    'TENANT',
+    ['SELLER_OWNER'],
+    'APPROVED',
+    'ORCA-DEBT-PAY-001: owner reviews and pays the operating debt of their own store',
+  ),
+  capability(
     'invoice.bankReceipt.post',
     'finance',
     'PLATFORM',

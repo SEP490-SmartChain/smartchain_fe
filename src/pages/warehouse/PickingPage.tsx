@@ -1,5 +1,8 @@
-import { PickingWorkspace } from '@/features/orders';
+import { useOutletContext } from 'react-router-dom';
+
+import { PickingWorkspace, type OutboundWarehouseScope } from '@/features/orders';
 
 export default function PickingPage() {
-  return <PickingWorkspace />;
+  const scope = useOutletContext<OutboundWarehouseScope | undefined>();
+  return <PickingWorkspace scope={scope} />;
 }

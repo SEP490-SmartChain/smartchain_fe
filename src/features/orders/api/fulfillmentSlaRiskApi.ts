@@ -2081,6 +2081,7 @@ export function resolveRiskNavigation(
   warehouseId: string,
   permissions: RiskNavigationPermissions,
   overrideTarget?: FulfillmentSlaRiskVerifiedTarget | null,
+  sellerId?: string,
 ): RiskNavigationTarget {
   const canManagePicking = permissions.canManagePicking ?? true;
   const canShipmentsRoute = permissions.canShipmentsRoute ?? false;
@@ -2123,6 +2124,7 @@ export function resolveRiskNavigation(
         if (!permissions.canPackingRoute) return { kind: 'none' };
         const search = new URLSearchParams({
           warehouse: warehouseId,
+          ...(sellerId ? { seller: sellerId } : {}),
           fulfillment: verifiedTarget.fulfillmentOrderId,
         }).toString();
         return {
@@ -2139,6 +2141,7 @@ export function resolveRiskNavigation(
         if (!permissions.canHandoverRoute) return { kind: 'none' };
         const search = new URLSearchParams({
           warehouse: warehouseId,
+          ...(sellerId ? { seller: sellerId } : {}),
           fulfillment: verifiedTarget.fulfillmentOrderId,
         }).toString();
         return {
@@ -2205,6 +2208,7 @@ export function resolveRiskNavigation(
       if (!permissions.canPackingRoute) return { kind: 'none' };
       const search = new URLSearchParams({
         warehouse: warehouseId,
+        ...(sellerId ? { seller: sellerId } : {}),
         fulfillment: item.fulfillmentOrderId,
       }).toString();
       return {
@@ -2218,6 +2222,7 @@ export function resolveRiskNavigation(
       if (!permissions.canPackingRoute) return { kind: 'none' };
       const search = new URLSearchParams({
         warehouse: warehouseId,
+        ...(sellerId ? { seller: sellerId } : {}),
         fulfillment: item.fulfillmentOrderId,
       }).toString();
       return {
@@ -2231,6 +2236,7 @@ export function resolveRiskNavigation(
       if (!permissions.canHandoverRoute) return { kind: 'none' };
       const search = new URLSearchParams({
         warehouse: warehouseId,
+        ...(sellerId ? { seller: sellerId } : {}),
         fulfillment: item.fulfillmentOrderId,
       }).toString();
       return {
@@ -2264,6 +2270,7 @@ const slaExceptionRowSummarySchema = z.object({
 export async function fetchWarehouseOverdueHandoverSummary(
   warehouseId: string,
   signal?: AbortSignal,
+  sellerId?: string,
 ): Promise<OverdueHandoverCount | null> {
   try {
     const response = await apiClient.get<ApiResponse<unknown>>('/v1/sla-exceptions', {
@@ -2272,6 +2279,7 @@ export async function fetchWarehouseOverdueHandoverSummary(
         limit: '50',
         warehouseId,
         reasonCode: 'SLA.HANDOVER_OVERDUE',
+        ...(sellerId ? { sellerId } : {}),
       },
       signal,
       silent: true,
@@ -2319,6 +2327,7 @@ export function createScopedOverdueController(
   loader: (
     warehouseId: string,
     signal: AbortSignal,
+    sellerId?: string,
   ) => Promise<OverdueHandoverCount | null> = fetchWarehouseOverdueHandoverSummary,
   onChange?: (state: ScopedOverdueHandoverState) => void,
 ) {
@@ -2346,7 +2355,11 @@ export function createScopedOverdueController(
   return {
     getState: () => state,
     reset,
-    async load(scopeKey: string, warehouseId: string): Promise<ScopedOverdueHandoverState> {
+    async load(
+      scopeKey: string,
+      warehouseId: string,
+      sellerId?: string,
+    ): Promise<ScopedOverdueHandoverState> {
       activeSeq += 1;
       const seq = activeSeq;
       activeController?.abort();
@@ -2358,7 +2371,7 @@ export function createScopedOverdueController(
       }
 
       try {
-        const result = await loader(warehouseId, controller.signal);
+        const result = await loader(warehouseId, controller.signal, sellerId);
         if (seq !== activeSeq || controller.signal.aborted) return state;
         if (!result) {
           publish({ scopeKey, status: 'idle', count: 0, hasMorePages: false });
@@ -2387,12 +2400,18 @@ export async function fetchFulfillmentSlaRisks(
   warehouseId: string,
   limit = 20,
   signal?: AbortSignal,
+  sellerId?: string,
 ): Promise<RiskFetchResult> {
   try {
     const { data } = await apiClient.get<ApiResponse<unknown>>(
       '/v1/warehouse-ops/fulfillment-sla-risks',
       {
-        params: { warehouseId, limit: String(limit), includeTargets: 'true' },
+        params: {
+          warehouseId,
+          limit: String(limit),
+          includeTargets: 'true',
+          ...(sellerId ? { sellerId } : {}),
+        },
         signal,
         silent: true,
       },
@@ -2416,7 +2435,7 @@ export async function fetchFulfillmentSlaRiskExplanation(
   asOf: string,
   locale: FulfillmentSlaRiskExplanationLocale,
   signal?: AbortSignal,
-  options?: { readonly regenerate?: boolean },
+  options?: { readonly regenerate?: boolean; readonly sellerId?: string },
 ): Promise<ExplanationFetchResult> {
   try {
     const body = options?.regenerate ? { asOf, locale, regenerate: true } : { asOf, locale };
@@ -2424,7 +2443,10 @@ export async function fetchFulfillmentSlaRiskExplanation(
       `/v1/warehouse-ops/fulfillment-sla-risks/${encodeURIComponent(fulfillmentOrderId)}/explanation`,
       body,
       {
-        params: { warehouseId },
+        params: {
+          warehouseId,
+          ...(options?.sellerId ? { sellerId: options.sellerId } : {}),
+        },
         signal,
         silent: true,
       },
@@ -2465,6 +2487,7 @@ export function createScopedRiskController(
     warehouseId: string,
     limit: number,
     signal: AbortSignal,
+    sellerId?: string,
   ) => Promise<RiskFetchResult> = fetchFulfillmentSlaRisks,
   onChange?: (snapshot: ScopedRiskSnapshot) => void,
   now: () => number = () => Date.now(),
@@ -2509,7 +2532,11 @@ export function createScopedRiskController(
       scopeKey: string,
       warehouseId: string,
       limit = 20,
-      options?: { readonly isLoadMore?: boolean; readonly preserveOnError?: boolean },
+      options?: {
+        readonly isLoadMore?: boolean;
+        readonly preserveOnError?: boolean;
+        readonly sellerId?: string;
+      },
     ): Promise<ScopedRiskSnapshot> {
       activeSeq += 1;
       const seq = activeSeq;
@@ -2536,7 +2563,7 @@ export function createScopedRiskController(
       });
 
       try {
-        const result = await loader(warehouseId, limit, controller.signal);
+        const result = await loader(warehouseId, limit, controller.signal, options?.sellerId);
         if (seq !== activeSeq || controller.signal.aborted) {
           return { ...state, loadMoreSucceeded: false };
         }
@@ -2648,7 +2675,7 @@ export function createScopedExplanationController(
     asOf: string,
     locale: FulfillmentSlaRiskExplanationLocale,
     signal: AbortSignal,
-    options?: { readonly regenerate?: boolean },
+    options?: { readonly regenerate?: boolean; readonly sellerId?: string },
   ) => Promise<ExplanationFetchResult> = fetchFulfillmentSlaRiskExplanation,
   callbacks?: {
     readonly onChange?: (entries: Readonly<Record<string, ScopedExplanationEntry>>) => void;
@@ -2726,6 +2753,7 @@ export function createScopedExplanationController(
     async request(input: {
       readonly scopePrefix: string;
       readonly warehouseId: string;
+      readonly sellerId?: string;
       readonly fulfillmentOrderId: string;
       readonly asOf: string;
       readonly expiresAtMs: number;
@@ -2781,13 +2809,20 @@ export function createScopedExplanationController(
       emit();
 
       try {
+        const requestOptions =
+          forceRefresh || input.sellerId
+            ? {
+                ...(forceRefresh ? { regenerate: true } : {}),
+                ...(input.sellerId ? { sellerId: input.sellerId } : {}),
+              }
+            : undefined;
         const result = await fetcher(
           input.warehouseId,
           input.fulfillmentOrderId,
           input.asOf,
           input.locale,
           controller.signal,
-          forceRefresh ? { regenerate: true } : undefined,
+          requestOptions,
         );
         if (controller.signal.aborted || activeScopePrefix !== input.scopePrefix) {
           return null;
