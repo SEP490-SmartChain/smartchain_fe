@@ -16,7 +16,6 @@ import { ApiError } from '@/services/apiClient';
 import { ClaimSourceDropdown } from './ClaimSourceDropdown';
 import { getPendingClaim, retryClaimCommand, sendClaimCommand } from '../api/claimCommands';
 import { claimsApi, type ClaimScope, type ClaimSource } from '../api/claimsApi';
-import { soleClaimSource } from '../lib/claimSourceSelection';
 
 const schema = z.object({
   fulfillmentItemId: z.string().uuid(),
@@ -40,9 +39,9 @@ export function CreateClaimForm({
   const t = useTranslations('Claims');
   const { can } = useAccess();
   const [sources, setSources] = useState<ClaimSource[]>([]),
+    [selectedSnapshot, setSelectedSnapshot] = useState<ClaimSource | undefined>(undefined),
     [search, setSearch] = useState(''),
     [filter, setFilter] = useState(''),
-    [searchVersion, setSearchVersion] = useState(0),
     [cursor, setCursor] = useState<string | null>(null),
     [loading, setLoading] = useState(true),
     [loadingMore, setLoadingMore] = useState(false),
@@ -62,14 +61,16 @@ export function CreateClaimForm({
       note: restore?.note ?? '',
     },
   });
-  const selected = sources.find((s) => s.fulfillmentItemId === form.watch('fulfillmentItemId'));
-  const soleSource = soleClaimSource(sources, cursor);
-  const eligibleCount = sources.filter((s) => s.remainingQty > 0).length;
+  const selectedId = form.watch('fulfillmentItemId');
+  const selected =
+    sources.find((s) => s.fulfillmentItemId === selectedId) ??
+    (selectedSnapshot?.fulfillmentItemId === selectedId ? selectedSnapshot : undefined);
   const selectSource = (source: ClaimSource) => {
     if (source.fulfillmentItemId !== form.getValues('fulfillmentItemId')) {
       form.resetField('declaredCostVnd', { defaultValue: '' });
       form.resetField('affectedQty', { defaultValue: 1 });
     }
+    setSelectedSnapshot(source);
     form.setValue('fulfillmentItemId', source.fulfillmentItemId, {
       shouldValidate: true,
       shouldDirty: true,
@@ -99,24 +100,20 @@ export function CreateClaimForm({
         if (!current.signal.aborted) setLoadingMore(false);
       });
   };
-  const searchSources = () => {
-    form.resetField('fulfillmentItemId', { defaultValue: '' });
-    form.resetField('declaredCostVnd', { defaultValue: '' });
-    form.resetField('affectedQty', { defaultValue: 1 });
-    setLoading(true);
-    setFilter(search.trim());
-    setSearchVersion((n) => n + 1);
+  const submitSearchNow = () => {
+    const next = search.trim();
+    if (next !== filter) setFilter(next);
   };
   const clearSearch = () => {
     setSearch('');
-    if (!filter && searchVersion === 0) return;
-    form.resetField('fulfillmentItemId', { defaultValue: '' });
-    form.resetField('declaredCostVnd', { defaultValue: '' });
-    form.resetField('affectedQty', { defaultValue: 1 });
-    setLoading(true);
-    setFilter('');
-    setSearchVersion(0);
+    if (filter !== '') setFilter('');
   };
+  useEffect(() => {
+    const next = search.trim();
+    if (next === filter) return;
+    const timer = setTimeout(() => setFilter(next), 300);
+    return () => clearTimeout(timer);
+  }, [search, filter]);
   const fail = (failure: unknown) => {
     const code =
       failure instanceof ApiError
@@ -142,13 +139,6 @@ export function CreateClaimForm({
         if (!controller.signal.aborted) {
           setSources(page.items);
           setCursor(page.nextCursor);
-          if (searchVersion > 0 && filter.trim() && !pending) {
-            form.setValue(
-              'fulfillmentItemId',
-              soleClaimSource(page.items, page.nextCursor)?.fulfillmentItemId ?? '',
-              { shouldValidate: false },
-            );
-          }
         }
       })
       .catch((e) => {
@@ -163,7 +153,7 @@ export function CreateClaimForm({
     };
     // scope changes remount this form; search requests independently cancel.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [filter, scope.warehouseId, signal, searchVersion]);
+  }, [filter, scope.warehouseId, signal]);
   const submit = form.handleSubmit(
     async (values) => {
       if (!selected || values.affectedQty > selected.remainingQty) {
@@ -260,55 +250,22 @@ export function CreateClaimForm({
         )}
         <form onSubmit={submit} className="space-y-4">
           <fieldset disabled={busy || Boolean(pending)} className="space-y-4">
-            <div className="flex items-end gap-3">
-              <Input
-                label={t('searchParcel')}
-                placeholder={t('searchParcelPlaceholder')}
-                value={search}
-                onChange={(e) => setSearch(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Enter') {
-                    e.preventDefault();
-                    searchSources();
-                  }
-                }}
-                maxLength={100}
-              />
-              <Button type="button" variant="secondary" onClick={searchSources}>
-                {t('search')}
-              </Button>
-              {(search.trim().length > 0 || filter.length > 0) && (
-                <Button type="button" variant="ghost" onClick={clearSearch}>
-                  {t('clearSearch')}
-                </Button>
-              )}
-            </div>
-            {!loading && !error && !pending && searchVersion > 0 && (
-              <p role="status" className="text-sm text-[var(--sc-text-secondary)]">
-                {t(
-                  soleSource && selected?.fulfillmentItemId === soleSource.fulfillmentItemId
-                    ? 'searchSelected'
-                    : cursor
-                      ? 'searchMore'
-                      : eligibleCount > 0
-                        ? 'searchChoose'
-                        : 'noSources',
-                  { count: eligibleCount },
-                )}
-              </p>
-            )}
             <ClaimSourceDropdown
               sources={sources}
               selected={selected}
+              search={search}
               loading={loading}
               disabled={busy || Boolean(pending)}
               hasMore={Boolean(cursor)}
               loadingMore={loadingMore}
               error={form.formState.errors.fulfillmentItemId ? t('required') : undefined}
+              onSearchChange={setSearch}
+              onSearchSubmit={submitSearchNow}
+              onClearSearch={clearSearch}
               onSelect={selectSource}
               onLoadMore={loadMoreSources}
             />
-            {!loading && !error && searchVersion === 0 && sources.length === 0 && (
+            {!loading && !error && !filter && sources.length === 0 && (
               <p className="text-sm text-[var(--sc-text-secondary)]">{t('noSources')}</p>
             )}
             <div className="grid gap-4 sm:grid-cols-2">
