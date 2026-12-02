@@ -2,6 +2,25 @@ import { z } from 'zod';
 
 import { positiveStorageVolumeSchema } from '@/lib/volumeValidation';
 
+const gramsPerKilogram = BigInt(1000);
+const binWeightKgSchema = z
+  .string()
+  .trim()
+  .regex(/^(?:0|[1-9]\d{0,14})(?:[.,]\d{1,3})?$/)
+  .refine((value) => /[1-9]/.test(value))
+  .transform((value) => {
+    const [whole, fraction = ''] = value.split(/[.,]/);
+    return BigInt(`${whole}${fraction.padEnd(3, '0')}`).toString();
+  });
+
+export function binWeightInKilograms(grams: string): string {
+  if (!/^\d+$/.test(grams)) return '';
+  const weight = BigInt(grams);
+  const kilograms = weight / gramsPerKilogram;
+  const fraction = (weight % gramsPerKilogram).toString().padStart(3, '0').replace(/0+$/, '');
+  return fraction ? `${kilograms}.${fraction}` : kilograms.toString();
+}
+
 export const zoneFormSchema = z.object({
   code: z
     .string()
@@ -18,7 +37,7 @@ export const binFormSchema = z
       .string()
       .max(100)
       .regex(/^[A-Z0-9_-]*$/),
-    maxWeightG: z.string().regex(/^[1-9]\d{0,17}$/),
+    maxWeightKg: binWeightKgSchema,
     maxVolumeM3: positiveStorageVolumeSchema,
     isActive: z.boolean(),
     mode: z.enum(['single', 'bulk']),
@@ -42,5 +61,7 @@ export const binFormSchema = z
     ) {
       context.addIssue({ code: 'custom', path: ['aisleCount'], message: 'bulkRange' });
     }
-  });
+  })
+  .transform(({ maxWeightKg, ...values }) => ({ ...values, maxWeightG: maxWeightKg }));
+export type BinFormInput = z.input<typeof binFormSchema>;
 export type BinFormValues = z.infer<typeof binFormSchema>;

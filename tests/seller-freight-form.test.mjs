@@ -44,6 +44,56 @@ const SAMPLE_PRODUCTS = [
   },
 ];
 
+test('create order quotes two catalog items with the same parcel dimensions as dispatch review', () => {
+  const examples = JSON.parse(readFileSync(EXAMPLE_PATH, 'utf8'));
+  const product = {
+    ...SAMPLE_PRODUCTS[0],
+    weightG: 160,
+    lengthCm: '27',
+    widthCm: '22',
+    heightCm: '3',
+  };
+  const params = {
+    scope: 'tenant-a:user-a',
+    originWarehouseId: examples.estimateInputStandard.originWarehouseId,
+    draft: {
+      entryMode: 'CALCULATED',
+      goodsPaymentMode: 'COD',
+      shippingFeePayer: 'RECIPIENT',
+      paymentBreakdown: {
+        discountAmount: '0',
+        goodsPaidAmount: '0',
+        shippingChargeAmount: '39000',
+        shippingPaidAmount: '0',
+      },
+      toProvinceCode: '01',
+      toWardCode: '01001',
+      items: [{ productId: product.id, qty: 2, unitPrice: '99000' }],
+    },
+    products: [product],
+    manualParcel: { weightG: 340, lengthCm: 28, widthCm: 23, heightCm: 7, itemCount: 1 },
+  };
+
+  const estimated = formModel.deriveFormFreightContext({
+    ...params,
+    useCustomParcelOverride: false,
+  });
+  assert.deepEqual(estimated.estimateInput.parcel, {
+    weightG: 320,
+    lengthCm: 27,
+    widthCm: 22,
+    heightCm: 6,
+    itemCount: 2,
+  });
+  assert.equal(estimated.estimateInput.codVnd, '237000');
+
+  const overridden = formModel.deriveFormFreightContext({
+    ...params,
+    useCustomParcelOverride: true,
+  });
+  assert.deepEqual(overridden.estimateInput.parcel, { ...params.manualParcel, itemCount: 2 });
+});
+
 test('A4 DIRECT mode preserves collectionAmount 220000 and blocks Dùng mức này apply', () => {
   const examples = JSON.parse(readFileSync(EXAMPLE_PATH, 'utf8'));
   const scope = 'tenant-a:user-a';

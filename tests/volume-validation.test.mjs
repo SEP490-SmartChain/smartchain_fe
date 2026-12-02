@@ -7,6 +7,7 @@ import { createServer } from 'vite';
 let server;
 let volume;
 let binFormSchema;
+let binWeightInKilograms;
 
 before(async () => {
   const root = fileURLToPath(new URL('..', import.meta.url));
@@ -19,7 +20,7 @@ before(async () => {
     server: { middlewareMode: true, watch: null, ws: false },
   });
   volume = await server.ssrLoadModule('/src/lib/volumeValidation.ts');
-  ({ binFormSchema } = await server.ssrLoadModule(
+  ({ binFormSchema, binWeightInKilograms } = await server.ssrLoadModule(
     '/src/features/catalog/schemas/warehouseLayoutSchema.ts',
   ));
 });
@@ -81,32 +82,55 @@ test('offering a zero allowance is valid while zero cubic metres cannot be saved
   }
 });
 
-test('single, edit and bulk bin payloads normalize the volume and preserve other fields', () => {
-  const values = {
-    mode: 'single',
-    code: 'A-01',
-    maxWeightG: '100000000000000001',
-    maxVolumeM3: '99999999999999,999999',
-    isActive: true,
-    aisleStart: 1,
-    aisleCount: 1,
-    rackStart: 1,
-    rackCount: 1,
-    levelStart: 1,
-    levelCount: 1,
-  };
+const binValues = {
+  mode: 'single',
+  code: 'A-01',
+  maxVolumeM3: '99999999999999,999999',
+  isActive: true,
+  aisleStart: 1,
+  aisleCount: 1,
+  rackStart: 1,
+  rackCount: 1,
+  levelStart: 1,
+  levelCount: 1,
+};
+
+test('single, edit and bulk bin forms send exact gram strings from kilogram inputs', () => {
   for (const input of [
-    values,
-    { ...values, isActive: false },
-    { ...values, mode: 'bulk', code: '', aisleCount: 2 },
+    binValues,
+    { ...binValues, isActive: false },
+    { ...binValues, mode: 'bulk', code: '', aisleCount: 2 },
   ]) {
-    assert.deepEqual(binFormSchema.parse(input), {
+    assert.deepEqual(binFormSchema.parse({ ...input, maxWeightKg: '250,5' }), {
       ...input,
+      maxWeightG: '250500',
       maxVolumeM3: '99999999999999.999999',
     });
-    const rejected = binFormSchema.safeParse({ ...input, maxVolumeM3: '0' });
+    const rejected = binFormSchema.safeParse({ ...input, maxWeightKg: '250.5', maxVolumeM3: '0' });
     assert.equal(rejected.success, false);
     assert.deepEqual(rejected.error.issues[0].path, ['maxVolumeM3']);
+  }
+});
+
+test('existing bin weights round-trip between grams and kilograms without losing a gram', () => {
+  for (const [grams, kilograms] of [
+    ['1', '0.001'],
+    ['100000000', '100000'],
+    ['100000000000000001', '100000000000000.001'],
+    ['999999999999999999', '999999999999999.999'],
+  ]) {
+    assert.equal(binWeightInKilograms(grams), kilograms);
+    assert.equal(binFormSchema.parse({ ...binValues, maxWeightKg: kilograms }).maxWeightG, grams);
+  }
+  assert.equal(volume.formatCapacityDecimal(binWeightInKilograms('100000000'), 'vi'), '100.000');
+  assert.equal(volume.formatCapacityDecimal(binWeightInKilograms('250500'), 'vi'), '250,5');
+});
+
+test('bin weight rejects zero, extra precision and values outside the gram contract', () => {
+  for (const maxWeightKg of ['0', '0,000', '-1', '0.0001', '1e3', '1.234,5', '1000000000000000']) {
+    const result = binFormSchema.safeParse({ ...binValues, maxWeightKg });
+    assert.equal(result.success, false, maxWeightKg);
+    assert.deepEqual(result.error.issues[0].path, ['maxWeightKg']);
   }
 });
 

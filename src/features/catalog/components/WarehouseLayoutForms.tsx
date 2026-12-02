@@ -16,6 +16,8 @@ import { notifyInvalidForm } from '@/lib/errorNotifications';
 import {
   zoneFormSchema,
   binFormSchema,
+  binWeightInKilograms,
+  type BinFormInput,
   type ZoneFormValues,
   type BinFormValues,
 } from '../schemas/warehouseLayoutSchema';
@@ -119,11 +121,11 @@ export function BinForm({
     watch,
     handleSubmit,
     formState: { errors, isSubmitting },
-  } = useForm<BinFormValues>({
+  } = useForm<BinFormInput, unknown, BinFormValues>({
     resolver: zodResolver(binFormSchema),
     defaultValues: {
       code: bin?.code ?? '',
-      maxWeightG: bin?.maxWeightG ?? '100000',
+      maxWeightKg: bin ? binWeightInKilograms(bin.maxWeightG) : '100',
       maxVolumeM3: bin?.maxVolumeM3 ?? '1',
       isActive: bin?.isActive ?? true,
       mode: 'single',
@@ -207,10 +209,10 @@ export function BinForm({
         )}
         <Input
           isRequired
-          label={t('maxWeightG')}
-          inputMode="numeric"
-          {...register('maxWeightG')}
-          error={errors.maxWeightG ? t('invalid') : undefined}
+          label={t('maxWeightKg')}
+          inputMode="decimal"
+          {...register('maxWeightKg')}
+          error={errors.maxWeightKg ? t('invalidWeightKg') : undefined}
         />
         <Input
           label={t('maxVolumeM3')}
