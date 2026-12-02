@@ -1,6 +1,6 @@
-import { useEffect, useId, useRef, useState } from 'react';
+import { useEffect, useId, useMemo, useRef, useState } from 'react';
 
-import { Check, ChevronDown, Package } from 'lucide-react';
+import { Check, ChevronDown, Package, Search, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 import { Button } from '@/components/Common';
@@ -10,11 +10,15 @@ import type { ClaimSource } from '../api/claimsApi';
 interface ClaimSourceDropdownProps {
   sources: readonly ClaimSource[];
   selected: ClaimSource | undefined;
+  search: string;
   loading: boolean;
   disabled?: boolean;
   hasMore: boolean;
   loadingMore?: boolean;
   error?: string;
+  onSearchChange: (value: string) => void;
+  onSearchSubmit: () => void;
+  onClearSearch: () => void;
   onSelect: (source: ClaimSource) => void;
   onLoadMore: () => void;
 }
@@ -22,22 +26,48 @@ interface ClaimSourceDropdownProps {
 export function ClaimSourceDropdown({
   sources,
   selected,
+  search,
   loading,
   disabled = false,
   hasMore,
   loadingMore = false,
   error,
+  onSearchChange,
+  onSearchSubmit,
+  onClearSearch,
   onSelect,
   onLoadMore,
 }: ClaimSourceDropdownProps) {
   const t = useTranslations('Claims');
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const searchInputRef = useRef<HTMLInputElement>(null);
   const labelId = useId();
   const listboxId = useId();
 
+  const multiParcelOrders = useMemo(() => {
+    const sequencesByOrder = new Map<string, Set<number>>();
+    for (const item of sources) {
+      let set = sequencesByOrder.get(item.orderReference);
+      if (!set) {
+        set = new Set<number>();
+        sequencesByOrder.set(item.orderReference, set);
+      }
+      set.add(item.sequenceNo);
+    }
+    const multi = new Set<string>();
+    for (const [orderRef, sequences] of sequencesByOrder) {
+      if (sequences.size > 1) multi.add(orderRef);
+    }
+    return multi;
+  }, [sources]);
+
+  const showParcelBadge = (item: ClaimSource) =>
+    item.sequenceNo > 1 || multiParcelOrders.has(item.orderReference);
+
   useEffect(() => {
     if (!open) return;
+    searchInputRef.current?.focus();
     const onPointerDown = (event: MouseEvent) => {
       if (rootRef.current && !rootRef.current.contains(event.target as Node)) {
         setOpen(false);
@@ -72,7 +102,7 @@ export function ClaimSourceDropdown({
         aria-expanded={open}
         aria-controls={listboxId}
         aria-haspopup="listbox"
-        disabled={disabled || loading}
+        disabled={disabled}
         onClick={() => setOpen((prev) => !prev)}
         className={`flex w-full items-center justify-between gap-3 rounded-lg border px-3.5 py-2.5 text-left transition-colors focus:outline-none focus:ring-2 focus:ring-[var(--sc-primary)]/30 ${
           error
@@ -80,20 +110,20 @@ export function ClaimSourceDropdown({
             : open
               ? 'border-[var(--sc-primary)] bg-[var(--sc-bg-surface)]'
               : 'border-[var(--sc-border-default)] bg-[var(--sc-bg-surface)] hover:border-[var(--sc-text-secondary)]/50'
-        } ${disabled || loading ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
+        } ${disabled ? 'cursor-not-allowed opacity-60' : 'cursor-pointer'}`}
       >
         <div className="min-w-0 flex-1">
-          {loading ? (
-            <span className="text-sm text-[var(--sc-text-secondary)]">{t('loading')}</span>
-          ) : selected ? (
+          {selected ? (
             <div className="space-y-0.5">
               <div className="flex flex-wrap items-center gap-1.5">
                 <span className="font-mono text-sm font-semibold text-[var(--sc-text-primary)]">
                   {selected.orderReference}
                 </span>
-                <span className="rounded bg-[var(--sc-bg-secondary)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--sc-text-secondary)]">
-                  {t('parcelBadge', { no: selected.sequenceNo })}
-                </span>
+                {showParcelBadge(selected) && (
+                  <span className="rounded bg-[var(--sc-bg-secondary)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--sc-text-secondary)]">
+                    {t('parcelBadge', { no: selected.sequenceNo })}
+                  </span>
+                )}
                 {selected.sku && (
                   <span className="font-mono text-xs text-[var(--sc-text-secondary)]">
                     {selected.sku}
@@ -106,13 +136,15 @@ export function ClaimSourceDropdown({
                 </p>
               )}
             </div>
+          ) : loading && !open ? (
+            <span className="text-sm text-[var(--sc-text-secondary)]">{t('loading')}</span>
           ) : (
             <span className="text-sm text-[var(--sc-text-secondary)]">{t('chooseParcel')}</span>
           )}
         </div>
 
         <div className="flex shrink-0 items-center gap-2">
-          {selected && !loading && (
+          {selected && (
             <span className="rounded-full bg-[var(--sc-primary-lighter)] px-2 py-0.5 text-xs font-medium text-[var(--sc-primary-dark)] tabular-nums">
               {t('remainingShort', {
                 remaining: selected.remainingQty,
@@ -135,9 +167,47 @@ export function ClaimSourceDropdown({
           aria-labelledby={labelId}
           className="absolute left-0 right-0 z-30 mt-1 overflow-hidden rounded-xl border border-[var(--sc-border-default)] bg-[var(--sc-bg-surface)] shadow-lg"
         >
-          {sources.length === 0 ? (
-            <div className="flex items-center gap-2 px-4 py-5 text-sm text-[var(--sc-text-secondary)]">
-              <Package className="h-4 w-4 shrink-0 opacity-60" />
+          <div className="border-b border-[var(--sc-border-default)] bg-[var(--sc-bg-secondary)]/35 p-2">
+            <div className="relative flex items-center">
+              <Search className="pointer-events-none absolute left-3 h-4 w-4 text-[var(--sc-text-secondary)]" />
+              <input
+                ref={searchInputRef}
+                type="text"
+                value={search}
+                maxLength={100}
+                placeholder={t('searchParcelPlaceholder')}
+                onChange={(event) => onSearchChange(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') {
+                    event.preventDefault();
+                    onSearchSubmit();
+                  }
+                }}
+                className="w-full rounded-lg border border-[var(--sc-border-default)] bg-[var(--sc-bg-surface)] py-2 pl-9 pr-8 text-sm text-[var(--sc-text-primary)] placeholder:text-[var(--sc-text-secondary)] focus:border-[var(--sc-primary)] focus:outline-none focus:ring-2 focus:ring-[var(--sc-primary)]/20"
+              />
+              {search.length > 0 && (
+                <button
+                  type="button"
+                  aria-label={t('clearSearch')}
+                  onClick={() => {
+                    onClearSearch();
+                    searchInputRef.current?.focus();
+                  }}
+                  className="absolute right-2 rounded p-0.5 text-[var(--sc-text-secondary)] hover:bg-[var(--sc-bg-secondary)] hover:text-[var(--sc-text-primary)]"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
+            </div>
+          </div>
+
+          {loading ? (
+            <div className="px-4 py-6 text-center text-sm text-[var(--sc-text-secondary)]">
+              {t('loading')}
+            </div>
+          ) : sources.length === 0 ? (
+            <div className="flex items-start gap-2.5 px-4 py-5 text-sm text-[var(--sc-text-secondary)]">
+              <Package className="mt-0.5 h-4 w-4 shrink-0 opacity-60" />
               <span>{t('noSources')}</span>
             </div>
           ) : (
@@ -169,9 +239,11 @@ export function ClaimSourceDropdown({
                           <span className="font-mono text-sm font-semibold text-[var(--sc-text-primary)]">
                             {source.orderReference}
                           </span>
-                          <span className="rounded bg-[var(--sc-bg-secondary)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--sc-text-secondary)]">
-                            {t('parcelBadge', { no: source.sequenceNo })}
-                          </span>
+                          {showParcelBadge(source) && (
+                            <span className="rounded bg-[var(--sc-bg-secondary)] px-1.5 py-0.5 text-[11px] font-medium text-[var(--sc-text-secondary)]">
+                              {t('parcelBadge', { no: source.sequenceNo })}
+                            </span>
+                          )}
                           {source.sku && (
                             <span className="font-mono text-xs text-[var(--sc-text-secondary)]">
                               {source.sku}
@@ -209,7 +281,7 @@ export function ClaimSourceDropdown({
             </ul>
           )}
 
-          {hasMore && (
+          {hasMore && !loading && (
             <div className="border-t border-[var(--sc-border-default)] bg-[var(--sc-bg-secondary)]/40 p-2 text-center">
               <Button
                 type="button"
