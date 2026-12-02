@@ -24,6 +24,7 @@ import {
   payoutReviewOpen,
   payoutTransferFormSchema,
   isPayoutTransferInWindow,
+  ledgerEntryLabelKey,
   payoutApprovalOpen,
   shortReference,
   type PayoutLine,
@@ -447,8 +448,8 @@ export function PayoutStatementDetail({
                       <tr key={line.id}>
                         <td className="max-w-xs px-4 py-3">
                           <div className="font-medium text-[var(--sc-text-primary)]">
-                            {t.has(`entry.${line.entryType}`)
-                              ? t(`entry.${line.entryType}`)
+                            {t.has(ledgerEntryLabelKey(line))
+                              ? t(ledgerEntryLabelKey(line))
                               : line.entryType}
                           </div>
                           <p className="mb-0 mt-0.5 text-xs text-[var(--sc-text-secondary)]">
