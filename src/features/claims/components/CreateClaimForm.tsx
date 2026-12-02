@@ -13,6 +13,7 @@ import { notifyInvalidForm } from '@/lib/errorNotifications';
 import { createUuid } from '@/lib/uuid';
 import { ApiError } from '@/services/apiClient';
 
+import { ClaimSourceDropdown } from './ClaimSourceDropdown';
 import { getPendingClaim, retryClaimCommand, sendClaimCommand } from '../api/claimCommands';
 import { claimsApi, type ClaimScope, type ClaimSource } from '../api/claimsApi';
 import { soleClaimSource } from '../lib/claimSourceSelection';
@@ -44,6 +45,7 @@ export function CreateClaimForm({
     [searchVersion, setSearchVersion] = useState(0),
     [cursor, setCursor] = useState<string | null>(null),
     [loading, setLoading] = useState(true),
+    [loadingMore, setLoadingMore] = useState(false),
     [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
     [files, setFiles] = useState<File[]>([]),
@@ -63,7 +65,40 @@ export function CreateClaimForm({
   const selected = sources.find((s) => s.fulfillmentItemId === form.watch('fulfillmentItemId'));
   const soleSource = soleClaimSource(sources, cursor);
   const eligibleCount = sources.filter((s) => s.remainingQty > 0).length;
-  const sourceField = form.register('fulfillmentItemId');
+  const selectSource = (source: ClaimSource) => {
+    if (source.fulfillmentItemId !== form.getValues('fulfillmentItemId')) {
+      form.resetField('declaredCostVnd', { defaultValue: '' });
+      form.resetField('affectedQty', { defaultValue: 1 });
+    }
+    form.setValue('fulfillmentItemId', source.fulfillmentItemId, {
+      shouldValidate: true,
+      shouldDirty: true,
+    });
+  };
+  const loadMoreSources = () => {
+    const current = pageRequest.current;
+    if (!current || current.signal.aborted || !cursor || loadingMore) return;
+    setLoadingMore(true);
+    void claimsApi
+      .sources(scope, current.signal, filter, cursor)
+      .then((page) => {
+        if (!current.signal.aborted) {
+          setSources((old) => [
+            ...old,
+            ...page.items.filter(
+              (item) => !old.some((o) => o.fulfillmentItemId === item.fulfillmentItemId),
+            ),
+          ]);
+          setCursor(page.nextCursor);
+        }
+      })
+      .catch((e) => {
+        if (!current.signal.aborted) fail(e);
+      })
+      .finally(() => {
+        if (!current.signal.aborted) setLoadingMore(false);
+      });
+  };
   const searchSources = () => {
     form.resetField('fulfillmentItemId', { defaultValue: '' });
     form.resetField('declaredCostVnd', { defaultValue: '' });
@@ -71,6 +106,16 @@ export function CreateClaimForm({
     setLoading(true);
     setFilter(search.trim());
     setSearchVersion((n) => n + 1);
+  };
+  const clearSearch = () => {
+    setSearch('');
+    if (!filter && searchVersion === 0) return;
+    form.resetField('fulfillmentItemId', { defaultValue: '' });
+    form.resetField('declaredCostVnd', { defaultValue: '' });
+    form.resetField('affectedQty', { defaultValue: 1 });
+    setLoading(true);
+    setFilter('');
+    setSearchVersion(0);
   };
   const fail = (failure: unknown) => {
     const code =
@@ -201,6 +246,9 @@ export function CreateClaimForm({
       width="680px"
     >
       <div className="space-y-4">
+        <Alert variant="info" compact>
+          {t('scopeNotice')}
+        </Alert>
         {error && !pending && <Alert variant="error">{error}</Alert>}
         {pending && (
           <Alert variant="warning">
@@ -229,6 +277,11 @@ export function CreateClaimForm({
               <Button type="button" variant="secondary" onClick={searchSources}>
                 {t('search')}
               </Button>
+              {(search.trim().length > 0 || filter.length > 0) && (
+                <Button type="button" variant="ghost" onClick={clearSearch}>
+                  {t('clearSearch')}
+                </Button>
+              )}
             </div>
             {!loading && !error && !pending && searchVersion > 0 && (
               <p role="status" className="text-sm text-[var(--sc-text-secondary)]">
@@ -244,53 +297,17 @@ export function CreateClaimForm({
                 )}
               </p>
             )}
-            <Select
-              label={t('parcelItem')}
-              placeholder={loading ? t('loading') : t('chooseParcel')}
-              options={sources.map((s) => ({
-                value: s.fulfillmentItemId,
-                label: `${s.orderReference} · #${s.sequenceNo} · ${s.sku ?? s.productName ?? t('item')} · ${t('remaining', { qty: s.remainingQty })}`,
-                disabled: s.remainingQty === 0,
-              }))}
-              {...sourceField}
-              onChange={(event) => {
-                if (event.target.value !== form.getValues('fulfillmentItemId')) {
-                  form.resetField('declaredCostVnd', { defaultValue: '' });
-                  form.resetField('affectedQty', { defaultValue: 1 });
-                }
-                void sourceField.onChange(event);
-              }}
+            <ClaimSourceDropdown
+              sources={sources}
+              selected={selected}
+              loading={loading}
+              disabled={busy || Boolean(pending)}
+              hasMore={Boolean(cursor)}
+              loadingMore={loadingMore}
               error={form.formState.errors.fulfillmentItemId ? t('required') : undefined}
+              onSelect={selectSource}
+              onLoadMore={loadMoreSources}
             />
-            {cursor && (
-              <Button
-                type="button"
-                variant="ghost"
-                onClick={() => {
-                  const current = pageRequest.current;
-                  if (!current || current.signal.aborted) return;
-                  void claimsApi
-                    .sources(scope, current.signal, filter, cursor)
-                    .then((page) => {
-                      if (!current.signal.aborted) {
-                        setSources((old) => [
-                          ...old,
-                          ...page.items.filter(
-                            (item) =>
-                              !old.some((o) => o.fulfillmentItemId === item.fulfillmentItemId),
-                          ),
-                        ]);
-                        setCursor(page.nextCursor);
-                      }
-                    })
-                    .catch((e) => {
-                      if (!current.signal.aborted) fail(e);
-                    });
-                }}
-              >
-                {t('loadMore')}
-              </Button>
-            )}
             {!loading && !error && searchVersion === 0 && sources.length === 0 && (
               <p className="text-sm text-[var(--sc-text-secondary)]">{t('noSources')}</p>
             )}
@@ -315,11 +332,19 @@ export function CreateClaimForm({
                 error={form.formState.errors?.incidentType?.message}
               />
             </div>
-            {selected?.declaredCostVnd !== null && selected ? (
+            {!selected ? (
+              <Input
+                key="unselected-cost"
+                label={t('declaredCost')}
+                value=""
+                disabled
+                helperText={t('selectParcelFirst')}
+              />
+            ) : selected.declaredCostVnd !== null ? (
               <Input
                 key="snapshot-cost"
                 label={t('declaredCost')}
-                value={selected.declaredCostVnd ?? ''}
+                value={selected.declaredCostVnd}
                 readOnly
                 helperText={t('source.ORDER_SNAPSHOT')}
               />
