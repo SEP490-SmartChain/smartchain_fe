@@ -165,7 +165,7 @@ export function QuickFreightLookupModal({
       row.qty >= 1 ? [{ product: row.product, qty: row.qty }] : [],
     );
     const summary = summarizeSkuLinesForParcel(lines);
-    if (summary.totalWeightG > 0) setWeightG(String(Math.min(1_000_000, summary.totalWeightG)));
+    if (summary.totalWeightG > 0) setWeightG(String(summary.totalWeightG));
     if (summary.totalItemCount > 0) setItemCount(String(summary.totalItemCount));
     if (summary.parcel) {
       setLengthCm(String(summary.parcel.lengthCm));
