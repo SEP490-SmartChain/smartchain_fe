@@ -112,3 +112,64 @@ test('API preserves the exact request reference across retries and rejects unexp
     client.post = original;
   }
 });
+test('withdrawalOptionsSchema accepts suggestedAddress object, null, or omitted and rejects extra fields', () => {
+  const baseOptions = {
+    address: null,
+    items: [],
+    nextCursor: null,
+  };
+  assert.equal(api.withdrawalOptionsSchema.safeParse(baseOptions).success, true);
+  assert.equal(
+    api.withdrawalOptionsSchema.safeParse({ ...baseOptions, suggestedAddress: null }).success,
+    true,
+  );
+  const validSuggested = {
+    recipientName: 'Shop Owner',
+    recipientPhone: '0901234567',
+    address: '12 Lê Lợi',
+    provinceCode: '79',
+    wardCode: '26734',
+  };
+  assert.equal(
+    api.withdrawalOptionsSchema.safeParse({ ...baseOptions, suggestedAddress: validSuggested })
+      .success,
+    true,
+  );
+  assert.equal(
+    api.withdrawalOptionsSchema.safeParse({
+      ...baseOptions,
+      suggestedAddress: { ...validSuggested, unexpected: true },
+    }).success,
+    false,
+  );
+});
+test('P2-6: withdrawalApi.options requests includeSuggestedAddress only on initial page and omits it on cursor pages', async () => {
+  const original = client.get;
+  const calls = [];
+  client.get = async (path, config) => {
+    calls.push({ path, params: config?.params });
+    return {
+      data: {
+        address: null,
+        items: [],
+        nextCursor: null,
+      },
+    };
+  };
+  try {
+    await api.withdrawalApi.options();
+    await api.withdrawalApi.options(undefined, `${id}_${id}_${id}`);
+    assert.deepEqual(calls, [
+      {
+        path: '/v1/orders/withdrawals/options',
+        params: { includeSuggestedAddress: 'true' },
+      },
+      {
+        path: '/v1/orders/withdrawals/options',
+        params: { cursor: `${id}_${id}_${id}` },
+      },
+    ]);
+  } finally {
+    client.get = original;
+  }
+});

@@ -61,6 +61,10 @@ const options = z
           trackingNumber: z.string().nullable(),
           carrierAccountId: z.uuid().nullable(),
           fulfillmentOrderId: z.uuid(),
+          carrierName: z.string().nullable().optional(),
+          accountEnvironment: z.enum(['PRODUCTION', 'SANDBOX']).nullable().optional(),
+          orderCode: z.string().nullable().optional(),
+          sequenceNo: z.number().int().positive().nullable().optional(),
         })
         .strict(),
     ),
@@ -71,6 +75,7 @@ const options = z
           manifestCode: z.string(),
           status: z.string(),
           parcelCount: z.number().int(),
+          hasOtherSellerParcels: z.boolean().optional(),
           carrierAccountId: z.uuid(),
           carrierAckRef: z.string().nullable(),
           signedAt: z.string().nullable(),
@@ -131,18 +136,18 @@ export const manifestCommandSchema = z
 export type ManifestCommand = z.infer<typeof manifestCommandSchema>;
 const base = '/v1/warehouse/fulfillment';
 export const packingApi = {
-  async list(warehouseId: string, signal?: AbortSignal, cursor?: string) {
+  async list(warehouseId: string, signal?: AbortSignal, cursor?: string, sellerId?: string) {
     const { data } = await apiClient.get<ApiResponse<unknown>>(`${base}/parcels`, {
-      params: { warehouseId, ...(cursor ? { cursor } : {}) },
+      params: { warehouseId, ...(cursor ? { cursor } : {}), ...(sellerId ? { sellerId } : {}) },
       signal,
       silent: true,
     });
     return list.parse(data);
   },
-  async detail(warehouseId: string, id: string, signal?: AbortSignal) {
+  async detail(warehouseId: string, id: string, signal?: AbortSignal, sellerId?: string) {
     z.uuid().parse(id);
     const { data } = await apiClient.get<ApiResponse<unknown>>(`${base}/parcels/${id}`, {
-      params: { warehouseId },
+      params: { warehouseId, ...(sellerId ? { sellerId } : {}) },
       signal,
       silent: true,
     });
@@ -163,12 +168,15 @@ export const packingApi = {
     signal?: AbortSignal,
     shipmentCursor?: string,
     manifestCursor?: string,
+    sellerId?: string,
   ) {
     const { data } = await apiClient.get<ApiResponse<unknown>>(`${base}/handover`, {
       params: {
         warehouseId,
+        displayContract: '2',
         ...(shipmentCursor ? { shipmentCursor } : {}),
         ...(manifestCursor ? { manifestCursor } : {}),
+        ...(sellerId ? { sellerId } : {}),
       },
       signal,
       silent: true,
@@ -179,12 +187,13 @@ export const packingApi = {
     warehouseId: string,
     input: { operationId: string; shipmentIds: string[] },
     signal?: AbortSignal,
+    sellerId?: string,
   ) {
-    const { data } = await apiClient.post<ApiResponse<unknown>>(
-      `${base}/manifests?warehouseId=${encodeURIComponent(warehouseId)}`,
-      input,
-      { signal, silent: true },
-    );
+    const { data } = await apiClient.post<ApiResponse<unknown>>(`${base}/manifests`, input, {
+      params: { warehouseId, ...(sellerId ? { sellerId } : {}) },
+      signal,
+      silent: true,
+    });
     return operation.parse(data);
   },
   async sign(
@@ -198,11 +207,12 @@ export const packingApi = {
       evidenceKey: string;
     },
     signal?: AbortSignal,
+    sellerId?: string,
   ) {
     const { data } = await apiClient.post<ApiResponse<unknown>>(
-      `${base}/manifests/${id}/sign?warehouseId=${encodeURIComponent(warehouseId)}`,
+      `${base}/manifests/${id}/sign`,
       input,
-      { signal, silent: true },
+      { params: { warehouseId, ...(sellerId ? { sellerId } : {}) }, signal, silent: true },
     );
     return operation.parse(data);
   },
@@ -211,17 +221,18 @@ export const packingApi = {
     id: string,
     input: { operationId: string; shipmentId: string },
     signal?: AbortSignal,
+    sellerId?: string,
   ) {
     const { data } = await apiClient.post<ApiResponse<unknown>>(
       `${base}/manifests/${id}/remove-parcel`,
       input,
-      { params: { warehouseId }, signal, silent: true },
+      { params: { warehouseId, ...(sellerId ? { sellerId } : {}) }, signal, silent: true },
     );
     return operation.parse(data);
   },
-  async putbacks(warehouseId: string, signal?: AbortSignal, cursor?: string) {
+  async putbacks(warehouseId: string, signal?: AbortSignal, cursor?: string, sellerId?: string) {
     const { data } = await apiClient.get<ApiResponse<unknown>>('/v1/warehouse/putbacks', {
-      params: { warehouseId, ...(cursor ? { cursor } : {}) },
+      params: { warehouseId, ...(cursor ? { cursor } : {}), ...(sellerId ? { sellerId } : {}) },
       signal,
       silent: true,
     });

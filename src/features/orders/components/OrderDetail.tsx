@@ -1,24 +1,26 @@
 import { useState } from 'react';
 
+import { ChevronDown, Clock, Package, Warehouse } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 
 import { Alert, Tabs } from '@/components/Common';
 
+import { OrderPaymentSummary } from './OrderPaymentSummary';
+import { orderHistoryReasonKey, orderReasonKey } from '../lib/orderFeedback';
+import { formatOrderDate, formatOrderMoney } from '../lib/orderPresentation';
 import {
   OrderDetailFreightSection,
   OrderLifecycleBadge,
   WaybillTrackingChip,
 } from '../seller-freight/order-selection';
-import type { SellerOrderDetail } from '../api/ordersApi';
-import { orderHistoryReasonKey, orderReasonKey } from '../lib/orderFeedback';
-import { formatOrderDate, formatOrderMoney } from '../lib/orderPresentation';
-import type { OrderFreightRow } from '../seller-freight/shared';
 
-import { OrderPaymentSummary } from './OrderPaymentSummary';
+import type { SellerOrderDetail } from '../api/ordersApi';
+import type { OrderFreightRow } from '../seller-freight/shared';
 
 export function OrderDetail({
   order,
   freightRow,
+  dispatchEstimateAmountVnd,
   freightLoading = false,
   canQuoteFreight = false,
   onLookupFreight,
@@ -27,6 +29,7 @@ export function OrderDetail({
 }: {
   order: SellerOrderDetail;
   freightRow?: OrderFreightRow;
+  dispatchEstimateAmountVnd?: string;
   freightLoading?: boolean;
   canQuoteFreight?: boolean;
   onLookupFreight?: () => void;
@@ -38,6 +41,10 @@ export function OrderDetail({
   const [detailTab, setDetailTab] = useState('overview');
   const status = (value: string) =>
     t.has(`statuses.${value}`) ? t(`statuses.${value}`) : t('processing');
+  const shipmentStatus = (value: string, direction: string) =>
+    direction === 'RETURN' && t.has(`returnStatuses.${value}`)
+      ? t(`returnStatuses.${value}`)
+      : status(value);
   const owner = order.codAmount !== undefined;
   const allocationCost = order.fulfillmentOrders.find(
     (child) => child.allocationCost,
@@ -237,12 +244,13 @@ export function OrderDetail({
               ) : (
                 <OrderPaymentSummary payment={order} isSnapshot />
               )}
-              {(freightRow || onLookupFreight) && (
+              {(freightRow || dispatchEstimateAmountVnd !== undefined || onLookupFreight) && (
                 <div className="min-w-0 sm:col-span-2">
                   <OrderDetailFreightSection
                     row={freightRow}
+                    dispatchEstimateAmountVnd={dispatchEstimateAmountVnd}
                     loading={freightLoading}
-                    canQuote={canQuoteFreight}
+                    canQuote={canQuoteFreight && order.dispatchReviewState !== 'AWAITING_INITIAL'}
                     onLookupOrder={() => onLookupFreight?.()}
                   />
                 </div>
@@ -425,61 +433,101 @@ export function OrderDetail({
               {order.fulfillmentOrders.map((child) => (
                 <article
                   key={child.id}
-                  className="rounded-lg border border-[var(--sc-border-default)] p-4"
+                  className="rounded-xl border border-[var(--sc-border-default)] bg-[var(--sc-bg-surface)] p-4"
                 >
-                  <div className="flex flex-wrap items-center justify-between gap-2">
-                    <h5 className="text-sm font-semibold">
-                      {t('deliveryNumber', { number: child.sequenceNo })}
-                    </h5>
+                  <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--sc-border-default)] pb-3">
+                    <div className="min-w-0 space-y-1">
+                      <h5 className="text-sm font-semibold text-[var(--sc-text-primary)]">
+                        {t('deliveryNumber', { number: child.sequenceNo })}
+                      </h5>
+                      <p className="flex items-center gap-1.5 break-words text-xs text-[var(--sc-text-secondary)]">
+                        <Warehouse size={13} aria-hidden="true" className="shrink-0" />
+                        <span>
+                          {t('warehouse')}:{' '}
+                          <span className="font-medium text-[var(--sc-text-primary)]">
+                            {child.warehouseName ?? t('warehouse_pending')}
+                          </span>
+                        </span>
+                      </p>
+                    </div>
                     <OrderLifecycleBadge status={child.status} label={status(child.status)} />
                   </div>
-                  <p className="mt-2 break-words text-sm">
-                    {t('warehouse')}: {child.warehouseName ?? t('warehouse_pending')}
-                  </p>
                   {child.shipments.length ? (
-                    child.shipments.map((shipment) => (
-                      <div key={shipment.id} className="mt-2 break-words text-sm">
-                        <div className="flex min-w-0 flex-wrap items-center gap-2">
-                          <span className="text-[var(--sc-text-secondary)]">
-                            {t(
-                              shipment.direction === 'RETURN' ? 'returnTracking' : 'trackingLabel',
-                            )}
-                            :
-                          </span>
-                          {shipment.trackingNumber ? (
-                            <WaybillTrackingChip trackingNumber={shipment.trackingNumber} />
-                          ) : (
-                            <span>{t('tracking_pending')}</span>
+                    <div className="mt-3 space-y-2.5">
+                      {child.shipments.map((shipment) => (
+                        <div
+                          key={shipment.id}
+                          className={`rounded-lg border p-3 text-sm ${
+                            shipment.direction === 'RETURN'
+                              ? 'border-[var(--sc-warning-border)]/70 bg-[var(--sc-warning-bg)]/20'
+                              : 'border-[var(--sc-border-default)] bg-[var(--sc-bg-secondary)]/35'
+                          }`}
+                        >
+                          <div className="flex flex-wrap items-center justify-between gap-2">
+                            <div className="flex min-w-0 flex-wrap items-center gap-2">
+                              <span className="text-xs font-medium text-[var(--sc-text-secondary)]">
+                                {t(
+                                  shipment.direction === 'RETURN'
+                                    ? 'returnTracking'
+                                    : 'trackingLabel',
+                                )}
+                              </span>
+                              {shipment.trackingNumber ? (
+                                <WaybillTrackingChip trackingNumber={shipment.trackingNumber} />
+                              ) : (
+                                <span className="text-xs text-[var(--sc-text-secondary)]">
+                                  {t('tracking_pending')}
+                                </span>
+                              )}
+                            </div>
+                            <div className="flex flex-wrap items-center gap-1.5">
+                              <OrderLifecycleBadge
+                                status={shipment.status}
+                                label={shipmentStatus(shipment.status, shipment.direction)}
+                              />
+                              {!shipment.active && (
+                                <span className="inline-flex items-center rounded-md border border-[var(--sc-border-default)] bg-[var(--sc-bg-surface)] px-2 py-0.5 text-xs font-medium text-[var(--sc-text-secondary)]">
+                                  {t('inactiveShipment')}
+                                </span>
+                              )}
+                            </div>
+                          </div>
+                          {['UNKNOWN', 'CANCEL_UNKNOWN', 'FAILED', 'CANCEL_REQUESTED'].includes(
+                            shipment.bookingState,
+                          ) && (
+                            <p className="mt-2 text-xs font-medium text-[var(--sc-warning-dark)]">
+                              {t.has(`bookingStates.${shipment.bookingState}`)
+                                ? t(`bookingStates.${shipment.bookingState}`)
+                                : t('processing')}
+                            </p>
                           )}
-                          <span>· {status(shipment.status)}</span>
-                          {!shipment.active && <span>· {t('inactiveShipment')}</span>}
+                          {shipment.latestEvent && (
+                            <p className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-[var(--sc-text-secondary)]">
+                              <Clock size={12} aria-hidden="true" className="shrink-0" />
+                              <span>{t('lastCarrierUpdate')}:</span>
+                              <span className="font-medium text-[var(--sc-text-primary)]">
+                                {shipmentStatus(
+                                  shipment.latestEvent.standardStatus,
+                                  shipment.direction,
+                                )}
+                              </span>
+                              <span aria-hidden="true">·</span>
+                              <time
+                                dateTime={shipment.latestEvent.eventTime}
+                                className="tabular-nums"
+                              >
+                                {formatOrderDate(shipment.latestEvent.eventTime, locale)}
+                              </time>
+                              {!shipment.latestEvent.isApplied && (
+                                <span>· {t('trackingRecordedOnly')}</span>
+                              )}
+                            </p>
+                          )}
                         </div>
-                        {['UNKNOWN', 'CANCEL_UNKNOWN', 'FAILED', 'CANCEL_REQUESTED'].includes(
-                          shipment.bookingState,
-                        ) && (
-                          <span className="mt-1 block text-[var(--sc-warning-dark)]">
-                            {t.has(`bookingStates.${shipment.bookingState}`)
-                              ? t(`bookingStates.${shipment.bookingState}`)
-                              : t('processing')}
-                          </span>
-                        )}
-                        {shipment.latestEvent && (
-                          <span className="mt-1 block text-[var(--sc-text-secondary)]">
-                            {t('lastCarrierUpdate')}:{' '}
-                            {t.has(`statuses.${shipment.latestEvent.standardStatus}`)
-                              ? t(`statuses.${shipment.latestEvent.standardStatus}`)
-                              : t('processing')}{' '}
-                            ·{' '}
-                            <time dateTime={shipment.latestEvent.eventTime}>
-                              {formatOrderDate(shipment.latestEvent.eventTime, locale)}
-                            </time>
-                            {!shipment.latestEvent.isApplied && ` · ${t('trackingRecordedOnly')}`}
-                          </span>
-                        )}
-                      </div>
-                    ))
+                      ))}
+                    </div>
                   ) : (
-                    <p className="mt-2 text-sm text-[var(--sc-text-secondary)]">
+                    <p className="mt-3 text-sm text-[var(--sc-text-secondary)]">
                       {t('tracking_pending')}
                     </p>
                   )}
@@ -525,78 +573,144 @@ export function OrderDetail({
                       )}
                     </dl>
                   )}
-                  <details className="mt-3 text-sm">
-                    <summary className="rounded font-medium focus-visible:outline-2 focus-visible:outline-[var(--sc-primary)]">
-                      {t('deliveryDetails')}
+                  <details className="group mt-3 overflow-hidden rounded-lg border border-[var(--sc-border-default)] bg-[var(--sc-bg-secondary)]/25 text-sm">
+                    <summary className="flex list-none items-center justify-between gap-2 px-3 py-2.5 text-sm font-medium text-[var(--sc-text-primary)] transition-colors hover:bg-[var(--sc-bg-secondary)]/60 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--sc-primary)] [&::-webkit-details-marker]:hidden">
+                      <span>{t('deliveryDetails')}</span>
+                      <ChevronDown
+                        size={16}
+                        aria-hidden="true"
+                        className="shrink-0 text-[var(--sc-text-secondary)] transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
+                      />
                     </summary>
-                    {order.excelShipPolicy?.mode !== 'CUSTOMER_CARRIER_QUOTE' &&
-                      child.codAmount !== undefined && (
-                        <p className="mt-3">
-                          {t('childCod')}: {formatOrderMoney(child.codAmount)}
-                        </p>
-                      )}
-                    <ul className="mt-2 space-y-1">
-                      {child.items.map((item) => (
-                        <li key={item.productId} className="break-words">
-                          {item.productName ?? item.sku ?? t('product_unavailable')} × {item.qty}
-                          {item.productName && item.sku && (
-                            <span className="block break-all text-xs text-[var(--sc-text-secondary)]">
-                              {item.sku}
+                    <div className="space-y-3 border-t border-[var(--sc-border-default)] p-3">
+                      {order.excelShipPolicy?.mode !== 'CUSTOMER_CARRIER_QUOTE' &&
+                        child.codAmount !== undefined && (
+                          <div className="flex items-baseline justify-between gap-3 rounded-lg border border-[var(--sc-border-default)] bg-[var(--sc-bg-surface)] px-3 py-2 text-xs">
+                            <span className="text-[var(--sc-text-secondary)]">{t('childCod')}</span>
+                            <span className="font-semibold tabular-nums text-[var(--sc-text-primary)]">
+                              {formatOrderMoney(child.codAmount)}
                             </span>
-                          )}
-                        </li>
-                      ))}
-                    </ul>
-                    <p className="mt-3 font-medium">{t('parcels')}</p>
-                    {!child.parcels.length && <p>{t('packing_pending')}</p>}
-                    {child.parcels.map((parcel, index) => (
-                      <p key={parcel.id}>
-                        {t('parcel_number', { number: index + 1 })} ·{' '}
-                        {parcel.actualWeightG === null
-                          ? t('weight_pending')
-                          : `${parcel.actualWeightG} g`}
-                      </p>
-                    ))}
+                          </div>
+                        )}
+                      {child.items.length > 0 && (
+                        <ul className="divide-y divide-[var(--sc-border-default)] overflow-hidden rounded-lg border border-[var(--sc-border-default)] bg-[var(--sc-bg-surface)]">
+                          {child.items.map((item) => (
+                            <li
+                              key={item.productId}
+                              className="flex items-start justify-between gap-3 px-3 py-2 text-sm"
+                            >
+                              <div className="min-w-0">
+                                <p className="break-words font-medium text-[var(--sc-text-primary)]">
+                                  {item.productName ?? item.sku ?? t('product_unavailable')}
+                                </p>
+                                {item.productName && item.sku && (
+                                  <p className="mt-0.5 break-all font-mono text-xs text-[var(--sc-text-secondary)]">
+                                    {item.sku}
+                                  </p>
+                                )}
+                              </div>
+                              <span className="shrink-0 rounded-md bg-[var(--sc-bg-secondary)] px-2 py-0.5 text-xs font-semibold tabular-nums text-[var(--sc-text-secondary)]">
+                                × {item.qty}
+                              </span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                      <div className="space-y-1.5">
+                        <p className="flex items-center gap-1.5 text-xs font-medium text-[var(--sc-text-secondary)]">
+                          <Package size={13} aria-hidden="true" className="shrink-0" />
+                          <span>{t('parcels')}</span>
+                        </p>
+                        {!child.parcels.length ? (
+                          <p className="text-xs text-[var(--sc-text-secondary)]">
+                            {t('packing_pending')}
+                          </p>
+                        ) : (
+                          <div className="flex flex-wrap gap-2">
+                            {child.parcels.map((parcel, index) => (
+                              <span
+                                key={parcel.id}
+                                className="inline-flex items-center gap-1.5 rounded-md border border-[var(--sc-border-default)] bg-[var(--sc-bg-surface)] px-2.5 py-1 text-xs font-medium tabular-nums text-[var(--sc-text-primary)]"
+                              >
+                                {t('parcel_number', { number: index + 1 })}
+                                <span aria-hidden="true" className="text-[var(--sc-text-tertiary)]">
+                                  ·
+                                </span>
+                                <span className="text-[var(--sc-text-secondary)]">
+                                  {parcel.actualWeightG === null
+                                    ? t('weight_pending')
+                                    : `${parcel.actualWeightG} g`}
+                                </span>
+                              </span>
+                            ))}
+                          </div>
+                        )}
+                      </div>
+                    </div>
                   </details>
                 </article>
               ))}
             </div>
           </section>
-          <details className="rounded-lg border border-[var(--sc-border-default)] p-4">
-            <summary className="rounded text-sm font-semibold focus-visible:outline-2 focus-visible:outline-[var(--sc-primary)]">
-              {t('history')} ({history.length})
+          <details className="group overflow-hidden rounded-xl border border-[var(--sc-border-default)] bg-[var(--sc-bg-surface)]">
+            <summary className="flex list-none items-center justify-between gap-2 px-4 py-3 text-sm font-semibold text-[var(--sc-text-primary)] transition-colors hover:bg-[var(--sc-bg-secondary)]/50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--sc-primary)] [&::-webkit-details-marker]:hidden">
+              <span className="flex items-center gap-2">
+                <span>{t('history')}</span>
+                <span className="inline-flex items-center rounded-full bg-[var(--sc-bg-secondary)] px-2 py-0.5 text-xs font-medium tabular-nums text-[var(--sc-text-secondary)]">
+                  {history.length}
+                </span>
+              </span>
+              <ChevronDown
+                size={16}
+                aria-hidden="true"
+                className="shrink-0 text-[var(--sc-text-secondary)] transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
+              />
             </summary>
-            <ol className="mt-4 space-y-3">
-              {history.map((entry) => {
-                const reasonKey = orderHistoryReasonKey(entry.reason);
-                const isSavedCorrection =
-                  entry.reason === 'CORRECTION' &&
-                  entry.fromStatus === 'FAILED' &&
-                  entry.toStatus === 'FAILED';
-                return (
-                  <li
-                    key={`${entry.changedAt}-${entry.fromStatus}-${entry.toStatus}-${entry.reason}`}
-                    className="border-l-2 border-[var(--sc-primary)] pl-3 text-sm"
-                  >
-                    <time
-                      dateTime={entry.changedAt}
-                      className="text-xs text-[var(--sc-text-secondary)]"
+            <div className="border-t border-[var(--sc-border-default)] px-4 py-4">
+              <ol className="relative ml-1.5 space-y-4 border-l border-[var(--sc-border-default)] pl-5">
+                {history.map((entry, index) => {
+                  const reasonKey = orderHistoryReasonKey(entry.reason);
+                  const isSavedCorrection =
+                    entry.reason === 'CORRECTION' &&
+                    entry.fromStatus === 'FAILED' &&
+                    entry.toStatus === 'FAILED';
+                  return (
+                    <li
+                      key={`${entry.changedAt}-${entry.fromStatus}-${entry.toStatus}-${entry.reason}`}
+                      className="relative text-sm"
                     >
-                      {formatOrderDate(entry.changedAt, locale)}
-                    </time>
-                    <p>
-                      {isSavedCorrection
-                        ? t('history_correction_saved')
-                        : `${entry.fromStatus ? `${status(entry.fromStatus)} → ` : ''}${status(entry.toStatus)}`}
-                    </p>
-                    {reasonKey && (
-                      <p className="mt-1 text-[var(--sc-text-secondary)]">{t(reasonKey)}</p>
-                    )}
-                  </li>
-                );
-              })}
-            </ol>
-            {!history.length && <p className="mt-3 text-sm">{t('history_empty')}</p>}
+                      <span
+                        aria-hidden="true"
+                        className={`absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-[var(--sc-primary)] ${
+                          index === 0 ? 'bg-[var(--sc-primary)]' : 'bg-[var(--sc-bg-surface)]'
+                        }`}
+                      />
+                      <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
+                        <p className="font-medium text-[var(--sc-text-primary)]">
+                          {isSavedCorrection
+                            ? t('history_correction_saved')
+                            : `${entry.fromStatus ? `${status(entry.fromStatus)} → ` : ''}${status(entry.toStatus)}`}
+                        </p>
+                        <time
+                          dateTime={entry.changedAt}
+                          className="text-xs tabular-nums text-[var(--sc-text-secondary)]"
+                        >
+                          {formatOrderDate(entry.changedAt, locale)}
+                        </time>
+                      </div>
+                      {reasonKey && (
+                        <p className="mt-1 text-xs leading-relaxed text-[var(--sc-text-secondary)]">
+                          {t(reasonKey)}
+                        </p>
+                      )}
+                    </li>
+                  );
+                })}
+              </ol>
+              {!history.length && (
+                <p className="text-sm text-[var(--sc-text-secondary)]">{t('history_empty')}</p>
+              )}
+            </div>
           </details>
           {latest && history.length > 1 && (
             <p className="text-xs text-[var(--sc-text-secondary)]">

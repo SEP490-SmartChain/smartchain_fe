@@ -31,7 +31,7 @@ const valid = {
 };
 const bin = {
   code: 'A-01',
-  maxWeightG: '1',
+  maxWeightKg: '0.001',
   maxVolumeM3: '0.000001',
   isActive: true,
   mode: 'bulk',
@@ -255,7 +255,7 @@ test('FE-17.02 UTC0017: ' + 'Contact email is malformed.', async () => {
   }
 });
 test('FE-18.02 UTC0014: ' + 'Weight uses a leading zero (01).', async () => {
-  assert.equal(layout.binFormSchema.safeParse({ ...bin, ...{ maxWeightG: '01' } }).success, false);
+  assert.equal(layout.binFormSchema.safeParse({ ...bin, maxWeightKg: '01' }).success, false);
 });
 test('FE-18.02 UTC0015: ' + 'Volume uses exponential notation (1e2).', async () => {
   assert.equal(

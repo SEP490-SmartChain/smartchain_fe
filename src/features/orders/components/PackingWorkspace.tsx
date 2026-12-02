@@ -30,35 +30,64 @@ import { pickingApi } from '../api/pickingApi';
 import { isRejectedOperation } from '../lib/fulfillmentRetry';
 import { packingFormSchema } from '../schemas/packingSchema';
 
+import type {
+  OutboundSeller,
+  OutboundWarehouse,
+  OutboundWarehouseScope,
+} from '../types/outboundWarehouse.types';
 import type { z } from 'zod';
 
-export function PackingWorkspace() {
+export function PackingWorkspace({ scope }: { scope?: OutboundWarehouseScope } = {}) {
   const revision = useAuthStore((s) => s.revision),
     user = useAuthStore((s) => s.user);
   const [syncRevision, setSyncRevision] = useState(0);
   useRealtimeSync(['outbound.packing', 'outbound.orders'], () => {
     setSyncRevision((n) => n + 1);
   });
-  return <PackingSession key={`${user?.userId}:${revision}`} syncRevision={syncRevision} />;
+  return (
+    <PackingSession
+      key={`${user?.userId}:${revision}`}
+      scopedWarehouse={scope?.warehouse}
+      scopedSeller={scope?.seller}
+      onNavigationLockChange={scope?.onNavigationLockChange}
+      syncRevision={syncRevision}
+    />
+  );
 }
-function PackingSession({ syncRevision = 0 }: { syncRevision?: number } = {}) {
+function PackingSession({
+  scopedWarehouse,
+  scopedSeller,
+  onNavigationLockChange,
+  syncRevision = 0,
+}: {
+  scopedWarehouse?: OutboundWarehouse;
+  scopedSeller?: OutboundSeller;
+  onNavigationLockChange?: (locked: boolean) => void;
+  syncRevision?: number;
+} = {}) {
   const actorId = useAuthStore((s) => s.user?.userId) ?? '';
   const t = useTranslations('Packing'),
     { can } = useAccess();
   const [warehouses, setWarehouses] = useState<{ id: string; name: string; code: string }[]>([]),
-    [warehouse, setWarehouse] = useState(''),
+    [localWarehouse, setWarehouse] = useState(''),
     [queue, setQueue] = useState<PackingQueue>({ items: [], nextCursor: null }),
     [detail, setDetail] = useState<PackingDetail | null>(null),
     [error, setError] = useState(''),
     [loading, setLoading] = useState(true),
     [pendingRecovery, setPendingRecovery] = useState<PackCommand | null>(null),
     [refresh, setRefresh] = useState(0);
+  const warehouse = scopedWarehouse?.id ?? localWarehouse;
+  const sellerId = scopedSeller?.id;
   const abort = useRef(new AbortController());
   // The server-confirmed parcel ID is unique across sellers; order codes are seller-scoped.
   const [searchParams, setSearchParams] = useSearchParams();
   const handoffFulfillment = searchParams.get('fulfillment');
   const handoffWarehouse = searchParams.get('warehouse');
   useEffect(() => {
+    if (scopedWarehouse) {
+      setLoading(false);
+      return;
+    }
     const c = new AbortController();
     abort.current = c;
     void pickingApi
@@ -78,7 +107,7 @@ function PackingSession({ syncRevision = 0 }: { syncRevision?: number } = {}) {
         if (!c.signal.aborted) setLoading(false);
       });
     return () => c.abort();
-  }, [handoffWarehouse, t]);
+  }, [handoffWarehouse, scopedWarehouse, t]);
   useEffect(() => {
     const c = new AbortController();
     setDetail(null);
@@ -87,7 +116,7 @@ function PackingSession({ syncRevision = 0 }: { syncRevision?: number } = {}) {
       setLoading(true);
       setError('');
       void packingApi
-        .list(warehouse, c.signal)
+        .list(warehouse, c.signal, undefined, sellerId)
         .then((q) => {
           if (!c.signal.aborted) setQueue(q);
         })
@@ -99,18 +128,18 @@ function PackingSession({ syncRevision = 0 }: { syncRevision?: number } = {}) {
         });
     }
     return () => c.abort();
-  }, [warehouse, refresh, t]);
+  }, [warehouse, sellerId, refresh, t]);
   useEffect(() => {
     if (!warehouse || syncRevision === 0) return;
     const c = new AbortController();
     void packingApi
-      .list(warehouse, c.signal)
+      .list(warehouse, c.signal, undefined, sellerId)
       .then((q) => {
         if (!c.signal.aborted) setQueue(q);
       })
       .catch(() => undefined);
     return () => c.abort();
-  }, [warehouse, syncRevision]);
+  }, [warehouse, sellerId, syncRevision]);
   useEffect(() => {
     setPendingRecovery(null);
     if (!actorId || !warehouse || !detail) return;
@@ -121,6 +150,7 @@ function PackingSession({ syncRevision = 0 }: { syncRevision?: number } = {}) {
       ),
     );
   }, [actorId, warehouse, detail?.id]);
+  useEffect(() => () => onNavigationLockChange?.(false), [onNavigationLockChange]);
   const request = useRef<AbortController | null>(null);
   useEffect(() => () => request.current?.abort(), []);
   async function open(id: string) {
@@ -131,7 +161,7 @@ function PackingSession({ syncRevision = 0 }: { syncRevision?: number } = {}) {
     setError('');
     setDetail(null);
     try {
-      const d = await packingApi.detail(warehouse, id, c.signal);
+      const d = await packingApi.detail(warehouse, id, c.signal, sellerId);
       if (!c.signal.aborted) setDetail(d);
     } catch {
       if (!c.signal.aborted) setError(t('loadError'));
@@ -148,7 +178,7 @@ function PackingSession({ syncRevision = 0 }: { syncRevision?: number } = {}) {
     setError('');
     setDetail(null);
     void packingApi
-      .detail(warehouse, handoffFulfillment, c.signal)
+      .detail(warehouse, handoffFulfillment, c.signal, sellerId)
       .then((d) => {
         if (!c.signal.aborted) {
           setDetail(d);
@@ -158,6 +188,7 @@ function PackingSession({ syncRevision = 0 }: { syncRevision?: number } = {}) {
               const next = new URLSearchParams(previous);
               next.delete('fulfillment');
               next.delete('warehouse');
+              next.delete('seller');
               return next;
             },
             { replace: true },
@@ -171,24 +202,35 @@ function PackingSession({ syncRevision = 0 }: { syncRevision?: number } = {}) {
         }
       });
     return () => c.abort();
-  }, [handoffFulfillment, handoffWarehouse, warehouse, refresh, setSearchParams, t]);
+  }, [handoffFulfillment, handoffWarehouse, warehouse, sellerId, refresh, setSearchParams, t]);
   return (
     <div className="space-y-5">
-      <p className="text-sm text-[var(--sc-text-secondary)]">{t('hint')}</p>
-      <div className="grid items-end gap-3 rounded-xl border border-[var(--sc-border-default)] bg-[var(--sc-bg-primary)]/60 p-4 sm:grid-cols-[minmax(0,1fr)_auto]">
-        <Select
-          label={t('warehouse')}
-          value={warehouse}
-          options={warehouses.map((w) => ({ value: w.id, label: w.name }))}
-          onChange={(e) => {
-            request.current?.abort();
-            setWarehouse(e.target.value);
-          }}
-        />
-        <Button variant="outline" onClick={() => setRefresh((n) => n + 1)}>
-          {t('reload')}
-        </Button>
-      </div>
+      {scopedWarehouse ? (
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <p className="text-sm text-[var(--sc-text-secondary)]">{t('hint')}</p>
+          <Button variant="outline" size="sm" onClick={() => setRefresh((n) => n + 1)}>
+            {t('reload')}
+          </Button>
+        </div>
+      ) : (
+        <>
+          <p className="text-sm text-[var(--sc-text-secondary)]">{t('hint')}</p>
+          <div className="grid items-end gap-3 rounded-xl border border-[var(--sc-border-default)] bg-[var(--sc-bg-primary)]/60 p-4 sm:grid-cols-[minmax(0,1fr)_auto]">
+            <Select
+              label={t('warehouse')}
+              value={warehouse}
+              options={warehouses.map((w) => ({ value: w.id, label: w.name }))}
+              onChange={(e) => {
+                request.current?.abort();
+                setWarehouse(e.target.value);
+              }}
+            />
+            <Button variant="outline" onClick={() => setRefresh((n) => n + 1)}>
+              {t('reload')}
+            </Button>
+          </div>
+        </>
+      )}
       {error && <Alert variant="error">{error}</Alert>}
       {loading && (
         <p role="status" className="text-sm text-[var(--sc-text-secondary)]">
@@ -260,7 +302,7 @@ function PackingSession({ syncRevision = 0 }: { syncRevision?: number } = {}) {
                     request.current?.abort();
                     request.current = c;
                     void packingApi
-                      .list(warehouse, c.signal, queue.nextCursor ?? undefined)
+                      .list(warehouse, c.signal, queue.nextCursor ?? undefined, sellerId)
                       .then((q) => {
                         if (!c.signal.aborted) {
                           setQueue((old) => ({
@@ -294,6 +336,7 @@ function PackingSession({ syncRevision = 0 }: { syncRevision?: number } = {}) {
               detail={detail}
               recoveryOnly={detail.status !== 'PICKED' && !!pendingRecovery}
               writable={can('warehouse.packing.confirm')}
+              onLockChange={onNavigationLockChange}
               onPacked={() => {
                 setPendingRecovery(null);
                 setRefresh((n) => n + 1);
@@ -311,6 +354,7 @@ function PackingForm({
   detail,
   recoveryOnly,
   writable,
+  onLockChange,
   onPacked,
 }: {
   warehouse: string;
@@ -318,6 +362,7 @@ function PackingForm({
   detail: PackingDetail;
   recoveryOnly: boolean;
   writable: boolean;
+  onLockChange?: (locked: boolean) => void;
   onPacked: () => void;
 }) {
   const t = useTranslations('Packing');
@@ -349,6 +394,10 @@ function PackingForm({
     abort.current = c;
     return () => c.abort();
   }, []);
+  useEffect(() => {
+    onLockChange?.(busy);
+    return () => onLockChange?.(false);
+  }, [busy, onLockChange]);
   async function submit(values: z.infer<typeof packingFormSchema>) {
     if (running.current || !writable) return;
     running.current = true;
@@ -482,6 +531,7 @@ function PackingForm({
                 />
                 {form.watch('materialCode') && (
                   <Input
+                    isRequired
                     label={t('materialQty')}
                     inputMode="numeric"
                     {...form.register('materialQty')}

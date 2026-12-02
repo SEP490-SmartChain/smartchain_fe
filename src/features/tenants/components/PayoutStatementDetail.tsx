@@ -24,6 +24,7 @@ import {
   payoutReviewOpen,
   payoutTransferFormSchema,
   isPayoutTransferInWindow,
+  ledgerEntryLabelKey,
   payoutApprovalOpen,
   shortReference,
   type PayoutLine,
@@ -394,6 +395,12 @@ export function PayoutStatementDetail({
                         </div>
                       ))}
                     </dl>
+                    {BigInt(row.eligibleAmountVnd) <= BigInt(0) &&
+                      BigInt(row.closingBalanceVnd) < BigInt(0) && (
+                        <p className="mb-0 mt-2.5 text-xs text-[var(--sc-text-secondary)]">
+                          {t('negativeBalanceOffsetHint')}
+                        </p>
+                      )}
                   </div>
                 )}
 
@@ -441,8 +448,8 @@ export function PayoutStatementDetail({
                       <tr key={line.id}>
                         <td className="max-w-xs px-4 py-3">
                           <div className="font-medium text-[var(--sc-text-primary)]">
-                            {t.has(`entry.${line.entryType}`)
-                              ? t(`entry.${line.entryType}`)
+                            {t.has(ledgerEntryLabelKey(line))
+                              ? t(ledgerEntryLabelKey(line))
                               : line.entryType}
                           </div>
                           <p className="mb-0 mt-0.5 text-xs text-[var(--sc-text-secondary)]">
@@ -565,6 +572,7 @@ export function PayoutStatementDetail({
                       }
                     >
                       <Input
+                        isRequired
                         label={t('reason')}
                         {...(reasonTarget.disputeId
                           ? resolution.register('reason')
@@ -582,6 +590,7 @@ export function PayoutStatementDetail({
                       />
                       {reasonTarget.disputeId && (
                         <Input
+                          isRequired
                           label={t('adjustment')}
                           {...resolution.register('adjustmentVnd')}
                           error={
@@ -624,6 +633,7 @@ export function PayoutStatementDetail({
                     )}
                   >
                     <Input
+                      isRequired
                       label={t('bankReference')}
                       placeholder="VD: VCB-99887766"
                       {...transfer.register('bankReference')}
@@ -633,6 +643,7 @@ export function PayoutStatementDetail({
                       }
                     />
                     <Input
+                      isRequired
                       type="datetime-local"
                       label={t('transferredAt')}
                       value={localTransferTime}
@@ -659,6 +670,7 @@ export function PayoutStatementDetail({
                       }
                     />
                     <Input
+                      isRequired
                       type="file"
                       accept="application/pdf"
                       label={t('evidence')}

@@ -22,7 +22,7 @@ import {
   loadFulfillmentPending,
   persistFulfillmentPending,
 } from '@/features/orders/lib/fulfillmentPending';
-import { useIsRealtimeConnected, useRealtimeSync } from '@/features/realtime-notifications';
+import { useRealtimeSync } from '@/features/realtime-notifications';
 import { useAccess } from '@/hooks/useAccess';
 import { localDateTimeInput } from '@/lib/dateValidation';
 import { notifyInvalidForm } from '@/lib/errorNotifications';
@@ -56,6 +56,12 @@ import {
   pickApprovalSchema,
 } from '../schemas/pickingSchema';
 
+import type {
+  OutboundSeller,
+  OutboundWarehouse,
+  OutboundWarehouseScope,
+} from '../types/outboundWarehouse.types';
+
 const CLAIM_WAVE_MAX_PARCELS = 20;
 const MAX_DEEP_LINK_LINE_PAGES = 10;
 const PICK_SCAN_FIELDS = ['binScan', 'skuScan', 'lotScan'] as const;
@@ -81,10 +87,9 @@ function currentCutoffInput(): string {
   return localDateTimeInput(new Date(Date.now() - 60_000));
 }
 
-export function PickingWorkspace() {
+export function PickingWorkspace({ scope }: { scope?: OutboundWarehouseScope } = {}) {
   const user = useAuthStore((s) => s.user),
     revision = useAuthStore((s) => s.revision);
-  const isRealtimeConnected = useIsRealtimeConnected();
   const [syncRevision, setSyncRevision] = useState(0);
   useRealtimeSync(['outbound.picking', 'outbound.orders'], () => {
     setSyncRevision((n) => n + 1);
@@ -103,6 +108,7 @@ export function PickingWorkspace() {
       (previous) => {
         const nextParams = new URLSearchParams(previous);
         nextParams.delete('warehouse');
+        nextParams.delete('seller');
         nextParams.delete('wave');
         nextParams.delete('line');
         nextParams.delete('fulfillment');
@@ -116,6 +122,9 @@ export function PickingWorkspace() {
   return (
     <PickingScope
       key={`${user?.userId}:${revision}`}
+      scopedWarehouse={scope?.warehouse}
+      scopedSeller={scope?.seller}
+      onNavigationLockChange={scope?.onNavigationLockChange}
       handoffWarehouse={handoffWarehouse}
       handoffWave={handoffWave}
       handoffLine={handoffLine}
@@ -124,7 +133,6 @@ export function PickingWorkspace() {
       handoffIntent={handoffIntent}
       clearHandoffParams={clearHandoffParams}
       syncRevision={syncRevision}
-      realtimeConnected={isRealtimeConnected}
     />
   );
 }
@@ -140,6 +148,9 @@ type PendingPickingDeepLink = {
 };
 
 function PickingScope({
+  scopedWarehouse,
+  scopedSeller,
+  onNavigationLockChange,
   handoffWarehouse = null,
   handoffWave = null,
   handoffLine = null,
@@ -148,8 +159,10 @@ function PickingScope({
   handoffIntent = null,
   clearHandoffParams,
   syncRevision = 0,
-  realtimeConnected = false,
 }: {
+  scopedWarehouse?: OutboundWarehouse;
+  scopedSeller?: OutboundSeller;
+  onNavigationLockChange?: (locked: boolean) => void;
   handoffWarehouse?: string | null;
   handoffWave?: string | null;
   handoffLine?: string | null;
@@ -158,7 +171,6 @@ function PickingScope({
   handoffIntent?: 'shortage' | 'progress' | null;
   clearHandoffParams?: () => void;
   syncRevision?: number;
-  realtimeConnected?: boolean;
 } = {}) {
   const actorId = useAuthStore((s) => s.user?.userId) ?? '';
   const revision = useAuthStore((s) => s.revision) ?? 0;
@@ -166,7 +178,7 @@ function PickingScope({
   const t = useTranslations('Picking'),
     { can } = useAccess();
   const [warehouses, setWarehouses] = useState<{ id: string; name: string; code: string }[]>([]),
-    [warehouse, setWarehouse] = useState(''),
+    [localWarehouse, setWarehouse] = useState(''),
     [waves, setWaves] = useState<PickWave[]>([]),
     [backlog, setBacklog] = useState<PickBacklog | null>(null),
     [backlogCursor, setBacklogCursor] = useState<string | null>(null),
@@ -186,6 +198,9 @@ function PickingScope({
   const [pendingDeepLink, setPendingDeepLink] = useState<PendingPickingDeepLink | null>(null);
   const [highlightedLineId, setHighlightedLineId] = useState<string | null>(null);
   const [deepLinkFetchSeq, setDeepLinkFetchSeq] = useState(0);
+  const warehouse = scopedWarehouse?.id ?? localWarehouse;
+  const sellerId = scopedSeller?.id;
+  const availableWarehouses = scopedWarehouse ? [scopedWarehouse] : warehouses;
   const mounted = useRef(true),
     abort = useRef(new AbortController()),
     backlogRef = useRef<HTMLDivElement>(null),
@@ -272,6 +287,7 @@ function PickingScope({
         cutoffAt: new Date(currentCutoffInput()).toISOString(),
         maxParcels: CLAIM_WAVE_MAX_PARCELS,
         clientScanId: createUuid(),
+        ...(sellerId ? { sellerId } : {}),
       },
     });
   useEffect(() => {
@@ -284,6 +300,10 @@ function PickingScope({
   }, []);
   // Fetch authorized warehouses once per session; clearing URL handoff params must never re-fetch (M1).
   useEffect(() => {
+    if (scopedWarehouse) {
+      setLoading(false);
+      return;
+    }
     const c = new AbortController();
     let active = true;
     setLoading(true);
@@ -311,11 +331,12 @@ function PickingScope({
       window.clearTimeout(startTimer);
       c.abort();
     };
-  }, [t]);
+  }, [scopedWarehouse, t]);
   // Apply URL deep-link handoff (?warehouse=&wave=&line=&exception=&intent=) after warehouses resolve (M1 + M2).
   useEffect(() => {
-    if (!warehouses.length || !handoffWarehouse) return;
-    const authorizedTarget = warehouses.find((item) => item.id === handoffWarehouse);
+    const targetWarehouses = scopedWarehouse ? [scopedWarehouse] : warehouses;
+    if (!targetWarehouses.length || !handoffWarehouse) return;
+    const authorizedTarget = targetWarehouses.find((item) => item.id === handoffWarehouse);
     if (authorizedTarget) {
       if (handoffWave) {
         const resolvedIntent: PendingPickingDeepLink['intent'] =
@@ -336,9 +357,16 @@ function PickingScope({
         setLineCursor(null);
         setDeepLinkFetchSeq(nextFetchSeq);
       }
-      setWarehouse(authorizedTarget.id);
-    } else if (!warehouse && warehouses.length === 1 && warehouses[0]) {
-      setWarehouse(warehouses[0].id);
+      if (!scopedWarehouse) {
+        setWarehouse(authorizedTarget.id);
+      }
+    } else if (
+      !scopedWarehouse &&
+      !warehouse &&
+      targetWarehouses.length === 1 &&
+      targetWarehouses[0]
+    ) {
+      setWarehouse(targetWarehouses[0].id);
     }
     clearHandoffParamsRef.current?.();
   }, [
@@ -349,8 +377,13 @@ function PickingScope({
     handoffFulfillment,
     handoffException,
     handoffIntent,
+    scopedWarehouse,
     warehouse,
   ]);
+  useEffect(() => {
+    onNavigationLockChange?.(Boolean(pending) || busy);
+    return () => onNavigationLockChange?.(false);
+  }, [busy, onNavigationLockChange, pending]);
   useEffect(() => {
     // M1: Preserve an active deep-link intent that specifically targets THIS warehouse scope;
     // reset wave & intent whenever switching away to a different warehouse or actor.
@@ -389,9 +422,11 @@ function PickingScope({
     const startTimer = window.setTimeout(() => {
       if (!active) return;
       void Promise.all([
-        pickingApi.waves(warehouse, cursor, c.signal),
+        pickingApi.waves(warehouse, cursor, c.signal, sellerId),
         manager ? pickingApi.staff(warehouse, c.signal) : Promise.resolve([]),
-        manager ? pickingApi.backlog(warehouse, backlogCursor, c.signal) : Promise.resolve(null),
+        manager
+          ? pickingApi.backlog(warehouse, backlogCursor, c.signal, sellerId)
+          : Promise.resolve(null),
       ])
         .then(([page, options, backlogPage]) => {
           if (active && !c.signal.aborted) {
@@ -413,10 +448,10 @@ function PickingScope({
       window.clearTimeout(startTimer);
       c.abort();
     };
-  }, [warehouse, cursor, backlogCursor, manager, refresh, syncRevision, t]);
+  }, [warehouse, sellerId, cursor, backlogCursor, manager, refresh, syncRevision, t]);
   useEffect(() => {
     setLineCursor(null);
-  }, [warehouse, waveId]);
+  }, [warehouse, sellerId, waveId]);
   // M1 + High #3: Keep deep-link intent out of detail fetch deps so clearing intent after locating a line
   // NEVER re-fetches detail or unmounts the focused line, while deepLinkFetchSeq forces a fresh live read on CTA click.
   useEffect(() => {
@@ -425,7 +460,7 @@ function PickingScope({
     const c = new AbortController();
     const fetchSeqAtStart = detailFetchSeqRef.current;
     void pickingApi
-      .detail(warehouse, waveId, c.signal, lineCursor)
+      .detail(warehouse, waveId, c.signal, lineCursor, sellerId)
       .then((data) => {
         if (!c.signal.aborted) {
           loadedDetailSeqRef.current = fetchSeqAtStart;
@@ -445,7 +480,7 @@ function PickingScope({
         }
       });
     return () => c.abort();
-  }, [warehouse, waveId, refresh, syncRevision, lineCursor, deepLinkFetchSeq, t]);
+  }, [warehouse, sellerId, waveId, refresh, syncRevision, lineCursor, deepLinkFetchSeq, t]);
   // Resolve verified deep-link wave/line focus across line pagination pages with live intent/exceptionId
   // and strict same-parcel fallback only (M1 + M2 + High #3).
   useEffect(() => {
@@ -571,10 +606,13 @@ function PickingScope({
         if (result.status === 'COMPLETED' && result.waveId) {
           setWaveRequest(null);
           setWaveId(result.waveId);
+          setLineCursor(null);
+          setError('');
           setNotice(t('confirmed'));
           setRefresh((x) => x + 1);
         } else if (result.status === 'FAILED') {
           setWaveRequest(null);
+          setNotice('');
           setError(t('waveFailed'));
         }
       } catch {
@@ -584,17 +622,13 @@ function PickingScope({
       }
     };
     void read();
-    const timer = setInterval(
-      () => {
-        void read();
-      },
-      realtimeConnected ? 15000 : 2000,
-    );
+    // The wave-ready notification targets the assignee, who may be someone else.
+    const timer = setInterval(() => void read(), 1000);
     return () => {
       c.abort();
       clearInterval(timer);
     };
-  }, [warehouse, waveRequest, realtimeConnected, syncRevision, t]);
+  }, [warehouse, waveRequest, syncRevision, t]);
   async function execute(command: PickPending) {
     if (busy) return;
     setBusy(true);
@@ -627,7 +661,13 @@ function PickingScope({
       if (result.status === 'PROCESSING' && result.requestId) {
         setWaveRequest(result.requestId);
         setNotice(t('waveProcessing'));
-      } else setNotice(t('confirmed'));
+        return;
+      }
+      if (command.path === 'waves' && result.status === 'FAILED') {
+        setError(t('waveFailed'));
+        return;
+      }
+      setNotice(t('confirmed'));
       setLineCursor(null);
       setRefresh((x) => x + 1);
       if (result.waveId) setWaveId(result.waveId);
@@ -638,6 +678,7 @@ function PickingScope({
           search: new URLSearchParams({
             warehouse,
             fulfillment: result.fulfillmentOrderId,
+            ...(sellerId ? { seller: sellerId } : {}),
           }).toString(),
         });
       }
@@ -662,35 +703,42 @@ function PickingScope({
   }
   return (
     <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3 border-b border-[var(--sc-border-default)] pb-3.5">
-        {warehouses.length === 1 && warehouses[0] ? (
-          <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-sm text-[var(--sc-text-primary)]">
-            <span
-              aria-hidden="true"
-              className="h-2 w-2 shrink-0 rounded-full bg-[var(--sc-primary)]"
-            />
-            <span className="text-xs font-medium uppercase tracking-wider text-[var(--sc-text-secondary)]">
-              {t('warehouse')}
-            </span>
-            <span className="rounded-md bg-[var(--sc-bg-secondary)] px-2 py-0.5 text-xs font-semibold text-[var(--sc-primary-dark)] tabular-nums">
-              {warehouses[0].code}
-            </span>
-            <strong className="font-semibold text-[var(--sc-text-primary)]">
-              {warehouses[0].name}
-            </strong>
-          </div>
-        ) : (
-          <div className="min-w-64 max-w-md flex-1">
-            <Select
-              label={t('warehouse')}
-              value={warehouse}
-              disabled={!!pending || busy}
-              options={warehouses.map((w) => ({ value: w.id, label: `${w.code} · ${w.name}` }))}
-              onChange={(e) => setWarehouse(e.target.value)}
-              placeholder={t('chooseWarehouse')}
-            />
-          </div>
-        )}
+      <div
+        className={
+          scopedWarehouse
+            ? 'flex justify-end'
+            : 'flex flex-wrap items-center justify-between gap-3 border-b border-[var(--sc-border-default)] pb-3.5'
+        }
+      >
+        {!scopedWarehouse &&
+          (warehouses.length === 1 && warehouses[0] ? (
+            <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2 text-sm text-[var(--sc-text-primary)]">
+              <span
+                aria-hidden="true"
+                className="h-2 w-2 shrink-0 rounded-full bg-[var(--sc-primary)]"
+              />
+              <span className="text-xs font-medium uppercase tracking-wider text-[var(--sc-text-secondary)]">
+                {t('warehouse')}
+              </span>
+              <span className="rounded-md bg-[var(--sc-bg-secondary)] px-2 py-0.5 text-xs font-semibold text-[var(--sc-primary-dark)] tabular-nums">
+                {warehouses[0].code}
+              </span>
+              <strong className="font-semibold text-[var(--sc-text-primary)]">
+                {warehouses[0].name}
+              </strong>
+            </div>
+          ) : (
+            <div className="min-w-64 max-w-md flex-1">
+              <Select
+                label={t('warehouse')}
+                value={warehouse}
+                disabled={!!pending || busy}
+                options={warehouses.map((w) => ({ value: w.id, label: `${w.code} · ${w.name}` }))}
+                onChange={(e) => setWarehouse(e.target.value)}
+                placeholder={t('chooseWarehouse')}
+              />
+            </div>
+          ))}
         <Button
           variant="outline"
           size="sm"
@@ -720,7 +768,7 @@ function PickingScope({
         </Alert>
       )}
       {loading && <p role="status">{t('loading')}</p>}
-      {!loading && !warehouses.length && <Alert>{t('noWarehouse')}</Alert>}
+      {!loading && !availableWarehouses.length && <Alert>{t('noWarehouse')}</Alert>}
       {warehouse && canClaim && (
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--sc-border-default)] bg-[var(--sc-bg-elevated)] px-4 py-3">
           <div className="min-w-0">
@@ -738,9 +786,10 @@ function PickingScope({
       )}
       {warehouse && can('warehouse.fulfillmentSlaRisk.view') && (
         <FulfillmentSlaRiskPanel
-          key={`${actorId}:${revision}:${warehouse}`}
+          key={`${actorId}:${revision}:${warehouse}:${sellerId ?? ''}`}
           warehouseId={warehouse}
-          warehouseName={warehouses.find((item) => item.id === warehouse)?.name}
+          sellerId={sellerId}
+          warehouseName={availableWarehouses.find((item) => item.id === warehouse)?.name}
           showWarehouseName={false}
           canManagePicking={manager}
           onFocusBacklog={focusBacklog}
@@ -835,6 +884,7 @@ function PickingScope({
             <div className="mt-4">
               <WaveForm
                 warehouseId={warehouse}
+                sellerId={sellerId}
                 staff={staff}
                 disabled={!!pending || busy || !!waveRequest}
                 onSubmit={(values) =>
@@ -844,6 +894,7 @@ function PickingScope({
                       ...values,
                       cutoffAt: new Date(values.cutoffAt).toISOString(),
                       clientScanId: createUuid(),
+                      ...(sellerId ? { sellerId } : {}),
                     },
                   })
                 }
@@ -898,15 +949,17 @@ function PickingScope({
                           <Button
                             variant={w.id === waveId ? 'primary' : 'ghost'}
                             aria-pressed={w.id === waveId}
-                            aria-label={`${t('waveReference', { code: shortWaveReference(w.waveCode) })}, ${status}, ${t('cutoff')}: ${cutoff}`}
-                            title={w.waveCode}
+                            aria-label={`${t('waveReference', { code: waveDisplayReference(w) })}, ${status}, ${t('cutoff')}: ${cutoff}`}
+                            title={w.displayCode ?? w.waveCode}
                             className="h-auto min-h-0 w-full justify-between gap-2 rounded-none px-3.5 py-3 text-left whitespace-normal shadow-none"
                             disabled={!!pending || busy}
                             onClick={() => setWaveId(w.id)}
                           >
                             <span className="min-w-0">
-                              <span className="block truncate text-sm font-semibold">
-                                {t('waveReference', { code: shortWaveReference(w.waveCode) })}
+                              <span className="block break-words text-sm font-semibold">
+                                {t('waveReference', {
+                                  code: waveDisplayReference(w),
+                                })}
                               </span>
                               <time
                                 className={`mt-0.5 block text-xs font-normal ${
@@ -982,10 +1035,12 @@ function PickingScope({
                   >
                     <h2
                       className="min-w-0 break-words text-base font-semibold text-[var(--sc-text-primary)]"
-                      title={detail.waveCode}
+                      title={detail.displayCode ?? detail.waveCode}
                     >
                       {t('pickList')} ·{' '}
-                      {t('waveReference', { code: shortWaveReference(detail.waveCode) })}
+                      {t('waveReference', {
+                        code: waveDisplayReference(detail),
+                      })}
                     </h2>
                     <div className="flex flex-wrap items-center gap-2">
                       <span className="inline-flex items-center rounded-full bg-[var(--sc-bg-secondary)] px-2.5 py-0.5 text-xs font-semibold text-[var(--sc-text-secondary)]">
@@ -993,7 +1048,7 @@ function PickingScope({
                         {detail.lines.length}
                       </span>
                       <PickLineLabels
-                        waveCode={shortWaveReference(detail.waveCode)}
+                        reference={waveDisplayReference(detail)}
                         lines={detail.lines}
                       />
                       <Badge
@@ -1025,6 +1080,7 @@ function PickingScope({
                         warehouseId={warehouse}
                         key={`${line.id}:${line.version}`}
                         line={line}
+                        waveReference={waveDisplayReference(detail)}
                         disabled={!!pending || busy}
                         manager={manager}
                         execute={execute}
@@ -1070,11 +1126,13 @@ function PickingScope({
 }
 function WaveForm({
   warehouseId,
+  sellerId,
   staff,
   disabled,
   onSubmit,
 }: {
   warehouseId: string;
+  sellerId?: string;
   staff: { id: string; fullName: string }[];
   disabled: boolean;
   onSubmit: (v: z.infer<typeof pickWaveFormSchema>) => void;
@@ -1095,7 +1153,7 @@ function WaveForm({
   useEffect(() => {
     setPreview(null);
     setPreviewError(null);
-  }, [cutoffAt, maxParcels, warehouseId]);
+  }, [cutoffAt, maxParcels, warehouseId, sellerId]);
   const requestPreview = async () => {
     if (!(await f.trigger(['cutoffAt', 'maxParcels']))) {
       notifyInvalidForm();
@@ -1109,11 +1167,19 @@ function WaveForm({
     setPreviewBusy(true);
     setPreviewError(null);
     try {
-      const result = await pickingApi.previewWave(
-        warehouseId,
-        new Date(values.cutoffAt).toISOString(),
-        values.maxParcels,
-      );
+      const result = sellerId
+        ? await pickingApi.previewWave(
+            warehouseId,
+            new Date(values.cutoffAt).toISOString(),
+            values.maxParcels,
+            undefined,
+            sellerId,
+          )
+        : await pickingApi.previewWave(
+            warehouseId,
+            new Date(values.cutoffAt).toISOString(),
+            values.maxParcels,
+          );
       if (staysCurrent()) setPreview(result);
     } catch (cause) {
       if (!staysCurrent()) return;
@@ -1149,6 +1215,7 @@ function WaveForm({
             error={f.formState.errors.assigneeId ? t('required') : undefined}
           />
           <Input
+            isRequired
             type="number"
             min={1}
             max={50}
@@ -1208,13 +1275,18 @@ function isTechnicalLotCode(value: string) {
     value,
   );
 }
-function shortWaveReference(value: string) {
-  const reference = value.replace(/^PICK-/i, '');
+function waveDisplayReference({
+  waveCode,
+  displayCode,
+}: Pick<PickWave, 'waveCode' | 'displayCode'>) {
+  if (displayCode) return displayCode;
+  const reference = waveCode.replace(/^PICK-/i, '');
   return reference.length > 8 ? reference.slice(0, 8).toUpperCase() : reference;
 }
 function PickLineCard({
   warehouseId,
   line,
+  waveReference,
   disabled,
   manager,
   canConfirm,
@@ -1223,6 +1295,7 @@ function PickLineCard({
 }: {
   warehouseId: string;
   line: PickLine;
+  waveReference: string;
   disabled: boolean;
   manager: boolean;
   canConfirm: boolean;
@@ -1335,7 +1408,7 @@ function PickLineCard({
           </span>
         </div>
         <div className="flex flex-wrap items-center gap-2">
-          <PickLineLabels waveCode={line.orderCode} lines={[line]} label={t('lineQr')} size="sm" />
+          <PickLineLabels reference={waveReference} lines={[line]} label={t('lineQr')} size="sm" />
           <p
             className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
               isCompleted

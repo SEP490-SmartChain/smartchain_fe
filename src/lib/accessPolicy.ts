@@ -530,6 +530,14 @@ export const CAPABILITIES: readonly CapabilityDef[] = [
     R3_MATRIX,
   ),
   capability(
+    'shipments.amounts.view',
+    'shipments',
+    'ANY',
+    ['ORCA_ADMIN', 'OPS_DISPATCHER', 'SELLER_OWNER'],
+    'APPROVED',
+    'GET /v1/shipments projection: COD/seller freight only for SHIPMENT_AMOUNT_ROLES (BE orca-database-access.ts); Seller Staff and warehouse roles receive null',
+  ),
+  capability(
     'shipments.label.download',
     'shipments',
     'PLATFORM',
@@ -689,6 +697,14 @@ export const CAPABILITIES: readonly CapabilityDef[] = [
     ['ORCA_ADMIN', 'ORCA_ACCOUNTANT', 'SELLER_OWNER'],
     'APPROVED',
     D8_APPROVED,
+  ),
+  capability(
+    'debt.payment.create',
+    'finance',
+    'TENANT',
+    ['SELLER_OWNER'],
+    'APPROVED',
+    'ORCA-DEBT-PAY-001: owner reviews and pays the operating debt of their own store',
   ),
   capability(
     'invoice.bankReceipt.post',

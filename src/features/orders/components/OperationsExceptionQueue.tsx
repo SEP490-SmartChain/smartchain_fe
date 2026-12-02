@@ -42,8 +42,14 @@ export function OperationsExceptionQueue() {
 function ExceptionSession({ mutable }: { mutable: boolean }) {
   const t = useTranslations('OperationsExceptions');
   const format = useFormatter();
-  const [query, setQuery] = useState<{ filters: ExceptionFilters; afterId?: string }>({
+  const [query, setQuery] = useState<{
+    filters: ExceptionFilters;
+    cursorStack: (string | undefined)[];
+    pageIndex: number;
+  }>({
     filters: { status: 'OPEN', type: '', warehouseId: '' },
+    cursorStack: [undefined],
+    pageIndex: 0,
   });
   const [page, setPage] = useState<ExceptionPage | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
@@ -54,6 +60,7 @@ function ExceptionSession({ mutable }: { mutable: boolean }) {
     resolver: zodResolver(exceptionFiltersSchema),
     defaultValues: query.filters,
   });
+  const afterId = query.cursorStack[query.pageIndex];
   useEffect(() => {
     const controller = new AbortController();
     const requestScope = orderScope();
@@ -62,7 +69,7 @@ function ExceptionSession({ mutable }: { mutable: boolean }) {
     setPage(null);
     setSelected(null);
     void operationsExceptionApi
-      .list(query.filters, query.afterId, controller.signal)
+      .list(query.filters, afterId, controller.signal)
       .then((data) => {
         if (!controller.signal.aborted && orderScope() === requestScope) setPage(data);
       })
@@ -73,7 +80,7 @@ function ExceptionSession({ mutable }: { mutable: boolean }) {
         if (!controller.signal.aborted && orderScope() === requestScope) setLoading(false);
       });
     return () => controller.abort();
-  }, [query, reload]);
+  }, [query.filters, afterId, reload]);
   const collectionStale = page?.collection.checkedAt
     ? Date.now() - Date.parse(page.collection.checkedAt) > 90000
     : true;
@@ -95,9 +102,9 @@ function ExceptionSession({ mutable }: { mutable: boolean }) {
       )}
       <Card className="space-y-4">
         <form
-          className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5"
+          className="grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-5"
           onSubmit={form.handleSubmit(
-            (filters) => setQuery({ filters }),
+            (filters) => setQuery({ filters, cursorStack: [undefined], pageIndex: 0 }),
             () => notifyInvalidForm(),
           )}
         >
@@ -137,10 +144,15 @@ function ExceptionSession({ mutable }: { mutable: boolean }) {
             {t('filter')}
           </Button>
           <Button
+            type="button"
             variant="outline"
             disabled={loading}
             onClick={() => {
-              setQuery((current) => ({ filters: current.filters }));
+              setQuery((current) => ({
+                filters: current.filters,
+                cursorStack: [undefined],
+                pageIndex: 0,
+              }));
               setReload((value) => value + 1);
             }}
           >
@@ -198,16 +210,45 @@ function ExceptionSession({ mutable }: { mutable: boolean }) {
             ]}
           />
         )}
-        {page?.nextCursor && (
-          <Button
-            variant="outline"
-            disabled={loading}
-            onClick={() =>
-              setQuery((current) => ({ ...current, afterId: page.nextCursor ?? undefined }))
-            }
-          >
-            {t('next')}
-          </Button>
+        {(query.pageIndex > 0 || page?.nextCursor) && (
+          <div className="flex items-center justify-end gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={query.pageIndex === 0 || loading}
+              onClick={() =>
+                setQuery((current) => ({
+                  ...current,
+                  pageIndex: Math.max(0, current.pageIndex - 1),
+                }))
+              }
+            >
+              {t('previous')}
+            </Button>
+            <span className="px-2 text-sm text-[var(--sc-text-secondary)]">
+              {t('pageNumber', { page: query.pageIndex + 1 })}
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={!page?.nextCursor || loading}
+              onClick={() =>
+                setQuery((current) => {
+                  const next = page?.nextCursor;
+                  if (!next) return current;
+                  const stack = current.cursorStack.slice(0, current.pageIndex + 1);
+                  stack.push(next);
+                  return {
+                    ...current,
+                    cursorStack: stack,
+                    pageIndex: current.pageIndex + 1,
+                  };
+                })
+              }
+            >
+              {t('next')}
+            </Button>
+          </div>
         )}
       </Card>
       <Modal
@@ -228,7 +269,7 @@ function ExceptionSession({ mutable }: { mutable: boolean }) {
     </div>
   );
 }
-function ExceptionInvestigation({
+export function ExceptionInvestigation({
   id,
   mutable,
   onCompleted,
@@ -398,6 +439,7 @@ function ExceptionInvestigation({
               onSubmit={form.handleSubmit(submit, () => notifyInvalidForm())}
             >
               <Select
+                isRequired
                 label={t('action')}
                 disabled={busy || !!pending}
                 options={['NOTE', 'ASSIGN', 'RETRY', 'RESOLVE'].map((value) => ({

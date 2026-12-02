@@ -135,6 +135,7 @@ export function ProductConfigurationModal({ product, onClose, onChanged }: Props
                 ] as const
               ).map((field) => (
                 <Input
+                  isRequired={field !== 'shelfLifeDays'}
                   key={field}
                   label={t(field)}
                   placeholder={

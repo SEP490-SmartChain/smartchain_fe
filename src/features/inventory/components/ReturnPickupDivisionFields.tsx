@@ -14,6 +14,7 @@ interface ReturnPickupDivisionFieldsProps {
   setValue: UseFormSetValue<ReturnRequestForm>;
   errors: FieldErrors<ReturnRequestForm>;
   provinceCode: string;
+  wardCode: string;
 }
 
 type LoadState = 'loading' | 'ready' | 'error';
@@ -24,6 +25,7 @@ export function ReturnPickupDivisionFields({
   setValue,
   errors,
   provinceCode,
+  wardCode,
 }: ReturnPickupDivisionFieldsProps) {
   const t = useTranslations('Returns');
   const [provinces, setProvinces] = useState<AdminDivision[]>([]),
@@ -69,6 +71,17 @@ export function ReturnPickupDivisionFields({
     return () => abort.abort();
   }, [provinceCode, attempt]);
 
+  // A prefilled code can arrive before its options exist; the native select keeps it blank until
+  // it is applied again once those options have rendered.
+  useEffect(() => {
+    if (provinceCode && provinces.some((row) => row.code === provinceCode)) {
+      setValue('provinceCode', provinceCode);
+    }
+  }, [provinces, provinceCode, setValue]);
+  useEffect(() => {
+    if (wardCode && wards.some((row) => row.code === wardCode)) setValue('wardCode', wardCode);
+  }, [wards, wardCode, setValue]);
+
   if (provinceState === 'error' || wardState === 'error') {
     return (
       <Alert variant="error">
@@ -85,6 +98,7 @@ export function ReturnPickupDivisionFields({
   return (
     <div className="grid gap-4 sm:grid-cols-2">
       <Select
+        isRequired
         label={t('province')}
         placeholder={provinceState === 'loading' ? t('loading') : t('selectProvince')}
         options={provinces.map((row) => ({ value: row.code, label: row.name }))}
@@ -95,6 +109,7 @@ export function ReturnPickupDivisionFields({
         error={errors.provinceCode ? t('selectProvince') : undefined}
       />
       <Select
+        isRequired
         label={t('ward')}
         placeholder={wardState === 'loading' ? t('loading') : t('selectWard')}
         options={wards.map((row) => ({ value: row.code, label: row.name }))}

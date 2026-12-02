@@ -1,16 +1,24 @@
 import { z } from 'zod';
 
 const id = z.string().regex(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i);
+const vndAmount = z.string().regex(/^-?\d+$/);
 export const shipmentSchema = z.object({
   id,
   tenantId: id,
+  tenantName: z.string().max(200).nullable().optional().default(null),
+  tenantSlug: z.string().max(120).nullable().optional().default(null),
   warehouseId: id.nullable(),
+  warehouseCode: z.string().max(64).nullable().optional().default(null),
+  warehouseName: z.string().max(200).nullable().optional().default(null),
   fulfillmentOrderId: id,
+  parcelNo: z.number().int().positive().nullable().optional().default(null),
   packingRecordId: id.nullable(),
   carrierId: id,
   serviceId: id,
   trackingNumber: z.string().max(100).nullable(),
   carrierCode: z.string().max(30).nullable(),
+  direction: z.enum(['OUTBOUND', 'RETURN']).optional().default('OUTBOUND'),
+  chargeableWeightG: z.number().int().nonnegative().nullable().optional().default(null),
   bookingState: z.enum([
     'INTENT',
     'REQUESTED',
@@ -27,6 +35,9 @@ export const shipmentSchema = z.object({
   failureCode: z.string().nullable(),
   createdAt: z.string().datetime(),
   labelAvailable: z.boolean(),
+  codAmountVnd: vndAmount.nullable().optional().default(null),
+  shippingFeeVnd: vndAmount.nullable().optional().default(null),
+  shippingFeeSource: z.enum(['CARRIER_CHARGED', 'ESTIMATED']).nullable().optional().default(null),
 });
 export type Shipment = z.infer<typeof shipmentSchema>;
 export const trackingEventSchema = z.object({

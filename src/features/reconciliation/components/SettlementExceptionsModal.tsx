@@ -86,12 +86,14 @@ function ManualMatchForm({ batch, record, onDone, onCancel }: ManualMatchFormPro
         {t('matchHelp', { row: record.rowNumber, waybill: record.trackingNumber || '—' })}
       </p>
       <Input
+        isRequired
         label={t('matchTracking')}
         autoComplete="off"
         error={errors.trackingNumber ? t('matchTrackingInvalid') : undefined}
         {...register('trackingNumber')}
       />
       <Input
+        isRequired
         label={t('matchReason')}
         autoComplete="off"
         error={errors.reason ? t('matchReasonInvalid') : undefined}

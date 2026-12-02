@@ -3,6 +3,18 @@ import type { ParcelDimensions, Tier } from './schema';
 export interface FreightDraftSeedItem {
   readonly productId: string;
   readonly qty: number;
+  readonly product: QuickParcelSkuOption;
+}
+
+export interface QuickParcelSkuOption {
+  readonly id: string;
+  readonly sku: string;
+  readonly name: string;
+  readonly weightG: number;
+  readonly lengthCm: string | number;
+  readonly widthCm: string | number;
+  readonly heightCm: string | number;
+  readonly declaredValue: string | number;
 }
 
 /**

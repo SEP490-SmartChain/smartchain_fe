@@ -169,40 +169,52 @@ function ClaimDetailContent({
   }
   const money = (value: string | null) =>
     value === null ? '—' : `${new Intl.NumberFormat(locale).format(BigInt(value))} ₫`;
+  const shortRef = (value: string) => value.slice(0, 8).toUpperCase();
   return (
-    <Card className="space-y-5 p-5">
-      <header className="flex flex-wrap items-start justify-between gap-3">
-        <div>
-          <h2 className="text-lg font-semibold">
-            {claim.orderReference} · #{claim.sequenceNo}
-          </h2>
-          <p className="text-sm text-[var(--sc-text-secondary)]">
-            {claim.warehouseName} · {claim.sku ?? claim.productName ?? t('item')}
-          </p>
-          <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1 font-mono text-xs text-[var(--sc-text-tertiary)]">
-            <span>
-              {t('fulfillmentOrder')}: {claim.fulfillmentOrderId}
-            </span>
-            <span>
-              {t('claimId')}: {claim.id}
-            </span>
+    <Card className="space-y-5 p-6">
+      <header className="space-y-2 border-b border-[var(--sc-border-default)] pb-4">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h2 className="text-lg font-semibold text-[var(--sc-text-primary)]">
+              {claim.orderReference} · #{claim.sequenceNo}
+            </h2>
+            <p className="mt-0.5 text-sm text-[var(--sc-text-secondary)]">
+              {claim.warehouseName} · {claim.sku ?? claim.productName ?? t('item')}
+            </p>
           </div>
+          <Badge
+            status={
+              claim.status === 'CREDITED'
+                ? 'success'
+                : claim.status === 'REJECTED'
+                  ? 'error'
+                  : 'warning'
+            }
+            label={t(`statuses.${claim.status}`)}
+          />
         </div>
-        <Badge
-          status={
-            claim.status === 'CREDITED'
-              ? 'success'
-              : claim.status === 'REJECTED'
-                ? 'error'
-                : 'warning'
-          }
-          label={t(`statuses.${claim.status}`)}
-        />
+        <div className="flex flex-wrap gap-2 pt-1 text-xs text-[var(--sc-text-secondary)]">
+          <span
+            className="rounded-md border border-[var(--sc-border-default)] bg-[var(--sc-bg-secondary)] px-2 py-0.5"
+            title={claim.fulfillmentOrderId}
+          >
+            {t('fulfillmentOrder')}:{' '}
+            <span className="font-mono font-medium">{shortRef(claim.fulfillmentOrderId)}</span>
+          </span>
+          <span
+            className="rounded-md border border-[var(--sc-border-default)] bg-[var(--sc-bg-secondary)] px-2 py-0.5"
+            title={claim.id}
+          >
+            {t('claimId')}: <span className="font-mono font-medium">{shortRef(claim.id)}</span>
+          </span>
+        </div>
       </header>
       {error && <Alert variant="error">{error}</Alert>}
       {!claim.fulfillmentItemId && <Alert variant="info">{t('legacy')}</Alert>}
-      <p className="whitespace-pre-wrap text-sm">{claim.description}</p>
-      <dl className="grid grid-cols-2 gap-4 rounded-xl bg-[var(--sc-bg-page)] p-4 text-sm sm:grid-cols-3">
+      <p className="whitespace-pre-wrap rounded-xl border border-[var(--sc-border-default)] bg-[var(--sc-bg-secondary)] px-4 py-3 text-sm text-[var(--sc-text-primary)]">
+        {claim.description}
+      </p>
+      <dl className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
         {[
           [t('incident'), claim.incidentType ? t(`incidents.${claim.incidentType}`) : '—'],
           [t('affectedQty'), String(claim.affectedQty)],
@@ -216,9 +228,14 @@ function ClaimDetailContent({
           [t('approvedAmount'), money(claim.approvedAmountVnd)],
           [t('credit'), t(`creditStates.${claim.creditState}`)],
         ].map(([label, value]) => (
-          <div key={label}>
-            <dt className="text-[var(--sc-text-secondary)]">{label}</dt>
-            <dd className="mt-1 font-medium">{value}</dd>
+          <div
+            key={label}
+            className="rounded-xl border border-[var(--sc-border-default)] bg-[var(--sc-bg-secondary)] p-3"
+          >
+            <dt className="text-xs text-[var(--sc-text-secondary)]">{label}</dt>
+            <dd className="mt-1 font-semibold tabular-nums text-[var(--sc-text-primary)]">
+              {value}
+            </dd>
           </div>
         ))}
       </dl>
@@ -234,7 +251,7 @@ function ClaimDetailContent({
           <p className="mt-1 font-medium">{t('carrierRecoveryIndependent')}</p>
         </Alert>
       )}
-      <section className="space-y-3">
+      <section className="space-y-3 border-t border-[var(--sc-border-default)] pt-5">
         <h3 className="font-semibold">{t('evidence')}</h3>
         <p className="text-sm text-[var(--sc-text-secondary)]">{t('evidenceHint')}</p>
         {claim.evidence.every((photo) => !photo.verifiedAt) && (

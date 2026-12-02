@@ -46,6 +46,22 @@ export const sepayReconciliationApi = {
     });
     return pageSchema.parse({ items: response.data, pagination: response.meta.pagination });
   },
+  async matchDebt(notificationId: string, reference: string, signal?: AbortSignal) {
+    const { data } = await apiClient.post<ApiResponse<unknown>>(
+      `/v1/commercial/sepay/unmatched/${encodeURIComponent(notificationId)}/match-debt`,
+      {
+        reference: z
+          .string()
+          .regex(/^DBT-[0-9A-F]{32}$/)
+          .parse(reference),
+      },
+      { signal, silent: true },
+    );
+    return matchSchema
+      .omit({ invoiceId: true })
+      .extend({ debtPaymentId: z.string().uuid() })
+      .parse(data);
+  },
   async match(
     notificationId: string,
     invoiceNo: string,

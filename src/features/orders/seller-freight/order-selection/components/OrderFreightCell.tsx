@@ -67,23 +67,21 @@ export function validDispatchEstimate(
 export function OrderFreightCell({
   parcels,
   loading,
-  canQuote,
-  onQuickLookup,
   onReviewParcel,
   estimateAmountVnd,
+  estimatedSubtotalVnd,
 }: {
   readonly parcels?: readonly Parcel[];
   readonly loading: boolean;
-  readonly canQuote?: boolean;
-  readonly onQuickLookup?: () => void;
   readonly estimateAmountVnd?: string;
+  readonly estimatedSubtotalVnd?: string | null;
   readonly onReviewParcel?: (parcelId: string) => void;
 }) {
   const t = useTranslations('Orders.collectionList');
   if (estimateAmountVnd !== undefined) {
     return (
       <span className="text-xs tabular-nums">
-        {formatFreightVnd(estimateAmountVnd)} · {t('freightStates.ESTIMATED')}
+        {formatFreightVnd(estimateAmountVnd)} · {t('dispatchEstimate')}
       </span>
     );
   }
@@ -95,27 +93,29 @@ export function OrderFreightCell({
   for (const { freight } of parcels) {
     const group = groups.get(freight.state) ?? { count: 0, amount: null };
     group.count++;
-    if ('amountVnd' in freight) {
+    if (
+      'amountVnd' in freight &&
+      (freight.state !== 'ESTIMATED' || estimatedSubtotalVnd === undefined)
+    ) {
       group.amount = (group.amount ?? BigInt(0)) + BigInt(freight.amountVnd);
     }
     groups.set(freight.state, group);
   }
-  const canLookup =
-    groups.has('NOT_QUOTED') ||
-    groups.has('NEEDS_INPUT') ||
-    groups.has('UNAVAILABLE') ||
-    groups.has('ESTIMATED');
   const reviewCount = groups.get('REVIEW_REQUIRED')?.count ?? 0;
 
   return (
     <div className="flex flex-col items-end gap-1 text-xs text-[var(--sc-text-secondary)]">
       {[...groups].map(([state, group]) => {
         if (state === 'REVIEW_REQUIRED') return null;
+        const amountVnd =
+          state === 'ESTIMATED' && estimatedSubtotalVnd !== undefined
+            ? estimatedSubtotalVnd
+            : (group.amount?.toString() ?? null);
         return (
           <span key={state}>
-            {group.amount !== null && (
+            {amountVnd !== null && (
               <strong className="whitespace-nowrap font-semibold tabular-nums text-[var(--sc-text-primary)]">
-                {formatFreightVnd(group.amount.toString())} ·{' '}
+                {formatFreightVnd(amountVnd)} ·{' '}
               </strong>
             )}
             {t('freightStates.' + state)}
@@ -162,18 +162,6 @@ export function OrderFreightCell({
           </span>
         );
       })}
-      {canQuote && onQuickLookup && canLookup && (
-        <Button
-          type="button"
-          variant="secondary"
-          size="sm"
-          className="h-7 px-2.5 text-xs"
-          isLoading={loading}
-          onClick={onQuickLookup}
-        >
-          {t(groups.has('NEEDS_INPUT') ? 'enterAndQuote' : 'quote')}
-        </Button>
-      )}
     </div>
   );
 }

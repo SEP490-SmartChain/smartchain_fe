@@ -67,6 +67,7 @@ export function ImportProductsModal({ isOpen, onClose, onChanged }: Props) {
           {t('downloadTemplate')}
         </a>
         <Input
+          isRequired
           label={t('workbookFile')}
           type="file"
           accept=".xlsx"

@@ -93,6 +93,9 @@ export function SellerOrders() {
       owner={access.create}
       initialId={linkedOrder}
       initialParcelId={linkedParcel}
+      openWithdrawal={
+        new URLSearchParams(search).get('action') === 'withdrawal' && sellerWithdrawalAccess()
+      }
     />
   );
 }
@@ -102,11 +105,13 @@ function SellerOrdersSession({
   owner,
   initialId,
   initialParcelId,
+  openWithdrawal,
 }: {
   scope: string;
   owner: boolean;
   initialId: string | null;
   initialParcelId: string | null;
+  openWithdrawal: boolean;
 }) {
   const canIntake = useAuthStore((state) => state.user?.serviceStatus === 'ACTIVE');
   const t = useTranslations('Orders');
@@ -149,11 +154,6 @@ function SellerOrdersSession({
     );
     return () => window.clearTimeout(timer);
   }, [reviewEstimates]);
-  const reviewable =
-    owner && freightAccess.canQuoteFreight
-      ? orders.items.filter(({ dispatchReviewState }) => dispatchReviewState === 'AWAITING_INITIAL')
-      : [];
-  const selectedReviewOrders = reviewable.filter(({ id }) => reviewSelection.has(id));
   const [modal, setModal] = useState<
     | 'manual'
     | 'import'
@@ -163,7 +163,7 @@ function SellerOrdersSession({
     | 'freight'
     | 'freight-assumption'
     | null
-  >(null);
+  >(owner && openWithdrawal ? 'withdrawal' : null);
   const [manualSeed, setManualSeed] = useState<FreightDraftSeed | null>(null);
   const [assumptionTargets, setAssumptionTargets] = useState<string[]>([]);
   const [assumptionParcelsByKey, setAssumptionParcelsByKey] = useState<
@@ -198,7 +198,47 @@ function SellerOrdersSession({
     () => (visibleOrderIdsKey ? visibleOrderIdsKey.split(',') : []),
     [visibleOrderIdsKey],
   );
-  const orderFreight = useOrderFreight({ scope, visibleOrderIds });
+  const listedDetail = detail ? orders.items.find(({ id }) => id === detail.id) : undefined;
+  const freightDetailOrder =
+    detail && (!listedDetail || detail.version > listedDetail.version) ? detail : listedDetail;
+  const canLookupOrder = (order: Pick<SellerOrder, 'id' | 'dispatchReviewState'>) =>
+    (freightDetailOrder?.id === order.id ? freightDetailOrder : order).dispatchReviewState !==
+    'AWAITING_INITIAL';
+  const reviewable =
+    owner && freightAccess.canQuoteFreight
+      ? orders.items.filter((order) => !canLookupOrder(order))
+      : [];
+  const selectedReviewOrders = reviewable.filter(({ id }) => reviewSelection.has(id));
+  const lookupOrderIdsKey = orders.items
+    .filter(canLookupOrder)
+    .map(({ id }) => id)
+    .join(',');
+  const lookupOrderIds = useMemo(
+    () => (lookupOrderIdsKey ? lookupOrderIdsKey.split(',') : []),
+    [lookupOrderIdsKey],
+  );
+  const orderFreight = useOrderFreight({ scope, visibleOrderIds: lookupOrderIds });
+  const selectedLookupOrderIds = lookupOrderIds.filter((id) =>
+    orderFreight.selectedOrderIds.has(id),
+  );
+  const canLookupOrderId = (id: string) =>
+    freightDetailOrder?.id === id
+      ? canLookupOrder(freightDetailOrder)
+      : lookupOrderIds.includes(id);
+  function displayedFreight(order: Pick<SellerOrder, 'id' | 'version' | 'dispatchReviewState'>) {
+    const current = freightDetailOrder?.id === order.id ? freightDetailOrder : order;
+    const row = orderFreight.state.rowsByOrderId[current.id];
+    const estimate = reviewEstimates[current.id];
+    const dispatchEstimateAmountVnd =
+      current.dispatchReviewState === 'AWAITING_INITIAL' &&
+      row?.state === 'VISIBLE' &&
+      row.orderVersion === current.version &&
+      validDispatchEstimate(estimate, row)
+        ? estimate?.amountVnd
+        : undefined;
+    return { row, dispatchEstimateAmountVnd };
+  }
+  const detailFreight = detail ? displayedFreight(detail) : undefined;
   const expandedOrderVersion = orders.items.find(({ id }) => id === expandedWaybillId)?.version;
   const expandedFreightRow = expandedWaybillId
     ? orderFreight.state.rowsByOrderId[expandedWaybillId]
@@ -262,7 +302,6 @@ function SellerOrdersSession({
     setError,
   });
   useRealtimeSync(['outbound.orders', 'shipments.tracking'], () => {
-    orders.reload();
     if (freightAccess.canViewFreight && freightOrderIds.length > 0) {
       void refreshOrderFreightStatus(freightOrderIds);
     }
@@ -400,9 +439,10 @@ function SellerOrdersSession({
   const requiresAssumptionOrigin = assumptionModalTargets.some((target) => target.requiresOrigin);
 
   const handleOrderLookupRequest = (targetIds: string[]) => {
-    if (!freightAccess.canQuoteFreight || targetIds.length === 0) return;
-    if (targetIds.length === 1) {
-      const targetId = targetIds[0];
+    const eligibleIds = targetIds.filter(canLookupOrderId);
+    if (!freightAccess.canQuoteFreight || eligibleIds.length === 0) return;
+    if (eligibleIds.length === 1) {
+      const targetId = eligibleIds[0];
       const existing = targetId ? orderFreight.state.rowsByOrderId[targetId] : undefined;
       if (
         existing?.state === 'VISIBLE' &&
@@ -435,7 +475,7 @@ function SellerOrdersSession({
         return;
       }
     }
-    void orderFreight.lookupOrders(targetIds.map((orderId) => ({ orderId })));
+    void orderFreight.lookupOrders(eligibleIds.map((orderId) => ({ orderId })));
   };
 
   const updateAssumptionParcelField = (
@@ -523,6 +563,10 @@ function SellerOrdersSession({
   };
 
   const handleConfirmAssumptionLookup = () => {
+    if (!freightAccess.canQuoteFreight || !assumptionTargets.every(canLookupOrderId)) {
+      handleCloseAssumptionModal();
+      return;
+    }
     setAssumptionSubmitted(true);
     if (
       assumptionModalTargets.length === 0 ||
@@ -546,27 +590,25 @@ function SellerOrdersSession({
   };
 
   const columns: ColumnDef<SellerOrder>[] = [
-    ...(freightAccess.canQuoteFreight
+    ...(freightAccess.canQuoteFreight && lookupOrderIds.length > 0
       ? [
           {
             key: '__freightSelect',
             label: (
               <Checkbox
                 aria-label={t('freight.selectVisible')}
-                checked={
-                  visibleOrderIds.length > 0 &&
-                  visibleOrderIds.every((id) => orderFreight.selectedOrderIds.has(id))
-                }
+                checked={selectedLookupOrderIds.length === lookupOrderIds.length}
                 onChange={orderFreight.toggleAllVisible}
               />
             ),
-            render: (order: SellerOrder) => (
-              <Checkbox
-                aria-label={t('freight.selectOrder', { code: order.externalOrderCode })}
-                checked={orderFreight.selectedOrderIds.has(order.id)}
-                onChange={() => orderFreight.toggleOne(order.id)}
-              />
-            ),
+            render: (order: SellerOrder) =>
+              canLookupOrder(order) ? (
+                <Checkbox
+                  aria-label={t('freight.selectOrder', { code: order.externalOrderCode })}
+                  checked={orderFreight.selectedOrderIds.has(order.id)}
+                  onChange={() => orderFreight.toggleOne(order.id)}
+                />
+              ) : null,
           } satisfies ColumnDef<SellerOrder>,
         ]
       : []),
@@ -589,7 +631,7 @@ function SellerOrdersSession({
               />
             ),
             render: (order: SellerOrder) =>
-              order.dispatchReviewState === 'AWAITING_INITIAL' ? (
+              !canLookupOrder(order) ? (
                 <Checkbox
                   aria-label={tReview('chooseOrder', { code: order.externalOrderCode })}
                   checked={reviewSelection.has(order.id)}
@@ -696,7 +738,7 @@ function SellerOrdersSession({
     ...(owner
       ? [
           {
-            key: 'goodsDue',
+            key: 'goodsValue',
             label: t('collectionList.goods'),
             align: 'right' as const,
             render: (order: SellerOrder) => <OrderCollectionAmount order={order} field="goods" />,
@@ -706,13 +748,7 @@ function SellerOrdersSession({
             label: t('collectionList.shipping'),
             align: 'right' as const,
             render: (order: SellerOrder) => {
-              const row = orderFreight.state.rowsByOrderId[order.id];
-              const estimate = reviewEstimates[order.id];
-              const displayEstimate =
-                order.dispatchReviewState === 'AWAITING_INITIAL' &&
-                row?.state === 'VISIBLE' &&
-                row.orderVersion === order.version &&
-                validDispatchEstimate(estimate, row);
+              const { row, dispatchEstimateAmountVnd } = displayedFreight(order);
               return (
                 <OrderShippingAmounts
                   customer={<OrderCollectionAmount order={order} field="shipping" />}
@@ -721,13 +757,14 @@ function SellerOrdersSession({
                     order.kind !== 'WITHDRAWAL' && (
                       <OrderFreightCell
                         parcels={row?.state === 'VISIBLE' ? row.parcels : undefined}
-                        estimateAmountVnd={displayEstimate ? estimate?.amountVnd : undefined}
+                        estimatedSubtotalVnd={
+                          row?.state === 'VISIBLE' ? row.estimated.subtotalVnd : undefined
+                        }
+                        estimateAmountVnd={dispatchEstimateAmountVnd}
                         loading={
                           orderFreight.state.statusLoading ||
                           orderFreight.state.pendingOrderIds.has(order.id)
                         }
-                        canQuote={freightAccess.canQuoteFreight}
-                        onQuickLookup={() => handleOrderLookupRequest([order.id])}
                         onReviewParcel={
                           freightAccess.canQuoteFreight
                             ? (parcelId) => {
@@ -932,10 +969,10 @@ function SellerOrdersSession({
         )}
         {freightAccess.canQuoteFreight && (
           <OrderFreightBulkBar
-            selectedCount={orderFreight.selectedOrderIds.size}
+            selectedCount={selectedLookupOrderIds.length}
             canQuote={freightAccess.canQuoteFreight}
             progress={orderFreight.state.lookupProgress}
-            onLookupSelected={() => handleOrderLookupRequest([...orderFreight.selectedOrderIds])}
+            onLookupSelected={() => handleOrderLookupRequest(selectedLookupOrderIds)}
             onClearSelection={orderFreight.clearSelection}
           />
         )}
@@ -1025,6 +1062,7 @@ function SellerOrdersSession({
           scope={scope}
           isOpen={modal === 'withdrawal'}
           onClose={() => setModal(null)}
+          onOrderCreated={() => void orders.reload()}
           onAccepted={(id, code) => {
             setAccepted({ id, code });
             setModal(null);
@@ -1539,7 +1577,7 @@ function SellerOrdersSession({
           }
         }}
       >
-        {busy && <p role="status">{t('loading')}</p>}
+        {busy && !detail && <p role="status">{t('loading')}</p>}
         {error && (
           <Alert variant="error">
             {error}
@@ -1557,12 +1595,13 @@ function SellerOrdersSession({
           <div className="space-y-5">
             <OrderDetail
               order={detail}
-              freightRow={orderFreight.state.rowsByOrderId[detail.id]}
+              freightRow={detailFreight?.row}
+              dispatchEstimateAmountVnd={detailFreight?.dispatchEstimateAmountVnd}
               freightLoading={
                 orderFreight.state.statusLoading ||
                 orderFreight.state.pendingOrderIds.has(detail.id)
               }
-              canQuoteFreight={freightAccess.canQuoteFreight}
+              canQuoteFreight={freightAccess.canQuoteFreight && canLookupOrder(detail)}
               onLookupFreight={() => handleOrderLookupRequest([detail.id])}
               headerAction={
                 <Button
@@ -1577,17 +1616,11 @@ function SellerOrdersSession({
               }
               priorityActions={
                 <>
-                  {owner &&
-                    detail.dispatchReviewState === 'AWAITING_INITIAL' &&
-                    freightAccess.canQuoteFreight && (
-                      <Button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => setReviewOrders([detail])}
-                      >
-                        {tReview('title')}
-                      </Button>
-                    )}
+                  {owner && !canLookupOrder(detail) && freightAccess.canQuoteFreight && (
+                    <Button type="button" disabled={busy} onClick={() => setReviewOrders([detail])}>
+                      {tReview('title')}
+                    </Button>
+                  )}
                   {owner &&
                     !reviewOrders &&
                     modal === 'detail' &&
@@ -1615,6 +1648,16 @@ function SellerOrdersSession({
                         }}
                       />
                     )}
+                  <OrderCancellationActions
+                    key={`OrderCancellationActions:${detail.id}`}
+                    order={detail}
+                    orderCode={detail.externalOrderCode}
+                    showFreightCancellation={detail.dispatchReviewState === 'AWAITING_PACKED'}
+                    onChanged={() => {
+                      openDetail(detail.id);
+                      void orders.reload();
+                    }}
+                  />
                   <OrderLifecycleActions
                     key={`OrderLifecycleActions:${detail.id}`}
                     order={detail}
@@ -1633,15 +1676,6 @@ function SellerOrdersSession({
                   />
                 </>
               }
-            />
-            <OrderCancellationActions
-              key={`OrderCancellationActions:${detail.id}`}
-              order={detail}
-              orderCode={detail.externalOrderCode}
-              onChanged={() => {
-                openDetail(detail.id);
-                void orders.reload();
-              }}
             />
           </div>
         )}

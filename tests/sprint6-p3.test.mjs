@@ -144,6 +144,27 @@ test('private evidence never opens after session scope changes during a read', a
   };
   await assert.rejects(returns.download(wh, id, id), { code: 'AUTH.SCOPE_CHANGED' });
 });
+test('pickup default reads the original recipient of one parcel and rejects extra fields', async () => {
+  const pickup = {
+    name: 'Synthetic Person',
+    phone: '0000000123',
+    address: 'Synthetic address',
+    provinceCode: '01',
+    wardCode: '00001',
+  };
+  let url = '';
+  globalThis.fetch = async (input) => {
+    url = String(input instanceof Request ? input.url : input);
+    return ok(pickup);
+  };
+
+  assert.deepEqual(await returns.pickupDefault(wh, id), pickup);
+  assert.match(url, new RegExp(`/returns/eligible/${id}/pickup$`));
+
+  globalThis.fetch = async () => ok({ ...pickup, codAmount: '1000' });
+  await assert.rejects(returns.pickupDefault(wh, id));
+  await assert.rejects(returns.pickupDefault(wh, 'not-a-uuid'));
+});
 test('return form requires a real pickup and a positive bounded physical quantity', () => {
   const input = {
     sourceId: id,
@@ -252,4 +273,124 @@ test('reverse authorization measurements are bounded and notification uses only 
   assert.equal((await trace.lotTraceApi.notify(wh, id, command)).queued, 1);
   assert.equal(captured.url.endsWith(`/lots/${id}/notifications`), true);
   assert.deepEqual(captured.body, command);
+});
+
+test('returns warehouse scoping applies only to Seller Owner and reads contracted warehouses without listing all warehouses', async () => {
+  const warehouseApi = await server.ssrLoadModule(
+    '/src/features/inventory/api/inventoryWarehouseApi.ts',
+  );
+  assert.equal(
+    policy.can(policy.getEffectiveRoles(['SELLER_OWNER'], 'TENANT'), 'returns.view') &&
+      policy.can(policy.getEffectiveRoles(['SELLER_OWNER'], 'TENANT'), 'contract.sign'),
+    true,
+  );
+  for (const [role, scope] of [
+    ['OPS_DISPATCHER', 'PLATFORM'],
+    ['WAREHOUSE_MANAGER', 'PLATFORM'],
+    ['WAREHOUSE_STAFF', 'PLATFORM'],
+    ['SELLER_STAFF', 'TENANT'],
+  ]) {
+    assert.equal(policy.can(policy.getEffectiveRoles([role], scope), 'contract.sign'), false);
+  }
+
+  const calledPaths = [];
+  globalThis.fetch = async (url) => {
+    const request = new URL(String(url), 'https://example.test');
+    calledPaths.push(request.pathname);
+    return ok({
+      selectedWarehouses: [{ id: wh, code: 'HN-BD', name: 'Ba Đình', isActive: true }],
+    });
+  };
+  const contracted = await warehouseApi.listSellerContractWarehouses();
+  assert.deepEqual(contracted, [{ id: wh, code: 'HN-BD', name: 'Ba Đình' }]);
+  assert.deepEqual(calledPaths, ['/api/v1/commercial/quotas']);
+
+  const workspaceSource = readFileSync(
+    new URL('../src/features/inventory/components/ReturnsWorkspace.tsx', import.meta.url),
+    'utf8',
+  );
+  assert.match(
+    workspaceSource,
+    /scopeToContract\s*=\s*actorScope\s*===\s*'TENANT'\s*&&\s*can\('contract\.sign'\)/,
+  );
+  assert.match(
+    workspaceSource,
+    /useWarehouseOptions\(permitted,\s*\{\s*scopeToContract,\s*includeReturnOriginWarehouses:\s*scopeToContract,?\s*\}\)/,
+  );
+  assert.match(workspaceSource, /warehouses\.length === 1/);
+});
+
+test('return progress stepper maps lifecycle statuses and return filters match SKU, waybill, reason, and short ID', async () => {
+  const { getReturnProgressStep, countReturnGroups, filterReturnRecords } =
+    await server.ssrLoadModule('/src/features/inventory/lib/returnDisplay.ts');
+
+  assert.deepEqual(getReturnProgressStep('REQUESTED'), {
+    stage: 0,
+    completedAll: false,
+    cancelled: false,
+  });
+  for (const status of ['AUTHORIZED', 'IN_TRANSIT']) {
+    assert.deepEqual(getReturnProgressStep(status), {
+      stage: 1,
+      completedAll: false,
+      cancelled: false,
+    });
+  }
+  for (const status of ['ARRIVED', 'INSPECTING', 'REVIEW_PENDING']) {
+    assert.deepEqual(getReturnProgressStep(status), {
+      stage: 2,
+      completedAll: false,
+      cancelled: false,
+    });
+  }
+  for (const status of ['COMPLETED', 'RESTOCKED', 'QUARANTINED']) {
+    assert.deepEqual(getReturnProgressStep(status), {
+      stage: 3,
+      completedAll: true,
+      cancelled: false,
+    });
+  }
+  assert.deepEqual(getReturnProgressStep('CANCELLED'), {
+    stage: 0,
+    completedAll: false,
+    cancelled: true,
+  });
+
+  const sample = [
+    {
+      id: 'b12147d3-df2e-495f-b409-465676eb95a9',
+      status: 'COMPLETED',
+      reason: 'Khách mang không vừa',
+      reverseTrackingNumber: 'S22439161.BO.1250057842',
+      lines: [{ sku: 'DCT-8736501' }],
+    },
+    {
+      id: 'c23258e4-1111-495f-b409-465676eb95a9',
+      status: 'IN_TRANSIT',
+      reason: 'Đổi màu',
+      reverseTrackingNumber: 'GHN-9988',
+      lines: [{ sku: 'AO-THUN-M' }],
+    },
+    {
+      id: 'd34369f5-2222-495f-b409-465676eb95a9',
+      status: 'CANCELLED',
+      reason: 'Khách giữ lại',
+      reverseTrackingNumber: null,
+      lines: [{ sku: 'QUAN-JEAN' }],
+    },
+  ];
+
+  assert.deepEqual(countReturnGroups(sample), {
+    all: 3,
+    active: 1,
+    completed: 1,
+    cancelled: 1,
+  });
+  assert.equal(filterReturnRecords(sample, 'active', '').length, 1);
+  assert.equal(filterReturnRecords(sample, 'completed', '').length, 1);
+  assert.equal(filterReturnRecords(sample, 'cancelled', '').length, 1);
+  assert.equal(filterReturnRecords(sample, 'all', 'dct-8736501').length, 1);
+  assert.equal(filterReturnRecords(sample, 'all', 'GHN-9988').length, 1);
+  assert.equal(filterReturnRecords(sample, 'all', 'không vừa').length, 1);
+  assert.equal(filterReturnRecords(sample, 'all', '#B12147D3').length, 1);
 });

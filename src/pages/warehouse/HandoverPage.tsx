@@ -1,5 +1,8 @@
-import { HandoverWorkspace } from '@/features/orders';
+import { useOutletContext } from 'react-router-dom';
+
+import { HandoverWorkspace, type OutboundWarehouseScope } from '@/features/orders';
 
 export default function HandoverPage() {
-  return <HandoverWorkspace />;
+  const scope = useOutletContext<OutboundWarehouseScope | undefined>();
+  return <HandoverWorkspace scope={scope} />;
 }

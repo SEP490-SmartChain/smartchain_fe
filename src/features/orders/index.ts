@@ -8,6 +8,11 @@ export {};
 export { SellerOrders } from './components/SellerOrders';
 export { PickingWorkspace } from './components/PickingWorkspace';
 export { OutboundWorkspace } from './components/OutboundWorkspace';
+export type {
+  OutboundSeller,
+  OutboundWarehouse,
+  OutboundWarehouseScope,
+} from './types/outboundWarehouse.types';
 
 export { SellerWithdrawalForm } from './components/SellerWithdrawalForm';
 export { orderScope } from './lib/orderScope';
@@ -18,4 +23,9 @@ export { PackingWorkspace } from './components/PackingWorkspace';
 
 export { HandoverWorkspace } from './components/HandoverWorkspace';
 export { OperationsCancellationWorkspace } from './components/OperationsCancellationWorkspace';
-export { OperationsExceptionQueue } from './components/OperationsExceptionQueue';
+export {
+  ExceptionInvestigation,
+  OperationsExceptionQueue,
+} from './components/OperationsExceptionQueue';
+export { ExceptionAddressCorrection } from './components/ExceptionAddressCorrection';
+export { pendingExceptionCommand } from './lib/exceptionPending';

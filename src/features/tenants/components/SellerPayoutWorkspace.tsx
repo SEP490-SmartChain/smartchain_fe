@@ -1,12 +1,15 @@
 import { useEffect, useRef, useState } from 'react';
 
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 
 import {
   AlertCircle,
+  ArrowUpRight,
   BookOpen,
   CalendarDays,
   CalendarPlus,
+  Check,
+  Copy,
   Landmark,
   RefreshCw,
   ShieldCheck,
@@ -26,6 +29,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { useLocaleStore } from '@/stores/localeStore';
 
 import { CloseoutSettlement } from './CloseoutSettlement';
+import { DebtPaymentDialog, type DebtPaymentAction } from './DebtPaymentDialog';
 import { OnDemandStatementForm } from './OnDemandStatementForm';
 import { PayoutStatementDetail } from './PayoutStatementDetail';
 import { commercialApi } from '../api/commercialApi';
@@ -49,6 +53,8 @@ function SellerMoney({
   headerActions?: React.ReactNode;
 }) {
   const t = useTranslations('Payouts');
+  const debtText = useTranslations('DebtPayment');
+  const [debtAction, setDebtAction] = useState<DebtPaymentAction | null>(null);
   const locale = useLocaleStore((s) => s.locale);
   const { can } = useAccess();
   const [summary, setSummary] = useState<PayoutSummary | null>(null),
@@ -63,7 +69,8 @@ function SellerMoney({
     [error, setError] = useState<string | null>(null),
     [loading, setLoading] = useState(true),
     [moreLoading, setMoreLoading] = useState(false),
-    [revision, setRevision] = useState(0);
+    [revision, setRevision] = useState(0),
+    [copiedId, setCopiedId] = useState<string | null>(null);
   const request = useRef<AbortController | null>(null),
     moreBusy = useRef(false);
 
@@ -118,6 +125,21 @@ function SellerMoney({
       timeZone: 'Asia/Ho_Chi_Minh',
       dateStyle: 'medium',
     }).format(new Date(value));
+  const dateTime = (value: string) =>
+    new Intl.DateTimeFormat(locale === 'vi' ? 'vi-VN' : 'en-GB', {
+      timeZone: 'Asia/Ho_Chi_Minh',
+      dateStyle: 'medium',
+      timeStyle: 'short',
+    }).format(new Date(value));
+  const copyRef = async (id: string) => {
+    try {
+      await navigator.clipboard.writeText(id);
+      setCopiedId(id);
+      setTimeout(() => setCopiedId((prev) => (prev === id ? null : prev)), 1500);
+    } catch {
+      // Ignore clipboard permission denial
+    }
+  };
 
   const more = async () => {
     const current = request.current;
@@ -230,7 +252,10 @@ function SellerMoney({
                     {money(summary.operatingBalanceVnd)}
                   </p>
                   <p className="mb-0 mt-1 text-xs text-[var(--sc-text-secondary)]">
-                    {t('operatingHint')}
+                    {BigInt(summary.operatingBalanceVnd) < BigInt(0) &&
+                    BigInt(summary.debtVnd) > BigInt(0)
+                      ? t('operatingNegativeHint')
+                      : t('operatingHint')}
                   </p>
                 </div>
 
@@ -283,6 +308,36 @@ function SellerMoney({
                       ? t('debtHelp')
                       : `${t('debtHint')} · ${t('dueDays', { days: summary.debtDueDays })}`}
                   </p>
+                  {!tenantId && can('debt.payment.create') && (
+                    <div className="mt-3 flex flex-wrap gap-2">
+                      {BigInt(summary.debtVnd) > BigInt(0) && (
+                        <Button
+                          size="sm"
+                          onClick={() =>
+                            setDebtAction({ mode: 'create', operationKey: crypto.randomUUID() })
+                          }
+                        >
+                          {debtText('pay')}
+                        </Button>
+                      )}
+                      <Button
+                        size="sm"
+                        variant="ghost"
+                        onClick={() => setDebtAction({ mode: 'latest' })}
+                      >
+                        {debtText('latest')}
+                      </Button>
+                    </div>
+                  )}
+                  {!tenantId && BigInt(summary.debtVnd) > BigInt(0) && (
+                    <Link
+                      to="/billing"
+                      className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[var(--sc-primary)] hover:underline"
+                    >
+                      {t('goToBilling')}
+                      <ArrowUpRight size={13} aria-hidden="true" />
+                    </Link>
+                  )}
                 </div>
               </div>
 
@@ -346,9 +401,10 @@ function SellerMoney({
               <div className="w-full sm:w-64">
                 <Select
                   aria-label={t('account')}
+                  placeholder={t('allAccounts')}
+                  isPlaceholderDisabled={false}
                   value={accountKind}
                   options={[
-                    { value: '', label: `${t('operating')} & ${t('deposit')}` },
                     { value: 'OPERATING', label: t('operating') },
                     { value: 'DEPOSIT', label: t('deposit') },
                   ]}
@@ -418,9 +474,18 @@ function SellerMoney({
                       </p>
                     </div>
                     <div className="flex items-center gap-3">
-                      <span className="text-base font-semibold tabular-nums text-[var(--sc-text-primary)]">
-                        {money(row.approvedAmountVnd ?? row.eligibleAmountVnd)}
-                      </span>
+                      <div className="text-right">
+                        <div className="text-base font-semibold tabular-nums text-[var(--sc-text-primary)]">
+                          {t('payoutShort')}:{' '}
+                          {money(row.approvedAmountVnd ?? row.eligibleAmountVnd)}
+                        </div>
+                        {BigInt(row.approvedAmountVnd ?? row.eligibleAmountVnd) <= BigInt(0) &&
+                          BigInt(row.closingBalanceVnd) < BigInt(0) && (
+                            <div className="text-xs tabular-nums text-[var(--sc-text-secondary)]">
+                              {t('closingShort')}: {money(row.closingBalanceVnd)}
+                            </div>
+                          )}
+                      </div>
                       <Button size="sm" variant="outline" onClick={() => setSelected(row.id)}>
                         {t('detail')}
                       </Button>
@@ -453,7 +518,7 @@ function SellerMoney({
                         className="transition-colors hover:bg-[var(--sc-bg-secondary)]/30"
                       >
                         <td className="whitespace-nowrap px-5 py-3.5 text-xs text-[var(--sc-text-secondary)] sm:px-6">
-                          {date(entry.postedAt)}
+                          {dateTime(entry.postedAt)}
                         </td>
                         <td className="px-5 py-3.5 font-medium text-[var(--sc-text-primary)] sm:px-6">
                           <div className="flex flex-wrap items-center gap-2">
@@ -482,8 +547,27 @@ function SellerMoney({
                               ? t(`sourceType.${entry.sourceType}`)
                               : entry.sourceType}
                           </span>
-                          <span className="ml-2 font-mono tabular-nums" title={entry.sourceId}>
+                          <span
+                            className="ml-2 inline-flex items-center gap-1 font-mono tabular-nums"
+                            title={entry.sourceId}
+                          >
                             {shortReference(entry.sourceId)}
+                            <button
+                              type="button"
+                              aria-label={t('copyReference')}
+                              onClick={() => void copyRef(entry.sourceId)}
+                              className="rounded p-0.5 text-[var(--sc-text-tertiary)] transition-colors hover:bg-[var(--sc-bg-secondary)] hover:text-[var(--sc-primary)]"
+                            >
+                              {copiedId === entry.sourceId ? (
+                                <Check
+                                  size={12}
+                                  className="text-[var(--sc-success-dark)]"
+                                  aria-hidden="true"
+                                />
+                              ) : (
+                                <Copy size={12} aria-hidden="true" />
+                              )}
+                            </button>
                           </span>
                           {entry.reversesEntryId && (
                             <p className="mb-0 mt-1">
@@ -526,6 +610,13 @@ function SellerMoney({
         </Card>
       )}
 
+      {debtAction && !tenantId && can('debt.payment.create') && (
+        <DebtPaymentDialog
+          action={debtAction}
+          onClose={() => setDebtAction(null)}
+          onRecorded={() => setRevision((value) => value + 1)}
+        />
+      )}
       {selected && (
         <PayoutStatementDetail
           key={selected}

@@ -12,7 +12,6 @@ import { useTranslations } from 'next-intl';
 
 import { Alert, Button, Input, Select } from '@/components/Common';
 import Modal from '@/components/Common/Modal/Modal';
-
 import { notifyInvalidForm } from '@/lib/errorNotifications';
 
 import { serviceTariffApi } from '../api/serviceTariffApi';

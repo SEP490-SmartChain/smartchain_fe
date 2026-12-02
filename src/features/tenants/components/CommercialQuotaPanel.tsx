@@ -7,7 +7,6 @@ import { zodResolver } from '@hookform/resolvers/zod';
 import {
   ArrowRight,
   CalendarClock,
-  ChevronDown,
   Layers3,
   Package,
   RefreshCw,
@@ -24,7 +23,6 @@ import { Card } from '@/components/Common/Card/Card';
 import { Input } from '@/components/Common/Input/Input';
 import { PageHeader } from '@/components/Common/PageHeader/PageHeader';
 import { SearchableSelect } from '@/components/Common/Select/SearchableSelect';
-import { Select } from '@/components/Common/Select/Select';
 import type { Warehouse as CatalogWarehouse } from '@/features/catalog';
 import { useAccess } from '@/hooks/useAccess';
 import { notifyInvalidForm } from '@/lib/errorNotifications';
@@ -32,8 +30,8 @@ import { createUuid } from '@/lib/uuid';
 import { ApiError } from '@/services/apiClient';
 import { useAuthStore } from '@/stores/authStore';
 
+import { ContractLifecycleActions } from './ContractLifecycleActions';
 import { PlanIncludedServices } from './PlanIncludedServices';
-import { PlanWarehousePicker } from './PlanWarehousePicker';
 import {
   commercialApi,
   type CommercialPlan,
@@ -227,30 +225,26 @@ function CommercialQuotaContent({ tenantId, compact }: { tenantId?: string; comp
     },
     () => notifyInvalidForm(),
   );
-  const requestClose = close.handleSubmit(
-    async (input) => {
-      if (!contract) return;
-      setBusy(true);
-      setError(null);
-      setNotice(null);
-      try {
-        await commercialApi.requestClosure(
-          contract.version,
-          input.reason,
-          controller.current?.signal,
-        );
-        if (current()) {
-          setNotice(t('closing'));
-          await reload();
-        }
-      } catch (failure) {
-        if (current()) setError(failure instanceof Error ? failure.message : t('saveError'));
-      } finally {
-        if (current()) setBusy(false);
+  const confirmClose = async (reason: string): Promise<boolean> => {
+    if (!contract) return false;
+    setBusy(true);
+    setError(null);
+    setNotice(null);
+    try {
+      await commercialApi.requestClosure(contract.version, reason, controller.current?.signal);
+      if (current()) {
+        setNotice(t('closing'));
+        await reload();
+        return true;
       }
-    },
-    () => notifyInvalidForm(),
-  );
+      return false;
+    } catch (failure) {
+      if (current()) setError(failure instanceof Error ? failure.message : t('saveError'));
+      return false;
+    } finally {
+      if (current()) setBusy(false);
+    }
+  };
   const reject = (id: string) =>
     rejection.handleSubmit(
       async (input) => {
@@ -534,6 +528,7 @@ function CommercialQuotaContent({ tenantId, compact }: { tenantId?: string; comp
                     </Button>
                     <form onSubmit={reject(item.id)} className="flex flex-wrap items-end gap-2">
                       <Input
+                        isRequired
                         label={t('rejectionReason')}
                         {...rejection.register('reason')}
                         error={rejection.formState.errors.reason ? t('invalid') : undefined}
@@ -578,107 +573,35 @@ function CommercialQuotaContent({ tenantId, compact }: { tenantId?: string; comp
         </div>
       )}
 
-      {/* Compact Collapsible Lifecycle Actions (Plan Change & Contract Closure) */}
+      {/* Lifecycle Actions (Plan Change & Contract Closure) */}
       {!tenantId &&
         can('contract.sign') &&
         isCurrentContract &&
         ['ACTIVE', 'SUSPENDED'].includes(quota?.serviceStatus ?? '') &&
         contract && (
-          <div className="divide-y divide-[var(--sc-border-default)] border-b border-[var(--sc-border-default)]">
-            {quota?.serviceStatus === 'ACTIVE' && (
-              <details className="group">
-                <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 text-sm font-medium text-[var(--sc-text-primary)] transition-colors hover:bg-[var(--sc-bg-secondary)]/50 sm:px-6 [&::-webkit-details-marker]:hidden">
-                  <span>{t('requestChange')}</span>
-                  <ChevronDown
-                    size={16}
-                    aria-hidden="true"
-                    className="shrink-0 text-[var(--sc-text-secondary)] transition-transform group-open:rotate-180 motion-reduce:transition-none"
-                  />
-                </summary>
-                <form
-                  onSubmit={requestChange}
-                  className="space-y-3 border-t border-[var(--sc-border-light)] bg-[var(--sc-bg-secondary)]/30 px-5 py-4 sm:px-6"
-                >
-                  {pendingChange && <Alert variant="info">{t('pendingHint')}</Alert>}
-                  <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-                    <Select
-                      disabled={busy || pendingChange}
-                      label={t('newPlan')}
-                      placeholder={t('choose')}
-                      options={plans
-                        .filter(
-                          (item) =>
-                            ['BASIC', 'STANDARD'].includes(item.code) &&
-                            item.id !== quota?.plan?.id,
-                        )
-                        .map((item) => ({
-                          value: item.id,
-                          label: `${item.name} · ${
-                            item.monthlyFeeVnd
-                              ? `${BigInt(item.monthlyFeeVnd).toLocaleString('vi-VN')} VND`
-                              : '—'
-                          }`,
-                        }))}
-                      error={change.formState.errors.planVersionId ? t('invalid') : undefined}
-                      {...change.register('planVersionId')}
-                    />
-                    <Button
-                      type="submit"
-                      isLoading={busy}
-                      disabled={pendingChange || !warehouseChangeReady}
-                    >
-                      {t('sendChange')}
-                    </Button>
-                  </div>
-                  {requiresWarehouseSelection && targetPlan ? (
-                    <PlanWarehousePicker
-                      plan={targetPlan}
-                      warehouses={warehouses}
-                      loading={warehousesLoading}
-                      errorMessage={warehousesError}
-                      selectedIds={selectedWarehouseIds}
-                      confirmed={warehousesConfirmed}
-                      disabled={busy || pendingChange}
-                      currentSelectedIds={quota?.selectedWarehouses?.map((w) => w.id)}
-                      onChangeIds={setSelectedWarehouseIds}
-                      onChangeConfirmed={setWarehousesConfirmed}
-                      onRetry={() => setWarehousesRevision((count) => count + 1)}
-                    />
-                  ) : null}
-                  <p className="m-0 text-xs text-[var(--sc-text-secondary)]">
-                    {t('changeHint')} {t('enterpriseHint')}
-                  </p>
-                </form>
-              </details>
-            )}
-
-            <details className="group">
-              <summary className="flex cursor-pointer list-none items-center justify-between gap-3 px-5 py-3 text-sm font-medium text-[var(--sc-text-primary)] transition-colors hover:bg-[var(--sc-bg-secondary)]/50 sm:px-6 [&::-webkit-details-marker]:hidden">
-                <span>{t('requestClose')}</span>
-                <ChevronDown
-                  size={16}
-                  aria-hidden="true"
-                  className="shrink-0 text-[var(--sc-text-secondary)] transition-transform group-open:rotate-180 motion-reduce:transition-none"
-                />
-              </summary>
-              <form
-                onSubmit={requestClose}
-                className="space-y-3 border-t border-[var(--sc-border-light)] bg-[var(--sc-bg-secondary)]/30 px-5 py-4 sm:px-6"
-              >
-                <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
-                  <Input
-                    label={t('reason')}
-                    error={close.formState.errors.reason ? t('invalid') : undefined}
-                    {...close.register('reason')}
-                  />
-                  <Button type="submit" variant="danger" isLoading={busy}>
-                    {t('sendClose')}
-                  </Button>
-                </div>
-                <p className="m-0 text-xs text-[var(--sc-text-secondary)]">{t('closeHint')}</p>
-              </form>
-            </details>
-          </div>
+          <ContractLifecycleActions
+            quota={quota}
+            contract={contract}
+            plans={plans}
+            targetPlan={targetPlan}
+            busy={busy}
+            pendingChange={pendingChange}
+            changeForm={change}
+            closeForm={close}
+            onSubmitChange={requestChange}
+            onConfirmClose={confirmClose}
+            onInvalidClose={notifyInvalidForm}
+            requiresWarehouseSelection={requiresWarehouseSelection}
+            warehouses={warehouses}
+            warehousesLoading={warehousesLoading}
+            warehousesError={warehousesError}
+            selectedWarehouseIds={selectedWarehouseIds}
+            warehousesConfirmed={warehousesConfirmed}
+            warehouseChangeReady={warehouseChangeReady}
+            onChangeWarehouseIds={setSelectedWarehouseIds}
+            onChangeWarehousesConfirmed={setWarehousesConfirmed}
+            onRetryWarehouses={() => setWarehousesRevision((count) => count + 1)}
+          />
         )}
 
       {/* Subtle Footer Hint (replaces bulky blue Alert banner) */}

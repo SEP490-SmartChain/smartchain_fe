@@ -76,12 +76,18 @@ const contractSchema = z.object({
   confirmedAt: z.string().datetime().nullable(),
   selectedWarehouses: z.array(selectedWarehouseSchema).nullable().optional(),
 });
+const registeredBusinessProfileSchema = z.object({
+  legalName: z.string(),
+  phone: z.string().nullable(),
+  registrationNumber: z.string().nullable(),
+});
 const contractsSchema = z.object({
   currentContractId: z.string().uuid().nullable(),
   contracts: z.array(contractSchema),
   signingRequests: z.array(signingSchema),
   serviceStatus: serviceStatusSchema,
   serviceVersion: z.number().int().nonnegative(),
+  registeredBusinessProfile: registeredBusinessProfileSchema.optional(),
 });
 const invoicesSchema = z.object({
   invoices: z.array(

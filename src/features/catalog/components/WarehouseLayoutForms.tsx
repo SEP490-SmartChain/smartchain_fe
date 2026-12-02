@@ -5,18 +5,19 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useTranslations } from 'next-intl';
 
-import { Button } from '@/components/Common/Button/Button';
 import { Alert } from '@/components/Common/Alert/Alert';
+import { Button } from '@/components/Common/Button/Button';
 import { Checkbox } from '@/components/Common/Checkbox/Checkbox';
 import { Input } from '@/components/Common/Input/Input';
 import Modal from '@/components/Common/Modal/Modal';
 import { Select } from '@/components/Common/Select/Select';
-
 import { notifyInvalidForm } from '@/lib/errorNotifications';
 
 import {
   zoneFormSchema,
   binFormSchema,
+  binWeightInKilograms,
+  type BinFormInput,
   type ZoneFormValues,
   type BinFormValues,
 } from '../schemas/warehouseLayoutSchema';
@@ -69,12 +70,14 @@ export function ZoneForm({
       >
         {saveError && <Alert variant="error">{saveError}</Alert>}
         <Input
+          isRequired
           label={t('code')}
           readOnly={zone !== null}
           {...register('code')}
           error={errors.code ? t('invalid') : undefined}
         />
         <Select
+          isRequired
           label={t('zoneType')}
           {...register('zoneType')}
           error={errors?.zoneType?.message}
@@ -118,11 +121,11 @@ export function BinForm({
     watch,
     handleSubmit,
     formState: { errors, isSubmitting },
-  } = useForm<BinFormValues>({
+  } = useForm<BinFormInput, unknown, BinFormValues>({
     resolver: zodResolver(binFormSchema),
     defaultValues: {
       code: bin?.code ?? '',
-      maxWeightG: bin?.maxWeightG ?? '100000',
+      maxWeightKg: bin ? binWeightInKilograms(bin.maxWeightG) : '100',
       maxVolumeM3: bin?.maxVolumeM3 ?? '1',
       isActive: bin?.isActive ?? true,
       mode: 'single',
@@ -158,6 +161,7 @@ export function BinForm({
         {saveError && <Alert variant="error">{saveError}</Alert>}
         {!bin && storage && (
           <Select
+            isRequired
             label={t('mode')}
             {...register('mode')}
             error={errors?.mode?.message}
@@ -169,6 +173,7 @@ export function BinForm({
         )}
         {mode === 'single' ? (
           <Input
+            isRequired={bin === null}
             label={t('code')}
             readOnly={bin !== null}
             {...register('code')}
@@ -189,6 +194,7 @@ export function BinForm({
                 ] as const
               ).map((field) => (
                 <Input
+                  isRequired
                   key={field}
                   type="number"
                   min={1}
@@ -202,10 +208,11 @@ export function BinForm({
           </>
         )}
         <Input
-          label={t('maxWeightG')}
-          inputMode="numeric"
-          {...register('maxWeightG')}
-          error={errors.maxWeightG ? t('invalid') : undefined}
+          isRequired
+          label={t('maxWeightKg')}
+          inputMode="decimal"
+          {...register('maxWeightKg')}
+          error={errors.maxWeightKg ? t('invalidWeightKg') : undefined}
         />
         <Input
           label={t('maxVolumeM3')}

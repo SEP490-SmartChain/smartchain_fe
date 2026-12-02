@@ -161,7 +161,7 @@ function ClaimsQueue({
   };
   return (
     <>
-      <div className="flex flex-wrap items-end justify-between gap-3">
+      <Card className="flex flex-wrap items-end justify-between gap-3 p-4">
         <div className="w-full sm:w-64">
           <Select
             label={t('status')}
@@ -178,29 +178,25 @@ function ClaimsQueue({
           />
         </div>
         <div className="flex gap-2">
-          <Button variant="secondary" onClick={changed}>
+          <Button variant="outline" onClick={changed}>
             {t('refresh')}
           </Button>
           {canCreate && (
             <Button
               onClick={() => {
-                setCreating((v) => !v);
-                if (claimId) {
-                  navigate(
-                    warehouse ? `/claims?warehouseId=${encodeURIComponent(warehouse)}` : '/claims',
-                  );
-                }
+                setCreating(true);
               }}
             >
-              {t(creating ? 'closeCreate' : 'newClaim')}
+              {t('newClaim')}
             </Button>
           )}
         </div>
-      </div>
+      </Card>
       {creating && canCreate && (
         <CreateClaimForm
           scope={scope}
           signal={signal}
+          onClose={() => setCreating(false)}
           onCreated={(id) => {
             changed();
             open(id);
@@ -209,8 +205,13 @@ function ClaimsQueue({
       )}
       <div className="grid gap-5 lg:grid-cols-[minmax(280px,0.9fr)_minmax(0,1.6fr)]">
         <Card className="self-start overflow-hidden">
-          <div className="border-b border-[var(--sc-border-default)] p-4">
+          <div className="flex items-center justify-between border-b border-[var(--sc-border-default)] px-4 py-3.5">
             <h2 className="m-0 text-base font-semibold leading-6">{t('queue')}</h2>
+            {!loading && !error && (
+              <span className="rounded-full bg-[var(--sc-bg-secondary)] px-2.5 py-0.5 text-xs font-medium tabular-nums text-[var(--sc-text-secondary)]">
+                {items.length}
+              </span>
+            )}
           </div>
           {loading ? (
             <p className="p-5 text-sm" role="status">
@@ -228,7 +229,11 @@ function ClaimsQueue({
                 <li key={claim.id}>
                   <button
                     type="button"
-                    className={`w-full space-y-2 p-4 text-left hover:bg-[var(--sc-primary-alpha-08)] ${claim.id === claimId ? 'bg-[var(--sc-primary-alpha-08)]' : ''}`}
+                    className={`w-full space-y-2 border-l-4 p-4 text-left transition-colors hover:bg-[var(--sc-primary-alpha-08)] ${
+                      claim.id === claimId
+                        ? 'border-l-[var(--sc-primary)] bg-[var(--sc-primary-alpha-08)]'
+                        : 'border-l-transparent'
+                    }`}
                     onClick={() => open(claim.id)}
                     aria-pressed={claim.id === claimId}
                   >

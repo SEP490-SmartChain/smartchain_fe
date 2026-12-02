@@ -183,6 +183,7 @@ export function PutawayBinOverridePanel({
                   >
                     <fieldset disabled={locked} className="space-y-4">
                       <Select
+                        isRequired
                         label={t('bin')}
                         options={bins.map((b) => ({ value: b.id, label: b.code }))}
                         {...register('toBinId')}

@@ -92,15 +92,14 @@ export function WarehouseStatusModal({
           <Button onClick={() => setRetry((v) => v + 1)}>{t('retry')}</Button>
         </Alert>
       )}
-      <label>
-        {t('reason')}
-        <Input
-          value={reason}
-          minLength={3}
-          maxLength={500}
-          onChange={(e) => setReason(e.target.value)}
-        />
-      </label>
+      <Input
+        label={t('reason')}
+        isRequired
+        value={reason}
+        minLength={3}
+        maxLength={500}
+        onChange={(e) => setReason(e.target.value)}
+      />
       <div className="mt-5 flex justify-end gap-3">
         <Button variant="secondary" onClick={onClose}>
           {t('cancel')}

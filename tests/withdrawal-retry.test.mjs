@@ -5,7 +5,7 @@ import { before, after, test } from 'node:test';
 import ts from 'typescript';
 import { createServer } from 'vite';
 
-let server, ApiError, isRejectedOperation;
+let server, ApiError, isRejectedOperation, runWithdrawalBatchQueue;
 before(async () => {
   server = await createServer({
     configFile: false,
@@ -18,6 +18,9 @@ before(async () => {
   ({ ApiError } = await server.ssrLoadModule('/src/services/apiClient.ts'));
   ({ isRejectedOperation } = await server.ssrLoadModule(
     '/src/features/orders/lib/fulfillmentRetry.ts',
+  ));
+  ({ runWithdrawalBatchQueue } = await server.ssrLoadModule(
+    '/src/features/orders/lib/withdrawalBatch.ts',
   ));
 });
 after(async () => server?.close());
@@ -186,4 +189,235 @@ test('confirmed replay clears only its recovery reference and returns the origin
     ['notice', 'recovered'],
   ]);
   assert.equal(pending, null);
+});
+
+function makeBatchRow(label) {
+  const warehouseId = '00000000-0000-4000-8000-000000000001';
+  const productId = '00000000-0000-4000-8000-000000000002';
+  const lotId = `00000000-0000-4000-8000-00000000000${label === 'A' ? 1 : label === 'B' ? 2 : 3}`;
+  return {
+    key: `${warehouseId}:${productId}:${lotId}`,
+    qty: 1,
+    item: {
+      warehouseId,
+      warehouseName: 'Kho A',
+      productId,
+      sku: `SKU-${label}`,
+      productName: `Product ${label}`,
+      lotId,
+      lotCode: `LOT-${label}`,
+      availableQty: 5,
+    },
+  };
+}
+
+function createBatchHarness(createWithdrawal) {
+  let uuidSeq = 0;
+  let pendingCommand = null;
+  let pendingBatch = null;
+  let error = '';
+  let notice = '';
+  const succeeded = [];
+  const failed = {};
+  const completedAllCalls = [];
+  const persisted = [];
+  const cleared = [];
+
+  const deps = {
+    createUuid: () => `00000000-0000-4000-8000-00000000010${++uuidSeq}`,
+    isActive: () => true,
+    persistPendingWithdrawal: (cmd) => persisted.push(cmd.clientRequestId),
+    clearPendingWithdrawal: (id) => cleared.push(id),
+    createWithdrawal,
+    translateError: (code) => `err:${code}`,
+    setProgress: () => {},
+    setPendingCommand: (cmd) => {
+      pendingCommand = cmd;
+    },
+    setPendingBatch: (batch) => {
+      pendingBatch = batch;
+    },
+    onRowSucceeded: (entry) => succeeded.push(entry),
+    onRowFailed: (key, msg) => {
+      failed[key] = msg;
+    },
+    setError: (msg) => {
+      error = msg;
+    },
+    setNotice: (msg) => {
+      notice = msg;
+    },
+    onCompletedAll: (items) => {
+      completedAllCalls.push(items);
+    },
+    messages: {
+      recoveryUnavailable: 'recoveryUnavailable',
+      unknown: 'unknown',
+      rejected: 'rejected',
+      batchPartialNotice: (s, t) => `partial:${s}/${t}`,
+      batchPartialError: (f) => `failed:${f}`,
+    },
+  };
+
+  return {
+    deps,
+    state: () => ({
+      pendingCommand,
+      pendingBatch,
+      error,
+      notice,
+      succeeded,
+      failed,
+      completedAllCalls,
+      persisted,
+      cleared,
+    }),
+    resume: async () => {
+      const batch = pendingBatch;
+      assert.ok(batch);
+      const queue = [batch.currentRow, ...batch.remainingRows];
+      await runWithdrawalBatchQueue(
+        {
+          queue,
+          initialCommand: batch.currentCommand,
+          initialSucceeded: batch.succeeded,
+          initialFailedRows: batch.failedRows,
+          reason: batch.reason,
+          addressVersion: batch.addressVersion,
+          total: batch.total,
+          doneOffset: batch.total - queue.length,
+        },
+        deps,
+      );
+    },
+  };
+}
+
+test('batch retry on B keeps remaining C, preserves B clientRequestId, and completes only after C finishes', async () => {
+  const rows = [makeBatchRow('A'), makeBatchRow('B'), makeBatchRow('C')];
+  const calls = [];
+  let failB = true;
+
+  const h = createBatchHarness(async (cmd) => {
+    calls.push(cmd);
+    if (cmd.lotId === rows[1].item.lotId && failB) {
+      throw new TypeError('Connection lost');
+    }
+    return { orderId: `order-${calls.length}`, replayed: false };
+  });
+
+  await runWithdrawalBatchQueue(
+    { queue: rows, reason: undefined, addressVersion: 1, total: 3, doneOffset: 0 },
+    h.deps,
+  );
+
+  let s = h.state();
+  // A succeeded, B failed transiently, C NOT sent yet, completion NOT triggered
+  assert.equal(calls.length, 2);
+  assert.equal(s.succeeded.length, 1);
+  assert.equal(s.completedAllCalls.length, 0);
+  assert.equal(s.error, 'unknown');
+  assert.equal(s.notice, 'partial:1/3');
+  assert.equal(s.pendingCommand?.lotId, rows[1].item.lotId);
+  assert.deepEqual(
+    s.pendingBatch?.remainingRows.map((r) => r.item.lotId),
+    [rows[2].item.lotId],
+  );
+  const bRequestId = s.pendingCommand.clientRequestId;
+
+  // Retry B -> B succeeds with exact same clientRequestId, then C runs with a fresh ID, THEN onCompletedAll fires
+  failB = false;
+  await h.resume();
+  s = h.state();
+  assert.equal(calls.length, 4);
+  assert.equal(calls[2].lotId, rows[1].item.lotId);
+  assert.equal(calls[2].clientRequestId, bRequestId);
+  assert.equal(calls[3].lotId, rows[2].item.lotId);
+  assert.notEqual(calls[3].clientRequestId, bRequestId);
+  assert.equal(s.pendingCommand, null);
+  assert.equal(s.pendingBatch, null);
+  assert.equal(s.completedAllCalls.length, 1);
+  assert.equal(s.completedAllCalls[0].length, 3);
+  assert.equal(s.completedAllCalls[0][0].orderId, 'order-1');
+});
+
+test('batch retry keeps remaining C queued if B fails uncertainly a second time', async () => {
+  const rows = [makeBatchRow('A'), makeBatchRow('B'), makeBatchRow('C')];
+  const calls = [];
+  const h = createBatchHarness(async (cmd) => {
+    calls.push(cmd);
+    if (cmd.lotId === rows[1].item.lotId) throw new TypeError('Still offline');
+    return { orderId: 'order-a' };
+  });
+
+  await runWithdrawalBatchQueue(
+    { queue: rows, reason: undefined, addressVersion: 1, total: 3, doneOffset: 0 },
+    h.deps,
+  );
+  const firstBId = h.state().pendingCommand.clientRequestId;
+
+  await h.resume();
+  const s = h.state();
+  assert.equal(calls.length, 3);
+  assert.equal(calls[2].clientRequestId, firstBId);
+  assert.equal(s.completedAllCalls.length, 0);
+  assert.equal(s.pendingBatch?.remainingRows.length, 1);
+  assert.equal(s.pendingBatch?.remainingRows[0].item.lotId, rows[2].item.lotId);
+});
+
+test('batch retry continues to C when B gets business rejection and reports partial completion without closing', async () => {
+  const rows = [makeBatchRow('A'), makeBatchRow('B'), makeBatchRow('C')];
+  let rejectB = false;
+  const h = createBatchHarness(async (cmd) => {
+    if (cmd.lotId === rows[1].item.lotId) {
+      if (!rejectB) {
+        rejectB = true;
+        throw new TypeError('Timeout');
+      }
+      throw new ApiError('No stock', 422, 'ORDERS.WITHDRAWAL_STOCK_UNAVAILABLE');
+    }
+    return { orderId: `ord-${cmd.lotId}` };
+  });
+
+  await runWithdrawalBatchQueue(
+    { queue: rows, reason: undefined, addressVersion: 1, total: 3, doneOffset: 0 },
+    h.deps,
+  );
+  await h.resume();
+
+  const s = h.state();
+  assert.equal(s.succeeded.length, 2);
+  assert.equal(s.failed[rows[1].key], 'err:WITHDRAWAL_STOCK_UNAVAILABLE');
+  assert.equal(s.completedAllCalls.length, 0);
+  assert.equal(s.notice, 'partial:2/3');
+  assert.equal(s.error, 'failed:1');
+  assert.equal(s.pendingBatch, null);
+});
+
+test('batch retry preserves earlier A row failure when B recovers and C succeeds', async () => {
+  const rows = [makeBatchRow('A'), makeBatchRow('B'), makeBatchRow('C')];
+  let failB = true;
+  const h = createBatchHarness(async (cmd) => {
+    if (cmd.lotId === rows[0].item.lotId) {
+      throw new ApiError('No stock', 422, 'ORDERS.WITHDRAWAL_STOCK_UNAVAILABLE');
+    }
+    if (cmd.lotId === rows[1].item.lotId && failB) {
+      failB = false;
+      throw new TypeError('Timeout');
+    }
+    return { orderId: `ord-${cmd.lotId}` };
+  });
+
+  await runWithdrawalBatchQueue(
+    { queue: rows, reason: undefined, addressVersion: 1, total: 3, doneOffset: 0 },
+    h.deps,
+  );
+  assert.equal(h.state().failed[rows[0].key], 'err:WITHDRAWAL_STOCK_UNAVAILABLE');
+
+  await h.resume();
+  const s = h.state();
+  assert.equal(s.succeeded.length, 2);
+  assert.equal(s.completedAllCalls.length, 0);
+  assert.equal(s.notice, 'partial:2/3');
+  assert.equal(s.error, 'failed:1');
 });

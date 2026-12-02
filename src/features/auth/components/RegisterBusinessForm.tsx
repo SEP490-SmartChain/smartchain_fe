@@ -484,7 +484,10 @@ function StepRegisterForm({ verifiedEmail }: { verifiedEmail: string }) {
           htmlFor="password"
           className="mb-2 block text-sm font-medium text-[var(--sc-text-primary)]"
         >
-          {tAuth('password_label')} <span className="text-[#EF4444]">*</span>
+          {tAuth('password_label')}
+          <span aria-hidden="true" className="ml-1 text-[var(--sc-error)]">
+            *
+          </span>
         </label>
         <div className="relative">
           <input
@@ -522,7 +525,10 @@ function StepRegisterForm({ verifiedEmail }: { verifiedEmail: string }) {
           htmlFor="confirmPassword"
           className="mb-2 block text-sm font-medium text-[var(--sc-text-primary)]"
         >
-          {tAuth('confirm_password_label')} <span className="text-[#EF4444]">*</span>
+          {tAuth('confirm_password_label')}
+          <span aria-hidden="true" className="ml-1 text-[var(--sc-error)]">
+            *
+          </span>
         </label>
         <div className="relative">
           <input

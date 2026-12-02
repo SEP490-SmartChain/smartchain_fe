@@ -148,6 +148,7 @@ export function PeriodCloseWorkspace() {
 
       <Card className="grid gap-4 p-5 sm:grid-cols-[minmax(0,260px)_200px_auto] sm:items-end">
         <SearchableSelect
+          required
           className={tenantId ? undefined : "[&_button[aria-haspopup='listbox']]:pr-10"}
           label={t('seller')}
           placeholder={t('sellerPlaceholder')}
@@ -165,6 +166,7 @@ export function PeriodCloseWorkspace() {
           }))}
         />
         <Select
+          isRequired
           label={t('month')}
           value={month}
           onChange={(e) => setMonth(e.target.value)}

@@ -4,13 +4,20 @@ import { Alert, Button, Input, Select } from '@/components/Common';
 import Modal from '@/components/Common/Modal/Modal';
 import { useProducts } from '@/features/catalog';
 
-import { useOrderLocations } from '../../../hooks/useOrderLocations';
 import {
   DEFAULT_FREIGHT_TIER_COPY,
   FreightTierCards,
   formatFreightVnd,
   type FreightTierCardCopy,
 } from './FreightTierCards';
+import { useOrderLocations } from '../../../hooks/useOrderLocations';
+import {
+  estimateInputSchema,
+  preventInvalidIntegerKeyDown,
+  validateExplicitVndField,
+  validateParcelIntegerField,
+  type FreightDraftSeed,
+} from '../../shared';
 import { useQuickFreightLookup } from '../hooks/useQuickFreightLookup';
 import {
   DEFAULT_QUICK_PARCEL,
@@ -19,13 +26,6 @@ import {
   type QuickLookupSkuLine,
   type QuickParcelSkuOption,
 } from '../model/quickLookupController';
-import {
-  estimateInputSchema,
-  preventInvalidIntegerKeyDown,
-  validateExplicitVndField,
-  validateParcelIntegerField,
-  type FreightDraftSeed,
-} from '../../shared';
 
 export interface QuickLookupCopy {
   readonly title: string;
@@ -165,7 +165,7 @@ export function QuickFreightLookupModal({
       row.qty >= 1 ? [{ product: row.product, qty: row.qty }] : [],
     );
     const summary = summarizeSkuLinesForParcel(lines);
-    if (summary.totalWeightG > 0) setWeightG(String(Math.min(1_000_000, summary.totalWeightG)));
+    if (summary.totalWeightG > 0) setWeightG(String(summary.totalWeightG));
     if (summary.totalItemCount > 0) setItemCount(String(summary.totalItemCount));
     if (summary.parcel) {
       setLengthCm(String(summary.parcel.lengthCm));

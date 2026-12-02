@@ -26,12 +26,12 @@ function visit(node) {
 visit(tree);
 const elements = nodes.filter(ts.isJsxElement);
 const referenceDeclaration = tree.statements.find(
-  (node) => ts.isFunctionDeclaration(node) && node.name?.text === 'shortWaveReference',
+  (node) => ts.isFunctionDeclaration(node) && node.name?.text === 'waveDisplayReference',
 );
 const referenceCode = ts.transpileModule(referenceDeclaration.getText(tree), {
   compilerOptions: { target: ts.ScriptTarget.ES2022 },
 }).outputText;
-const shortWaveReference = new Function(`${referenceCode}; return shortWaveReference;`)();
+const waveDisplayReference = new Function(`${referenceCode}; return waveDisplayReference;`)();
 function translatedElement(key, tag = 'Button') {
   return elements.find(
     (node) =>
@@ -65,7 +65,7 @@ function evaluate(node, bindings = {}) {
     React,
     Button,
     Badge: ({ label }) => React.createElement('span', null, label),
-    shortWaveReference,
+    waveDisplayReference,
     t: (key, values) => (key === 'waveReference' ? `Wave ${values.code}` : key),
     ...bindings,
   };
@@ -108,7 +108,7 @@ function waveControl(overrides = {}) {
 test('wave rows show short references, cutoff and status with the full code available on demand', () => {
   const html = renderToStaticMarkup(waveControl());
   assert.ok(html.includes(wave.waveCode));
-  assert.ok(html.includes(`Wave ${shortWaveReference(wave.waveCode)}`));
+  assert.ok(html.includes('Wave 00000000'));
   assert.ok(html.includes('26/10/2026'));
   assert.ok(html.includes('15:09:10'));
   assert.ok(html.includes('statuses.ASSIGNED'));
@@ -132,7 +132,28 @@ test('wave selection announces the selected state and preserves selection identi
 test('the pick-list heading shares the row reference and retains the authoritative code in its title', () => {
   const heading = evaluate(translatedElement('pickList', 'h2'), { detail: wave });
   assert.equal(heading.props.title, wave.waveCode);
-  assert.ok(renderToStaticMarkup(heading).includes(`Wave ${shortWaveReference(wave.waveCode)}`));
+  assert.ok(renderToStaticMarkup(heading).includes('Wave 00000000'));
+});
+
+test('the warehouse reference appears in the wave row, heading and print control', () => {
+  const displayCode = 'PICK-HN-BD-20261130-1000';
+  const current = { ...wave, displayCode, lines: [] };
+  const row = waveControl({ w: current });
+  assert.ok(row.props['aria-label'].includes(`Wave ${displayCode}`));
+  assert.equal(row.props.title, displayCode);
+  assert.ok(renderToStaticMarkup(row).includes(`Wave ${displayCode}`));
+  const heading = evaluate(translatedElement('pickList', 'h2'), { detail: current });
+  assert.ok(renderToStaticMarkup(heading).includes(`Wave ${displayCode}`));
+  const labels = nodes.find(
+    (node) =>
+      ts.isJsxSelfClosingElement(node) &&
+      node.tagName.getText(tree) === 'PickLineLabels' &&
+      node.getText(tree).includes('lines={detail.lines}'),
+  );
+  assert.equal(
+    evaluate(labels, { detail: current, PickLineLabels: () => null }).props.reference,
+    displayCode,
+  );
 });
 
 test('refresh returns to the first wave page without altering the pending command or selection', () => {

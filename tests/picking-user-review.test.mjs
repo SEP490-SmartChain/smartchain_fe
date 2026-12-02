@@ -193,7 +193,7 @@ test('the lot scan is optional in the form so the server decides when the bin im
   assert.equal(scanSchema.safeParse({ ...scan, binScan: '' }).success, false);
 });
 
-function pickingSession(result) {
+function pickingSession(result, { activeRequest = null, requestStatus, interval } = {}) {
   const tree = sourceTree('../src/features/orders/components/PickingWorkspace.tsx');
   const declaration = tree.statements.find(
     (node) => ts.isFunctionDeclaration(node) && node.name?.text === 'PickingScope',
@@ -216,11 +216,13 @@ function pickingSession(result) {
     '',
     0,
     null,
-    null,
+    activeRequest,
     false,
   ];
   let index = 0;
   const navigations = [];
+  const effects = [];
+  const updates = [];
   const bindings = {
     React: {
       createElement: (type, props, ...children) => ({
@@ -233,14 +235,17 @@ function pickingSession(result) {
     useLocale: () => 'en',
     useTranslations: () => Object.assign((key) => key, { has: () => false }),
     useAccess: () => ({ can: () => true }),
-    useState: () => [state[index++], () => {}],
+    useState: () => [state[index++], (value) => updates.push(value)],
     useRef: (current) => ({ current }),
-    useEffect() {},
+    useEffect: (run, dependencies) => effects.push({ run, dependencies }),
     useNavigate: () => (target) => navigations.push(target),
-    pickingApi: { execute: async () => result },
+    pickingApi: { execute: async () => result, requestStatus },
+    setInterval: interval?.start,
+    clearInterval: interval?.stop,
+    createUuid: () => 'create-reference',
     persistFulfillmentPending() {},
     clearFulfillmentPending() {},
-    shortWaveReference: (value) => value,
+    waveDisplayReference: (wave) => wave.displayCode ?? wave.waveCode,
     Card: 'Card',
     CardContent: 'CardContent',
     Select: 'Select',
@@ -258,8 +263,63 @@ function pickingSession(result) {
   const render = new Function(...Object.keys(bindings), `${code}; return PickingScope;`)(
     ...Object.values(bindings),
   );
-  return { ui: render(), navigations };
+  return { ui: render({ realtimeConnected: true }), navigations, effects, updates };
 }
+
+test('an accepted wave request skips refreshing the pick list and backlog until it completes', async () => {
+  const { ui, updates } = pickingSession({ status: 'PROCESSING', requestId: 'pending-wave' });
+  nodes(ui)
+    .find((node) => node.type === 'WaveForm')
+    .props.onSubmit({ cutoffAt: validCutoff });
+  await new Promise(setImmediate);
+
+  assert.ok(updates.includes('pending-wave'));
+  assert.ok(updates.includes('waveProcessing'));
+  assert.ok(!updates.some((value) => typeof value === 'function'));
+});
+
+test('a wave assigned to another user can open promptly without a realtime event', async () => {
+  let onInterval;
+  let intervalMs;
+  let stopped;
+  const calls = [];
+  const { effects, updates } = pickingSession(null, {
+    activeRequest: 'pending-wave',
+    requestStatus: async (warehouse, requestId, signal) => {
+      calls.push({ warehouse, requestId, signal });
+      return calls.length === 1
+        ? { status: 'PROCESSING' }
+        : { status: 'COMPLETED', waveId: 'new-wave' };
+    },
+    interval: {
+      start: (callback, ms) => {
+        onInterval = callback;
+        intervalMs = ms;
+        return 1;
+      },
+      stop: (timer) => {
+        stopped = timer;
+      },
+    },
+  });
+  const effect = effects.find(({ dependencies }) => dependencies?.includes('pending-wave'));
+  const cleanup = effect.run();
+  await new Promise(setImmediate);
+  assert.equal(calls.length, 1);
+  assert.equal(intervalMs, 1000);
+  assert.ok(!updates.includes('confirmed'));
+
+  onInterval();
+  await new Promise(setImmediate);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].warehouse, 'warehouse-a');
+  assert.equal(calls[1].requestId, 'pending-wave');
+  assert.ok(updates.includes('new-wave'));
+  assert.ok(updates.includes('confirmed'));
+  cleanup();
+  assert.equal(stopped, 1);
+  assert.equal(calls[1].signal.aborted, true);
+});
 
 test('finishing a visible line never opens packing while the server reports other parcel holds', async () => {
   const { ui, navigations } = pickingSession({

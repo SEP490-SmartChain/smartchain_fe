@@ -36,6 +36,7 @@ function AccountManager() {
   const [editing, setEditing] = useState<CarrierAccount | null | undefined>();
   const [revoking, setRevoking] = useState<CarrierAccount | null>(null);
   const [busy, setBusy] = useState<string | null>(null);
+  const [showRevoked, setShowRevoked] = useState(false);
 
   useEffect(() => {
     const abort = new AbortController();
@@ -243,8 +244,22 @@ function AccountManager() {
             setCursor(undefined);
           }}
         />
+        <label className="flex cursor-pointer items-center gap-2 self-end pb-2.5 text-sm text-[var(--sc-text-primary)]">
+          <input
+            type="checkbox"
+            checked={showRevoked}
+            onChange={(event) => setShowRevoked(event.target.checked)}
+            className="h-4 w-4 rounded border-[var(--sc-border-default)] accent-[var(--sc-primary)]"
+          />
+          <span>{t('showRevoked')}</span>
+        </label>
       </div>
-      <DataTable data={rows} columns={columns} isLoading={loading} emptyMessage={t('empty')} />
+      <DataTable
+        data={showRevoked ? rows : rows.filter((row) => row.status !== 'REVOKED')}
+        columns={columns}
+        isLoading={loading}
+        emptyMessage={t('empty')}
+      />
       <div className="flex justify-end gap-2">
         <Button
           variant="outline"

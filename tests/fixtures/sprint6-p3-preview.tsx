@@ -128,6 +128,10 @@ window.fetch = async (input, init = {}) => {
     location.origin,
   );
   if (url.hostname === 'private.example.test') return new Response('', { status: 200 });
+  if (url.pathname.endsWith('/commercial/quotas'))
+    return ok({
+      selectedWarehouses: [{ id: id(1), code: 'HN-01', name: 'Kho Hà Nội', isActive: true }],
+    });
   if (url.pathname.endsWith('/warehouses'))
     return ok([{ id: id(1), code: 'HN-01', name: 'Kho Hà Nội' }], {
       limit: 50,

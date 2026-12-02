@@ -7,9 +7,19 @@ import { withdrawalAddressFormSchema, withdrawalCommandSchema } from '../schemas
 export const withdrawalAddressSchema = withdrawalAddressFormSchema
   .extend({ version: z.number().int().positive() })
   .strict();
+export const suggestedWithdrawalAddressSchema = z
+  .object({
+    recipientName: z.string().max(150),
+    recipientPhone: z.string().max(20),
+    address: z.string().max(500),
+    provinceCode: z.string().max(10),
+    wardCode: z.string().max(10),
+  })
+  .strict();
 export const withdrawalOptionsSchema = z
   .object({
     address: withdrawalAddressSchema.nullable(),
+    suggestedAddress: suggestedWithdrawalAddressSchema.nullable().optional(),
     items: z
       .array(
         z
@@ -29,6 +39,7 @@ export const withdrawalOptionsSchema = z
     nextCursor: z.string().max(110).nullable(),
   })
   .strict();
+export type WithdrawalItem = z.infer<typeof withdrawalOptionsSchema>['items'][number];
 const locationsSchema = z
   .array(
     z
@@ -48,7 +59,7 @@ export const withdrawalApi = {
     const { data } = await apiClient.get<ApiResponse<unknown>>(`${base}/options`, {
       signal,
       silent: true,
-      params: cursor ? { cursor } : undefined,
+      params: cursor ? { cursor } : { includeSuggestedAddress: 'true' },
     });
     return withdrawalOptionsSchema.parse(data);
   },

@@ -28,6 +28,7 @@ import { useAuthStore } from '@/stores/authStore';
 import { ReportVisuals } from './ReportVisuals';
 import styles from './ReportVisuals.module.css';
 import { reportApi } from '../api/reportApi';
+import { formatReportDate } from '../lib/reportPresentation';
 import {
   reportFilterSchema,
   reportKindSchema,
@@ -102,7 +103,7 @@ function ScopedReports({ initialView }: { initialView?: ReportKind }) {
   }
   if (!view || !options.views.includes(view)) return <Alert variant="warning">{t('denied')}</Alert>;
   return (
-    <div className="sc-page-enter space-y-6">
+    <div className="sc-page-enter space-y-4">
       <header className={styles.hero}>
         <div className={styles.heroCopy}>
           <p className={styles.heroKicker}>
@@ -110,7 +111,13 @@ function ScopedReports({ initialView }: { initialView?: ReportKind }) {
             {t('eyebrow')}
           </p>
           <h1>{t('views.' + view)}</h1>
-          <p>{initialView ? t('subtitle') : t('dashboardSubtitle')}</p>
+          <p>
+            {t.has('viewSubtitles.' + view)
+              ? t('viewSubtitles.' + view)
+              : initialView
+                ? t('subtitle')
+                : t('dashboardSubtitle')}
+          </p>
         </div>
         <div className={styles.heroMeta}>
           <strong>
@@ -240,17 +247,78 @@ function ReportPanel({ view, options }: { view: ReportKind; options: ReportOptio
     );
     return unit === 'VND' ? `${text} VND` : unit === 'percent' ? `${text}%` : text;
   };
+  const applyDatePreset = (preset: '7d' | '30d' | 'month') => {
+    const end = today;
+    const start =
+      preset === '7d'
+        ? new Date(Date.parse(today) - 6 * DAY_MS).toISOString().slice(0, 10)
+        : preset === '30d'
+          ? new Date(Date.parse(today) - 29 * DAY_MS).toISOString().slice(0, 10)
+          : `${today.slice(0, 8)}01`;
+    form.setValue('from', start, { shouldValidate: true });
+    form.setValue('to', end, { shouldValidate: true });
+    const nextFilters = { ...form.getValues(), from: start, to: end };
+    setCursor(undefined);
+    setBack([]);
+    setFilters(nextFilters);
+    setRevision((value) => value + 1);
+  };
+  const datePresets: { id: '7d' | '30d' | 'month'; from: string; label: string }[] = [
+    {
+      id: '7d',
+      from: new Date(Date.parse(today) - 6 * DAY_MS).toISOString().slice(0, 10),
+      label: t('presets.last7Days'),
+    },
+    {
+      id: '30d',
+      from: new Date(Date.parse(today) - 29 * DAY_MS).toISOString().slice(0, 10),
+      label: t('presets.last30Days'),
+    },
+    {
+      id: 'month',
+      from: `${today.slice(0, 8)}01`,
+      label: t('presets.thisMonth'),
+    },
+  ];
   return (
-    <div className="space-y-5">
+    <div className="space-y-4">
       <Card className={styles.toolbar}>
-        <div className="mb-4 flex items-center justify-between gap-3">
-          <div className="flex items-center gap-2">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-wrap items-center gap-2">
             <span className="h-2 w-2 rounded-full bg-[var(--sc-primary)]" aria-hidden="true" />
             <h2 className="m-0 text-sm font-semibold">
               {view === 'health' ? t('views.health') : t('filterTitle')}
             </h2>
+            {view !== 'health' && (
+              <span className="rounded-md bg-[var(--sc-bg-secondary)] px-2 py-0.5 text-xs font-medium text-[var(--sc-text-secondary)] tabular-nums">
+                {formatReportDate(filters.from, locale)} – {formatReportDate(filters.to, locale)}
+              </span>
+            )}
           </div>
-          <div className="flex items-center gap-1">
+          <div className="flex flex-wrap items-center gap-1.5">
+            {view !== 'health' && (
+              <div className="mr-1 inline-flex items-center gap-1 rounded-lg bg-[var(--sc-bg-secondary)] p-0.5">
+                {datePresets.map((preset) => {
+                  const isActive = filters.from === preset.from && filters.to === today;
+                  return (
+                    <button
+                      key={preset.id}
+                      type="button"
+                      disabled={loading}
+                      onClick={() => applyDatePreset(preset.id)}
+                      className={
+                        'rounded-md px-2.5 py-1 text-xs font-medium transition-colors ' +
+                        (isActive
+                          ? 'bg-[var(--sc-bg-surface)] text-[var(--sc-primary)] shadow-xs'
+                          : 'text-[var(--sc-text-secondary)] hover:text-[var(--sc-text-primary)]')
+                      }
+                    >
+                      {preset.label}
+                    </button>
+                  );
+                })}
+              </div>
+            )}
             <span
               className={styles.updatedAt}
               title={

@@ -33,7 +33,7 @@ after(async () => {
   await server?.close();
 });
 
-test('SKU parcel summary rounds decimal cm via Math.ceil without summing dimensions across multi-item carts', () => {
+test('SKU parcel summary rounds measurements after estimating the whole parcel', () => {
   const decimalSku = {
     id: '00000500-0000-4000-8000-000000000001',
     sku: 'SKU-DEC',
@@ -42,7 +42,7 @@ test('SKU parcel summary rounds decimal cm via Math.ceil without summing dimensi
     lengthCm: '20.2',
     widthCm: '15.0',
     heightCm: '9.1',
-    declaredValue: '150000',
+    declaredValue: '150000.00',
   };
   const single = lookup.summarizeSkuLinesForParcel([{ product: decimalSku, qty: 1 }]);
   assert.equal(single.reason, 'OK');
@@ -74,14 +74,35 @@ test('SKU parcel summary rounds decimal cm via Math.ceil without summing dimensi
   assert.equal(multi.totalWeightG, 1050);
   assert.equal(multi.totalItemCount, 3);
   assert.equal(multi.totalDeclaredValueVnd, '350000');
-  // Length/width/height NEVER summed across SKUs (must be <= max, not 21 + 12 = 33).
-  assert.equal(multi.parcel.lengthCm, 21);
+  assert.deepEqual(multi.parcel, {
+    weightG: 1050,
+    lengthCm: 21,
+    widthCm: 15,
+    heightCm: 26,
+    itemCount: 3,
+  });
 
   const missingDims = lookup.summarizeSkuLinesForParcel([
     { product: { ...secondSku, widthCm: '0' }, qty: 1 },
   ]);
   assert.equal(missingDims.reason, 'MISSING_PRODUCT_DIMENSIONS');
   assert.equal(missingDims.parcel, null);
+});
+
+test('bulk SKU parcels use the same volume estimate as dispatch review', () => {
+  const bulk = lookup.summarizeSkuLinesForParcel([
+    {
+      product: { weightG: 10, lengthCm: '10', widthCm: '10', heightCm: '1', declaredValue: '0' },
+      qty: 200,
+    },
+  ]);
+  assert.deepEqual(bulk.parcel, {
+    weightG: 2000,
+    lengthCm: 28,
+    widthCm: 28,
+    heightCm: 26,
+    itemCount: 200,
+  });
 });
 
 test('QuickLookupController handles 0/1/many origins, ignores stale late Huế response after Đà Nẵng, expires at 5m, and wipes on scope switch', async () => {
@@ -187,9 +208,24 @@ test('QuickLookupController handles 0/1/many origins, ignores stale late Huế r
     seedId: 'seed-1',
     input: danangInput,
     deliveryTier: 'BALANCED',
-    items: [],
+    items: [
+      {
+        product: {
+          id: '00000500-0000-4000-8000-000000000001',
+          name: 'Item A',
+          sku: 'A',
+          weightG: 100,
+          lengthCm: '20',
+          widthCm: '10',
+          heightCm: '15',
+          declaredValue: '125000.00',
+        },
+        qty: 3,
+      },
+    ],
   });
   assert.equal('warehouseId' in seed, false);
+  assert.equal(seed.items[0].product.declaredValue, '125000.00');
   assert.equal(seed.toProvinceCode, '48');
   assert.equal(seed.deliveryTier, 'BALANCED');
   const consumed = new Set();

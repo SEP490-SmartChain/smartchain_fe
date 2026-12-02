@@ -7,7 +7,6 @@ import { Button } from '@/components/Common/Button/Button';
 import { Card, CardHeader } from '@/components/Common/Card/Card';
 import { Input } from '@/components/Common/Input/Input';
 import { Select } from '@/components/Common/Select/Select';
-
 import { notifyInvalidForm } from '@/lib/errorNotifications';
 
 import { adminDivisionApi, type AdminDivision } from '../api/adminDivisionApi';

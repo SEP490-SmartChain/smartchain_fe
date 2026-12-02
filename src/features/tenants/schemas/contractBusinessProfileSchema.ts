@@ -12,6 +12,19 @@ function hasValidContent(value: string): boolean {
   return !/\p{Cc}/u.test(value) && !PLACEHOLDER_TEXT.test(compact);
 }
 
+const REPRESENTATIVE_NAME_PATTERN =
+  /^\p{L}[\p{L}\p{M}]*(?:(?:[’'-]|\.? +)\p{L}[\p{L}\p{M}]*)*\.?$/u;
+
+export function isValidRepresentativeName(value: string): boolean {
+  const trimmed = value.trim();
+  return (
+    trimmed.length >= 2 &&
+    trimmed.length <= 100 &&
+    hasValidContent(trimmed) &&
+    REPRESENTATIVE_NAME_PATTERN.test(trimmed)
+  );
+}
+
 export function contractBusinessProfileSchema(required: boolean) {
   const text = (min: number, max: number) =>
     z
@@ -30,9 +43,7 @@ export function contractBusinessProfileSchema(required: boolean) {
         .trim()
         .regex(/^$|^(?=[A-Za-z0-9-]*[A-Za-z0-9])[A-Za-z0-9-]{3,30}$/),
       representativeName: text(2, 100).refine(
-        (value) =>
-          (!required && !value) ||
-          /^\p{L}[\p{L}\p{M}]*(?:(?:[’'-]|\.? +)\p{L}[\p{L}\p{M}]*)*\.?$/u.test(value),
+        (value) => (!required && !value) || REPRESENTATIVE_NAME_PATTERN.test(value),
       ),
       authorityBasis: z.enum(['', ...AUTHORITY_OPTIONS]),
       authorizationReference: z.string().trim(),

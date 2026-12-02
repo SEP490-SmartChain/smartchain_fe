@@ -153,6 +153,7 @@ export function ExceptionAddressCorrection({
           )}
         >
           <Select
+            isRequired
             label={t('province')}
             disabled={busy}
             options={source.locations
@@ -166,6 +167,7 @@ export function ExceptionAddressCorrection({
             error={form.formState.errors.toProvinceCode ? t('invalidInput') : undefined}
           />
           <Select
+            isRequired
             label={t('ward')}
             disabled={busy}
             options={source.locations

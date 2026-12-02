@@ -294,6 +294,7 @@ export function CloseoutSettlement({
                 }
               >
                 <Input
+                  isRequired
                   key={`amount-${action}`}
                   label={t('amount')}
                   placeholder="VD: 3000000"
@@ -304,6 +305,7 @@ export function CloseoutSettlement({
                   error={fields.formState.errors.amountVnd ? t('invalidAmount') : undefined}
                 />
                 <Input
+                  isRequired
                   key={`reason-${action}`}
                   label={t('reason')}
                   {...(action === 'offsets'
@@ -313,6 +315,7 @@ export function CloseoutSettlement({
                   error={fields.formState.errors.reason ? t('invalidReason') : undefined}
                 />
                 <Input
+                  isRequired
                   type="file"
                   accept="application/pdf"
                   label={t('evidence')}
@@ -323,6 +326,7 @@ export function CloseoutSettlement({
                 {action === 'refunds' && (
                   <>
                     <Input
+                      isRequired
                       label={t('bankReference')}
                       placeholder="VD: VCB-99887766"
                       {...refund.register('bankReference')}
@@ -332,6 +336,7 @@ export function CloseoutSettlement({
                       }
                     />
                     <Input
+                      isRequired
                       type="datetime-local"
                       label={t('transferredAt')}
                       value={localTransferTime}

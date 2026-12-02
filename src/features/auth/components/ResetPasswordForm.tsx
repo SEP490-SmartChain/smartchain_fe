@@ -8,7 +8,6 @@ import { Eye, EyeOff, Lock, MailCheck } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
 import { Alert, Button, Input } from '@/components/Common';
-
 import { notifyInvalidForm } from '@/lib/errorNotifications';
 
 import { usePasswordResetConfirm } from '../hooks/usePasswordResetConfirm';

@@ -362,6 +362,7 @@ export function AddWarehouseModal({ isOpen, onClose, onSuccess, warehouse = null
               </label>
             ) : (
               <Select
+                isRequired
                 {...register('region')}
                 label={t('region')}
                 options={(['NORTH', 'CENTRAL', 'SOUTH'] as const).map((value) => ({

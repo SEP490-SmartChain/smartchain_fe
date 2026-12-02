@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { before, after, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
@@ -170,4 +171,79 @@ test('inventory accepts platform warehouse labels with nullable seller scope and
   assert.deepEqual((await warehouseApi.listInventoryWarehouses()).items, [
     { id: seedId, code: 'HN', name: 'Synthetic warehouse' },
   ]);
+});
+
+test('seller contract warehouses reads /v1/commercial/quotas with no-store, strips extras, and deduplicates', async () => {
+  const wh1 = '00000015-0000-0000-0000-000000000001';
+  const wh2 = '00000015-0000-0000-0000-000000000002';
+  globalThis.fetch = async (url, options) => {
+    const request = new URL(url, 'https://example.test');
+    assert.equal(request.pathname, '/api/v1/commercial/quotas');
+    assert.equal(options.cache, 'no-store');
+    return ok({
+      plan: { code: 'BASIC' },
+      usage: { occupiedWarehouses: 1 },
+      selectedWarehouses: [
+        { id: wh1, code: 'HN-BD', name: 'Ba Đình', isActive: true },
+        { id: wh1, code: 'HN-BD', name: 'Ba Đình', isActive: true },
+        { id: wh2, code: 'HCM-Q1', name: 'Quận 1', isActive: false },
+      ],
+    });
+  };
+  assert.deepEqual(await warehouseApi.listSellerContractWarehouses(), [
+    { id: wh1, code: 'HN-BD', name: 'Ba Đình' },
+    { id: wh2, code: 'HCM-Q1', name: 'Quận 1' },
+  ]);
+});
+
+test('seller contract warehouses returns null only when unrestricted and preserves empty array', async () => {
+  globalThis.fetch = async () => ok({ selectedWarehouses: null });
+  assert.equal(await warehouseApi.listSellerContractWarehouses(), null);
+
+  globalThis.fetch = async () => ok({});
+  assert.equal(await warehouseApi.listSellerContractWarehouses(), null);
+
+  globalThis.fetch = async () => ok({ selectedWarehouses: [] });
+  assert.deepEqual(await warehouseApi.listSellerContractWarehouses(), []);
+
+  globalThis.fetch = async () =>
+    ok({ selectedWarehouses: [{ id: 'not-a-uuid', code: 'BAD', name: 'Invalid' }] });
+  await assert.rejects(warehouseApi.listSellerContractWarehouses());
+});
+
+test('P2-4: listSellerReturnWarehouses reads /v1/returns/warehouses and mergeWarehouseOptions deduplicates and sorts', async () => {
+  const whA = '00000016-0000-0000-0000-000000000001';
+  const whB = '00000016-0000-0000-0000-000000000002';
+  globalThis.fetch = async (url, options) => {
+    const request = new URL(url, 'https://example.test');
+    assert.equal(request.pathname, '/api/v1/returns/warehouses');
+    assert.equal(options.cache, 'no-store');
+    return ok({
+      items: [
+        { id: whA, code: 'HN-OLD', name: 'Kho cũ Hà Nội' },
+        { id: whB, code: 'HCM-NEW', name: 'Kho mới TP.HCM' },
+      ],
+    });
+  };
+  const origins = await warehouseApi.listSellerReturnWarehouses();
+  assert.deepEqual(origins, [
+    { id: whA, code: 'HN-OLD', name: 'Kho cũ Hà Nội' },
+    { id: whB, code: 'HCM-NEW', name: 'Kho mới TP.HCM' },
+  ]);
+
+  const merged = warehouseApi.mergeWarehouseOptions(
+    [{ id: whB, code: 'HCM-NEW', name: 'Kho mới TP.HCM' }],
+    origins,
+  );
+  assert.deepEqual(merged, [
+    { id: whB, code: 'HCM-NEW', name: 'Kho mới TP.HCM' },
+    { id: whA, code: 'HN-OLD', name: 'Kho cũ Hà Nội' },
+  ]);
+
+  const hookSource = readFileSync(
+    new URL('../src/features/inventory/hooks/useWarehouseOptions.ts', import.meta.url),
+    'utf8',
+  );
+  assert.ok(hookSource.includes('includeReturnOriginWarehouses'));
+  assert.ok(hookSource.includes('error instanceof ApiError && error.status === 404'));
 });

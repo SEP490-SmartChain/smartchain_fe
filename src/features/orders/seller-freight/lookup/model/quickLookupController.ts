@@ -1,28 +1,20 @@
+import { catalogUnitPrice } from '../../../lib/catalogUnitPrice';
 import {
   isQuoteExpired,
   normalizeInput,
   normalizeMoneyForQuote,
   quoteInputKey,
-  roundSkuDimensionCm,
   type EstimateClient,
   type EstimateInput,
   type EstimateResult,
   type FreightDraftSeed,
   type Origin,
   type ParcelDimensions,
+  type QuickParcelSkuOption,
   type Tier,
 } from '../../shared';
 
-export interface QuickParcelSkuOption {
-  readonly id: string;
-  readonly sku: string;
-  readonly name: string;
-  readonly weightG: number;
-  readonly lengthCm: string | number;
-  readonly widthCm: string | number;
-  readonly heightCm: string | number;
-  readonly declaredValue: string | number;
-}
+export type { QuickParcelSkuOption } from '../../shared';
 
 export interface QuickLookupSkuLine {
   readonly product: QuickParcelSkuOption;
@@ -62,10 +54,9 @@ export function parseExplicitQuickMoneyInput(raw: string): string | null {
 }
 
 /**
- * Summarizes weight, quantity, and declared value from selected SKUs.
- * - Single SKU with qty=1 rounds decimal cm up (`Math.ceil`) to integer adapter cm.
- * - Multiple SKUs or qty > 1 NEVER sums 3 dimensions linearly; pre-populates max single dimensions
- *   (or default box when missing) and marks `needsManualReview=true` so the seller verifies the outer parcel box.
+ * Match estimateParcelFromSkuItems in the backend dispatch review projection.
+ * Keep the catalog orientation for one item. For multiple items, stack the shortest
+ * sides, or use a box based on total volume when the stack would be too tall.
  */
 export function summarizeSkuLinesForParcel(
   lines: readonly QuickLookupSkuLine[],
@@ -85,39 +76,47 @@ export function summarizeSkuLinesForParcel(
   let totalWeightG = 0;
   let totalItemCount = 0;
   let totalDeclaredValue = BigInt(0);
-  let maxLength = 0;
-  let maxWidth = 0;
-  let maxHeight = 0;
+  let catalogDimensions: [number, number, number] = [0, 0, 0];
+  let maxLong = 0;
+  let maxMid = 0;
+  let maxShort = 0;
+  let stackedShort = 0;
+  let totalVolume = 0;
   let missingDim = false;
 
   for (const line of validLines) {
     const qty = Math.trunc(line.qty);
     totalItemCount += qty;
-    const weight = Math.ceil(line.product.weightG);
+    const weight = Number(line.product.weightG);
     if (!Number.isFinite(weight) || weight <= 0) {
       missingDim = true;
     } else {
       totalWeightG += weight * qty;
     }
 
-    const l = roundSkuDimensionCm(line.product.lengthCm);
-    const w = roundSkuDimensionCm(line.product.widthCm);
-    const h = roundSkuDimensionCm(line.product.heightCm);
-    if (l === null || w === null || h === null) {
+    const length = Number(line.product.lengthCm);
+    const width = Number(line.product.widthCm);
+    const height = Number(line.product.heightCm);
+    if (![length, width, height].every((side) => Number.isFinite(side) && side > 0)) {
       missingDim = true;
     } else {
-      maxLength = Math.max(maxLength, l);
-      maxWidth = Math.max(maxWidth, w);
-      maxHeight = Math.max(maxHeight, h);
+      catalogDimensions = [length, width, height];
+      const [short = 0, mid = 0, long = 0] = [length, width, height].sort((a, b) => a - b);
+      maxLong = Math.max(maxLong, long);
+      maxMid = Math.max(maxMid, mid);
+      maxShort = Math.max(maxShort, short);
+      stackedShort += qty * short;
+      totalVolume += qty * length * width * height;
     }
 
-    const rawDeclared = normalizeMoneyForQuote(String(line.product.declaredValue || '0'));
-    if (/^\d+$/.test(rawDeclared)) {
+    const rawDeclared = catalogUnitPrice(line.product.declaredValue);
+    if (rawDeclared) {
       totalDeclaredValue += BigInt(rawDeclared) * BigInt(qty);
     }
   }
 
-  if (missingDim || totalWeightG <= 0 || maxLength <= 0 || maxWidth <= 0 || maxHeight <= 0) {
+  totalWeightG = Math.ceil(totalWeightG);
+  if (missingDim || totalWeightG <= 0) {
     return {
       parcel: null,
       totalWeightG: Math.max(0, totalWeightG),
@@ -129,12 +128,29 @@ export function summarizeSkuLinesForParcel(
   }
 
   const singleUnit = validLines.length === 1 && totalItemCount === 1;
+  const [catalogLength, catalogWidth, catalogHeight] = catalogDimensions;
+  let lengthCm = Math.ceil(catalogLength);
+  let widthCm = Math.ceil(catalogWidth);
+  let heightCm = Math.ceil(catalogHeight);
+  if (!singleUnit) {
+    lengthCm = Math.ceil(maxLong);
+    widthCm = Math.ceil(maxMid);
+    if (stackedShort <= Math.max(maxLong, maxMid) * 2) {
+      heightCm = Math.ceil(stackedShort);
+    } else {
+      const cube = Math.ceil(Math.cbrt(totalVolume));
+      lengthCm = Math.max(lengthCm, cube);
+      widthCm = Math.max(widthCm, cube);
+      heightCm = Math.max(Math.ceil(maxShort), Math.ceil(totalVolume / (lengthCm * widthCm)));
+    }
+  }
+
   return {
     parcel: {
-      weightG: Math.min(1_000_000, totalWeightG),
-      lengthCm: maxLength,
-      widthCm: maxWidth,
-      heightCm: maxHeight,
+      weightG: totalWeightG,
+      lengthCm,
+      widthCm,
+      heightCm,
       itemCount: totalItemCount,
     },
     totalWeightG,
@@ -256,6 +272,7 @@ export function buildFreightDraftSeed(params: {
       .map((line) => ({
         productId: line.product.id,
         qty: Math.trunc(line.qty),
+        product: line.product,
       })),
     assumedParcel: normalized.parcel,
     assumedOriginWarehouseId: normalized.originWarehouseId,

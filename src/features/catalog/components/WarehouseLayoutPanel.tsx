@@ -18,8 +18,12 @@ import { BinLabels } from './BinLabels';
 import styles from './WarehouseDetails.module.css';
 import { ZoneForm, BinForm } from './WarehouseLayoutForms';
 import { warehouseLayoutApi, type Bin, type Zone } from '../api/warehouseLayoutApi';
+import {
+  binWeightInKilograms,
+  type BinFormValues,
+  type ZoneFormValues,
+} from '../schemas/warehouseLayoutSchema';
 
-import type { BinFormValues, ZoneFormValues } from '../schemas/warehouseLayoutSchema';
 import type { Warehouse } from '../types/warehouse';
 
 export function WarehouseLayoutPanel({
@@ -327,14 +331,14 @@ export function WarehouseLayoutPanel({
                 {[
                   'code',
                   'barcode',
-                  'maxWeightG',
+                  'maxWeightKg',
                   'maxVolumeM3',
                   'status',
                   ...(canManage ? ['actions'] : []),
                 ].map((key) => (
                   <th
                     className={
-                      key === 'maxWeightG' || key === 'maxVolumeM3' ? styles.numeric : undefined
+                      key === 'maxWeightKg' || key === 'maxVolumeM3' ? styles.numeric : undefined
                     }
                     key={key}
                   >
@@ -367,7 +371,7 @@ export function WarehouseLayoutPanel({
                     </div>
                   </td>
                   <td className={styles.numeric}>
-                    {formatCapacityDecimal(bin.maxWeightG, locale)}
+                    {formatCapacityDecimal(binWeightInKilograms(bin.maxWeightG), locale) || '—'}
                   </td>
                   <td className={styles.numeric}>
                     {formatCapacityDecimal(bin.maxVolumeM3, locale)}

@@ -26,9 +26,11 @@ import styles from './ReportVisuals.module.css';
 import {
   barPercent,
   carrierBreakdown,
+  formatReportDate,
   formatReportValue,
   headlineMetrics,
   metricContextKey,
+  orderGroups,
   reportTone,
 } from '../lib/reportPresentation';
 
@@ -71,7 +73,20 @@ export function ReportVisuals({ report }: { report: ReportView }) {
   const carrierSection =
     report.kind === 'carriers' ? groups.find((section) => section.id === 'carriers') : undefined;
   const carriers = carrierSection ? carrierBreakdown(carrierSection.groups ?? []) : null;
+  const freightSection =
+    report.kind === 'finance'
+      ? report.sections.find((section) => section.id === 'freight')
+      : undefined;
+  const allMetrics = report.sections.flatMap((section) => section.metrics);
+  const freightCohort = allMetrics.find((metric) => metric.key === 'freightCohort');
+  const partialSections = report.sections.filter((section) => section.status !== 'AVAILABLE');
   const label = (key: string) => (t.has('metrics.' + key) ? t('metrics.' + key) : t('metric'));
+  const sectionName = (id: string) =>
+    t.has('metricSections.' + id)
+      ? t('metricSections.' + id)
+      : t.has('sections.' + id)
+        ? t('sections.' + id)
+        : id;
   const format = (value: string | null, unit?: string) => formatReportValue(value, locale, unit);
   if (report.sections.length === 0) {
     return (
@@ -81,11 +96,20 @@ export function ReportVisuals({ report }: { report: ReportView }) {
     );
   }
   return (
-    <div className="space-y-6">
+    <div className="space-y-5">
       <div className={styles.metrics}>
         {headlines.map((metric, index) => {
           const metricText = format(metric.value, metric.unit === 'VND' ? undefined : metric.unit);
           const Icon = metric.unit === 'VND' ? CircleDollarSign : metricIcon(metric.key, index);
+          const showCohortDenominator =
+            metric.key === 'reconciledCoverage' &&
+            metric.value !== null &&
+            freightCohort?.value !== null &&
+            freightCohort?.value !== undefined &&
+            Number(freightCohort.value) > 0;
+          const cohortPercent = showCohortDenominator
+            ? Math.min(100, Math.round((Number(metric.value) / Number(freightCohort.value)) * 100))
+            : null;
           return (
             <Card
               key={metric.key}
@@ -104,6 +128,11 @@ export function ReportVisuals({ report }: { report: ReportView }) {
                   style={{ fontSize: Math.max(12, Math.min(32, 240 / metricText.length)) }}
                 >
                   {metricText}
+                  {showCohortDenominator && (
+                    <span className="ml-1.5 text-sm font-normal text-[var(--sc-text-secondary)]">
+                      / {format(freightCohort.value)}
+                    </span>
+                  )}
                 </strong>
                 {metric.href && (
                   <Link
@@ -116,7 +145,9 @@ export function ReportVisuals({ report }: { report: ReportView }) {
                 )}
               </div>
               <div className={styles.metricContext}>
-                {t(metricContextKey(metric, report.kind))}
+                {cohortPercent !== null
+                  ? t('reconciledRatio', { percent: cohortPercent })
+                  : t(metricContextKey(metric, report.kind))}
                 {metric.unit !== 'count' && metric.unit !== 'percent' && (
                   <span className={styles.currency}>
                     {metric.unit === 'VND' ? 'VND' : t('units.' + metric.unit)}
@@ -127,9 +158,16 @@ export function ReportVisuals({ report }: { report: ReportView }) {
           );
         })}
       </div>
-      {report.sections.some((section) => section.status !== 'AVAILABLE') && (
-        <Alert variant="warning">{t('partial')}</Alert>
+      {partialSections.length > 0 && (
+        <Alert variant="warning">
+          {t('partial')}{' '}
+          <strong>
+            {t('partialSectionsPrefix')}{' '}
+            {partialSections.map((section) => sectionName(section.id)).join(', ')}.
+          </strong>
+        </Alert>
       )}
+      {freightSection && <FreightComparison section={freightSection} />}
       {carriers ? (
         <div className={styles.carrierOverview}>
           <Distribution title={t('parcelDistribution')} groups={carriers.groups} />
@@ -218,7 +256,11 @@ export function ReportVisuals({ report }: { report: ReportView }) {
                 <Distribution
                   key={section.id}
                   title={t.has('sections.' + section.id) ? t('sections.' + section.id) : section.id}
-                  groups={section.groups ?? []}
+                  groups={
+                    section.id === 'ageing'
+                      ? (section.groups ?? [])
+                      : orderGroups(section.groups ?? [])
+                  }
                 />
               ),
             )}
@@ -400,6 +442,130 @@ function Distribution({ title, groups }: { title: string; groups: Group[] }) {
   );
 }
 
+function FreightComparison({ section }: { section: Section }) {
+  const t = useTranslations('Reports');
+  const locale = useLocale();
+  const findMetric = (key: string) => section.metrics.find((metric) => metric.key === key);
+  const totalCohort = findMetric('freightCohort')?.value ?? null;
+  const rows = [
+    {
+      id: 'reconciled',
+      title: t('freightComparison.reconciledTitle'),
+      covered: findMetric('reconciledCoverage')?.value ?? null,
+      sell: findMetric('reconciledSellerFreight')?.value ?? null,
+      cost: findMetric('actualCost')?.value ?? null,
+      margin: findMetric('actualMargin')?.value ?? null,
+    },
+    {
+      id: 'estimated',
+      title: t('freightComparison.estimatedTitle'),
+      covered: findMetric('estimatedCoverage')?.value ?? null,
+      sell: findMetric('sellerFreight')?.value ?? null,
+      cost: findMetric('expectedCost')?.value ?? null,
+      margin: findMetric('expectedMargin')?.value ?? null,
+    },
+  ];
+  return (
+    <Card>
+      <div className={styles.sectionHeading}>
+        <div>
+          <p className={styles.kicker}>{t('freightComparison.kicker')}</p>
+          <h2>{t('freightComparison.title')}</h2>
+        </div>
+        <span className={styles.headingIcon}>
+          <TrendingUp size={20} aria-hidden="true" />
+        </span>
+      </div>
+      <div className="grid gap-4 md:grid-cols-2">
+        {rows.map((row) => {
+          const sellNum = row.sell !== null ? Number(row.sell) : null;
+          const costNum = row.cost !== null ? Number(row.cost) : null;
+          const maxAmount = Math.max(sellNum ?? 0, costNum ?? 0, 1);
+          const sellWidth = sellNum !== null ? Math.min(100, (sellNum / maxAmount) * 100) : 0;
+          const costWidth = costNum !== null ? Math.min(100, (costNum / maxAmount) * 100) : 0;
+          const marginNum = row.margin !== null ? Number(row.margin) : null;
+          return (
+            <div
+              key={row.id}
+              className="rounded-xl border border-[var(--sc-border-light)] bg-[var(--sc-bg-primary)] p-4"
+            >
+              <div className="mb-3 flex items-center justify-between gap-2">
+                <h3 className="m-0 text-sm font-semibold text-[var(--sc-text-primary)]">
+                  {row.title}
+                </h3>
+                {row.covered !== null && totalCohort !== null && (
+                  <Badge
+                    status="default"
+                    label={t('freightComparison.coverage', {
+                      covered: formatReportValue(row.covered, locale),
+                      total: formatReportValue(totalCohort, locale),
+                    })}
+                  />
+                )}
+              </div>
+              <div className="space-y-3 text-xs">
+                <div>
+                  <div className="mb-1 flex justify-between gap-2">
+                    <span className="text-[var(--sc-text-secondary)]">
+                      {t('metrics.sellerFreight')}
+                    </span>
+                    <strong className="font-semibold tabular-nums">
+                      {formatReportValue(row.sell, locale, 'VND')}
+                    </strong>
+                  </div>
+                  <div className="h-2 overflow-hidden rounded-full bg-[var(--sc-bg-muted)]">
+                    <div
+                      className="h-full rounded-full bg-[var(--sc-primary)]"
+                      style={{ width: sellWidth + '%' }}
+                    />
+                  </div>
+                </div>
+                <div>
+                  <div className="mb-1 flex justify-between gap-2">
+                    <span className="text-[var(--sc-text-secondary)]">
+                      {row.id === 'reconciled'
+                        ? t('metrics.actualCost')
+                        : t('metrics.expectedCost')}
+                    </span>
+                    <strong className="font-semibold tabular-nums">
+                      {formatReportValue(row.cost, locale, 'VND')}
+                    </strong>
+                  </div>
+                  <div className="h-2 overflow-hidden rounded-full bg-[var(--sc-bg-muted)]">
+                    <div
+                      className="h-full rounded-full bg-[var(--sc-info)]"
+                      style={{ width: costWidth + '%' }}
+                    />
+                  </div>
+                </div>
+                <div className="flex items-center justify-between border-t border-[var(--sc-border-light)] pt-2.5">
+                  <span className="font-medium text-[var(--sc-text-secondary)]">
+                    {row.id === 'reconciled'
+                      ? t('metrics.actualMargin')
+                      : t('metrics.expectedMargin')}
+                  </span>
+                  <strong
+                    className={
+                      'text-sm font-semibold tabular-nums ' +
+                      (marginNum === null
+                        ? 'text-[var(--sc-text-secondary)]'
+                        : marginNum < 0
+                          ? 'text-[var(--sc-error)]'
+                          : 'text-[var(--sc-success-dark)]')
+                    }
+                  >
+                    {formatReportValue(row.margin, locale, 'VND')}
+                  </strong>
+                </div>
+              </div>
+            </div>
+          );
+        })}
+      </div>
+    </Card>
+  );
+}
+
 function FeeBreakdown({ section }: { section: Section }) {
   const t = useTranslations('Reports');
   const locale = useLocale();
@@ -453,39 +619,51 @@ function OrderTrend({ series }: { series: { key: string; value: string }[] }) {
   const locale = useLocale();
   const id = useId();
   const [active, setActive] = useState<number | null>(null);
-  const max = series.reduce(
+  const rawMax = series.reduce(
     (value, row) => (BigInt(row.value) > value ? BigInt(row.value) : value),
     BigInt(1),
   );
+  // Round up to a multiple of 3 so the 4 horizontal grid ticks are exact integers.
+  const max = ((rawMax + BigInt(2)) / BigInt(3)) * BigInt(3);
   const total = series.reduce((value, row) => value + BigInt(row.value), BigInt(0));
+  const yBottom = 196;
+  const yTop = 34;
+  const plotHeight = yBottom - yTop;
   const x = (index: number) => 54 + (series.length > 1 ? (index / (series.length - 1)) * 584 : 292);
-  const y = (value: string) => 195 - barPercent(value, max) * 1.65;
+  const y = (value: string) => yBottom - (barPercent(value, max) / 100) * plotHeight;
   const points = series.map((row, index) => x(index) + ',' + y(row.value)).join(' ');
   const selected = active === null ? undefined : series[active];
   const first = series[0];
+  const middle = series.length >= 5 ? series[Math.floor(series.length / 2)] : undefined;
   const last = series.at(-1);
+  const activeX = active === null ? 0 : x(active);
+  const activeY = selected ? y(selected.value) : 0;
+  const tooltipW = 132;
+  const tooltipH = 42;
+  const tooltipX = activeX + tooltipW + 14 > 646 ? activeX - tooltipW - 10 : activeX + 10;
+  const tooltipY = activeY - tooltipH - 8 < 6 ? activeY + 10 : activeY - tooltipH - 8;
   return (
     <Card className={styles.trendCard}>
-      <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
+      <div className="mb-4 flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="m-0 inline-flex items-center gap-2 text-sm font-medium text-[var(--sc-text-secondary)]">
             <TrendingUp size={16} aria-hidden="true" />
             {t('trend')}
           </p>
-          <p className="mb-0 mt-3 text-3xl font-semibold tabular-nums">
+          <p className="mb-0 mt-2.5 text-3xl font-semibold tabular-nums">
             {formatReportValue(selected?.value ?? total.toString(), locale)}{' '}
             <span className="text-sm font-normal text-[var(--sc-text-secondary)]">
-              {selected ? selected.key : t('ordersInPeriod')}
+              {selected ? formatReportDate(selected.key, locale) : t('ordersInPeriod')}
             </span>
           </p>
         </div>
         <Badge status="default" label={t('daily')} />
       </div>
       <svg
-        viewBox="0 0 660 230"
+        viewBox="0 0 660 236"
         role="img"
         aria-label={t('trend')}
-        className="h-auto w-full"
+        className="h-auto w-full overflow-visible"
         onMouseLeave={() => setActive(null)}
       >
         <defs>
@@ -494,31 +672,48 @@ function OrderTrend({ series }: { series: { key: string; value: string }[] }) {
             <stop offset="100%" stopColor="var(--sc-primary)" stopOpacity="0.01" />
           </linearGradient>
         </defs>
-        {[0, 1, 2, 3].map((step) => (
-          <g key={step}>
-            <line
-              x1="54"
-              x2="638"
-              y1={195 - step * 55}
-              y2={195 - step * 55}
-              stroke="var(--sc-border-default)"
-              strokeDasharray="4 5"
-            />
-            <text
-              x="42"
-              y={199 - step * 55}
-              textAnchor="end"
-              fill="var(--sc-text-secondary)"
-              fontSize="10"
-            >
-              {formatReportValue(((max * BigInt(step)) / BigInt(3)).toString(), locale)}
-            </text>
-          </g>
-        ))}
+        {[0, 1, 2, 3].map((step) => {
+          const gridY = yBottom - step * (plotHeight / 3);
+          return (
+            <g key={step}>
+              <line
+                x1="54"
+                x2="638"
+                y1={gridY}
+                y2={gridY}
+                stroke="var(--sc-border-default)"
+                strokeDasharray="4 5"
+              />
+              <text
+                x="44"
+                y={gridY + 4}
+                textAnchor="end"
+                fill="var(--sc-text-secondary)"
+                fontSize="10"
+              >
+                {formatReportValue(((max * BigInt(step)) / BigInt(3)).toString(), locale)}
+              </text>
+            </g>
+          );
+        })}
         {first && last && (
           <polygon
-            points={x(0) + ',195 ' + points + ' ' + x(series.length - 1) + ',195'}
+            points={
+              x(0) + ',' + yBottom + ' ' + points + ' ' + x(series.length - 1) + ',' + yBottom
+            }
             fill={'url(#' + id + ')'}
+          />
+        )}
+        {active !== null && (
+          <line
+            x1={activeX}
+            x2={activeX}
+            y1={yTop}
+            y2={yBottom}
+            stroke="var(--sc-primary)"
+            strokeWidth="1"
+            strokeDasharray="3 3"
+            strokeOpacity="0.5"
           />
         )}
         <polyline
@@ -529,31 +724,66 @@ function OrderTrend({ series }: { series: { key: string; value: string }[] }) {
           strokeLinecap="round"
           strokeLinejoin="round"
         />
-        {series.map((row, index) => (
-          <g
-            key={row.key}
-            tabIndex={0}
-            role="img"
-            aria-label={row.key + ': ' + formatReportValue(row.value, locale)}
-            onFocus={() => setActive(index)}
-            onBlur={() => setActive(null)}
-            onMouseEnter={() => setActive(index)}
-          >
-            <title>{row.key + ': ' + row.value}</title>
-            <circle cx={x(index)} cy={y(row.value)} r="10" fill="transparent" />
-            <circle
-              cx={x(index)}
-              cy={y(row.value)}
-              r={active === index || series.length === 1 ? 4 : 0}
-              fill="var(--sc-primary)"
+        {series.map((row, index) => {
+          const formattedDate = formatReportDate(row.key, locale);
+          const isActive = active === index;
+          return (
+            <g
+              key={row.key}
+              tabIndex={0}
+              role="img"
+              aria-label={formattedDate + ': ' + formatReportValue(row.value, locale)}
+              onFocus={() => setActive(index)}
+              onBlur={() => setActive(null)}
+              onMouseEnter={() => setActive(index)}
+            >
+              <title>{formattedDate + ': ' + formatReportValue(row.value, locale)}</title>
+              <circle cx={x(index)} cy={y(row.value)} r="12" fill="transparent" />
+              <circle
+                cx={x(index)}
+                cy={y(row.value)}
+                r={isActive ? 5 : series.length === 1 ? 4 : 0}
+                fill="var(--sc-primary)"
+                stroke={isActive ? 'var(--sc-bg-surface)' : 'none'}
+                strokeWidth="2"
+              />
+            </g>
+          );
+        })}
+        {selected && (
+          <g pointerEvents="none" transform={`translate(${tooltipX}, ${tooltipY})`}>
+            <rect
+              width={tooltipW}
+              height={tooltipH}
+              rx="8"
+              fill="var(--sc-bg-surface)"
+              stroke="var(--sc-border-default)"
+              strokeWidth="1"
             />
+            <text x="10" y="16" fontSize="10" fill="var(--sc-text-secondary)">
+              {formatReportDate(selected.key, locale)}
+            </text>
+            <text x="10" y="32" fontSize="12" fontWeight="600" fill="var(--sc-text-primary)">
+              {formatReportValue(selected.value, locale) + ' ' + t('metrics.orders').toLowerCase()}
+            </text>
           </g>
-        ))}
+        )}
         <text x="54" y="222" fontSize="10" fill="var(--sc-text-secondary)">
-          {first?.key}
+          {first ? formatReportDate(first.key, locale) : ''}
         </text>
+        {middle && (
+          <text
+            x={x(Math.floor(series.length / 2))}
+            y="222"
+            textAnchor="middle"
+            fontSize="10"
+            fill="var(--sc-text-secondary)"
+          >
+            {formatReportDate(middle.key, locale)}
+          </text>
+        )}
         <text x="638" y="222" textAnchor="end" fontSize="10" fill="var(--sc-text-secondary)">
-          {last?.key}
+          {last ? formatReportDate(last.key, locale) : ''}
         </text>
       </svg>
       <details className="mt-2 border-t border-[var(--sc-border-light)] pt-3 text-xs text-[var(--sc-text-secondary)]">
@@ -571,7 +801,7 @@ function OrderTrend({ series }: { series: { key: string; value: string }[] }) {
             <tbody>
               {series.map((row) => (
                 <tr key={row.key} className="border-t border-[var(--sc-border-light)]">
-                  <td className="py-2">{row.key}</td>
+                  <td className="py-2">{formatReportDate(row.key, locale)}</td>
                   <td className="py-2 text-right tabular-nums">
                     {formatReportValue(row.value, locale)}
                   </td>

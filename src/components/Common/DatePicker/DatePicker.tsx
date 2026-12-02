@@ -6,7 +6,6 @@ import { format } from 'date-fns';
 import { Calendar as CalendarIcon } from 'lucide-react';
 
 import { Alert } from '@/components/Common/Alert/Alert';
-
 import { cn } from '@/lib/utils';
 
 import 'react-day-picker/dist/style.css';
@@ -18,6 +17,8 @@ export interface DatePickerProps {
   label?: string;
   error?: string;
   disabled?: boolean;
+  /** Shows the red required marker beside the label. */
+  isRequired?: boolean;
   /** date-fns pattern for the selected value; defaults to the localized long date `PPP`. */
   displayFormat?: string;
   /** Days before this date cannot be selected. */
@@ -33,6 +34,7 @@ export function DatePicker({
   label,
   error,
   disabled,
+  isRequired,
   displayFormat = 'PPP',
   minDate,
   inline = false,
@@ -53,7 +55,14 @@ export function DatePicker({
   return (
     <div className="relative flex flex-col gap-1.5" ref={wrapperRef}>
       {label && (
-        <label className="text-sm font-medium text-[var(--sc-text-primary)]">{label}</label>
+        <label className="text-sm font-medium text-[var(--sc-text-primary)]">
+          {label}
+          {isRequired && (
+            <span aria-hidden="true" className="ml-1 text-[var(--sc-error)]">
+              *
+            </span>
+          )}
+        </label>
       )}
       <button
         type="button"

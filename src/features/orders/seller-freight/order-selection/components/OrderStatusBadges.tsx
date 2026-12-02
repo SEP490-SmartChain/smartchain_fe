@@ -39,7 +39,12 @@ export function resolveOrderLifecycleTone(status: string): OrderBadgeTone {
     [
       'ALLOCATING',
       'ALLOCATED',
+      'PICKING',
+      'PICKED',
       'PACKED',
+      'PACKED_AWAITING_LABEL',
+      'LABEL_CREATED',
+      'HANDED_OVER',
       'DISPATCHED',
       'IN_TRANSIT',
       'PICKED_UP',

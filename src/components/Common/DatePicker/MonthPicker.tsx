@@ -4,7 +4,6 @@ import { Calendar as CalendarIcon, ChevronLeft, ChevronRight, X } from 'lucide-r
 import { useLocale, useTranslations } from 'next-intl';
 
 import { Alert } from '@/components/Common/Alert/Alert';
-
 import { cn } from '@/lib/utils';
 
 export interface MonthPickerProps {
@@ -109,7 +108,11 @@ export function MonthPicker({
           className="mb-2 block text-sm font-medium text-[var(--sc-text-primary)]"
         >
           {label}
-          {required && <span className="ml-1 text-[var(--sc-error)]">*</span>}
+          {required && (
+            <span aria-hidden="true" className="ml-1 text-[var(--sc-error)]">
+              *
+            </span>
+          )}
         </label>
       )}
 
