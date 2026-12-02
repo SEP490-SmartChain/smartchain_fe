@@ -111,6 +111,10 @@ export const payoutLineSchema = z.object({
   entryType: z.string(),
   sourceType: z.string(),
   sourceId: z.string(),
+  // Optional for older APIs that omit them; the line then keeps the generic fee label.
+  componentKey: z.string().optional().default(''),
+  feeType: z.string().nullable().optional().default(null),
+  orderKind: z.enum(['SALES', 'WITHDRAWAL']).nullable().optional().default(null),
   postedAt: timestamp,
   disputes: z.array(
     z.object({
