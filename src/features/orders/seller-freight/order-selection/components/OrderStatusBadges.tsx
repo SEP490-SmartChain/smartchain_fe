@@ -43,6 +43,7 @@ export function resolveOrderLifecycleTone(status: string): OrderBadgeTone {
       'PICKED',
       'PACKED',
       'PACKED_AWAITING_LABEL',
+      'BOOKING_PENDING',
       'LABEL_CREATED',
       'HANDED_OVER',
       'DISPATCHED',
@@ -68,7 +69,15 @@ export function resolveOrderLifecycleTone(status: string): OrderBadgeTone {
   ) {
     return 'warning';
   }
-  if (['FAILED', 'ALLOCATION_FAILED', 'DISPATCH_FAILED', 'DELIVERY_FAILED'].includes(status)) {
+  if (
+    [
+      'FAILED',
+      'ALLOCATION_FAILED',
+      'DISPATCH_FAILED',
+      'BOOKING_FAILED',
+      'DELIVERY_FAILED',
+    ].includes(status)
+  ) {
     return 'error';
   }
   return 'default';

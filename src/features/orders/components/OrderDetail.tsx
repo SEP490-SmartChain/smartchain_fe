@@ -17,6 +17,52 @@ import {
 import type { SellerOrderDetail } from '../api/ordersApi';
 import type { OrderFreightRow } from '../seller-freight/shared';
 
+type FulfillmentOrder = SellerOrderDetail['fulfillmentOrders'][number];
+type ShipmentItem = FulfillmentOrder['shipments'][number];
+
+const CARRIER_PROGRESSED_STATUSES = new Set([
+  'PICKED_UP',
+  'IN_TRANSIT',
+  'OUT_FOR_DELIVERY',
+  'DELIVERED',
+  'DELIVERY_FAILED',
+  'RETURNING',
+  'RETURNED',
+]);
+
+function resolveFulfillmentDisplayStatus(child: FulfillmentOrder): string {
+  if (child.status !== 'HANDED_OVER' && child.status !== 'DISPATCHED') {
+    return child.status;
+  }
+  const activeShipments = child.shipments.filter((s) => s.active);
+  const hasActiveReturn = activeShipments.some((s) => s.direction === 'RETURN');
+  const activeOutbound = activeShipments.find((s) => s.direction === 'OUTBOUND');
+  if (
+    !hasActiveReturn &&
+    activeOutbound &&
+    CARRIER_PROGRESSED_STATUSES.has(activeOutbound.status)
+  ) {
+    return activeOutbound.status;
+  }
+  return child.status;
+}
+
+function resolveShipmentBadgeStatus(shipment: ShipmentItem): string {
+  if (shipment.bookingState === 'FAILED') {
+    return 'BOOKING_FAILED';
+  }
+  if (shipment.bookingState === 'CANCELLED') {
+    return 'CANCELLED';
+  }
+  return shipment.status;
+}
+
+function isTrackingPending(shipment: ShipmentItem): boolean {
+  return (
+    shipment.active && shipment.bookingState !== 'FAILED' && shipment.bookingState !== 'CANCELLED'
+  );
+}
+
 export function OrderDetail({
   order,
   freightRow,
@@ -55,6 +101,67 @@ export function OrderDetail({
     (a, b) => Date.parse(b.changedAt) - Date.parse(a.changedAt),
   );
   const latest = history[0];
+  const renderShipmentCard = (shipment: ShipmentItem) => {
+    const badgeStatus = resolveShipmentBadgeStatus(shipment);
+    const cardTone = !shipment.active
+      ? shipment.direction === 'RETURN'
+        ? 'border-[var(--sc-warning-border)]/50 bg-[var(--sc-bg-surface)]/70'
+        : 'border-[var(--sc-border-default)]/80 bg-[var(--sc-bg-surface)]/70'
+      : shipment.direction === 'RETURN'
+        ? 'border-[var(--sc-warning-border)]/70 bg-[var(--sc-warning-bg)]/20'
+        : 'border-[var(--sc-border-default)] bg-[var(--sc-bg-secondary)]/35';
+
+    return (
+      <div key={shipment.id} className={`rounded-lg border p-3 text-sm ${cardTone}`}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex min-w-0 flex-wrap items-center gap-2">
+            <span className="text-xs font-medium text-[var(--sc-text-secondary)]">
+              {t(shipment.direction === 'RETURN' ? 'returnTracking' : 'trackingLabel')}
+            </span>
+            {shipment.trackingNumber ? (
+              <WaybillTrackingChip trackingNumber={shipment.trackingNumber} />
+            ) : (
+              <span className="text-xs text-[var(--sc-text-secondary)]">
+                {isTrackingPending(shipment) ? t('tracking_pending') : t('trackingUnavailable')}
+              </span>
+            )}
+          </div>
+          <div className="flex flex-wrap items-center gap-1.5">
+            <OrderLifecycleBadge
+              status={badgeStatus}
+              label={shipmentStatus(badgeStatus, shipment.direction)}
+            />
+            {!shipment.active && (
+              <span className="inline-flex items-center rounded-md border border-[var(--sc-border-default)] bg-[var(--sc-bg-surface)] px-2 py-0.5 text-xs font-medium text-[var(--sc-text-secondary)]">
+                {t('inactiveShipment')}
+              </span>
+            )}
+          </div>
+        </div>
+        {['UNKNOWN', 'CANCEL_UNKNOWN', 'CANCEL_REQUESTED'].includes(shipment.bookingState) && (
+          <p className="mt-2 text-xs font-medium text-[var(--sc-warning-dark)]">
+            {t.has(`bookingStates.${shipment.bookingState}`)
+              ? t(`bookingStates.${shipment.bookingState}`)
+              : t('processing')}
+          </p>
+        )}
+        {shipment.latestEvent && (
+          <p className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-[var(--sc-text-secondary)]">
+            <Clock size={12} aria-hidden="true" className="shrink-0" />
+            <span>{t('lastCarrierUpdate')}:</span>
+            <span className="font-medium text-[var(--sc-text-primary)]">
+              {shipmentStatus(shipment.latestEvent.standardStatus, shipment.direction)}
+            </span>
+            <span aria-hidden="true">·</span>
+            <time dateTime={shipment.latestEvent.eventTime} className="tabular-nums">
+              {formatOrderDate(shipment.latestEvent.eventTime, locale)}
+            </time>
+            {!shipment.latestEvent.isApplied && <span>· {t('trackingRecordedOnly')}</span>}
+          </p>
+        )}
+      </div>
+    );
+  };
   return (
     <div className="min-w-0 space-y-5">
       <header className="space-y-2">
@@ -173,7 +280,10 @@ export function OrderDetail({
                     {t('deliveryNumber', { number: child.sequenceNo })}
                   </span>
                 </div>
-                <OrderLifecycleBadge status={child.status} label={status(child.status)} />
+                <OrderLifecycleBadge
+                  status={resolveFulfillmentDisplayStatus(child)}
+                  label={status(resolveFulfillmentDisplayStatus(child))}
+                />
               </div>
               <p className="mt-1.5 text-xs leading-relaxed text-[var(--sc-text-secondary)]">
                 {order.kind === 'WITHDRAWAL'
@@ -430,226 +540,195 @@ export function OrderDetail({
               </p>
             )}
             <div className="space-y-3">
-              {order.fulfillmentOrders.map((child) => (
-                <article
-                  key={child.id}
-                  className="rounded-xl border border-[var(--sc-border-default)] bg-[var(--sc-bg-surface)] p-4"
-                >
-                  <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--sc-border-default)] pb-3">
-                    <div className="min-w-0 space-y-1">
-                      <h5 className="text-sm font-semibold text-[var(--sc-text-primary)]">
-                        {t('deliveryNumber', { number: child.sequenceNo })}
-                      </h5>
-                      <p className="flex items-center gap-1.5 break-words text-xs text-[var(--sc-text-secondary)]">
-                        <Warehouse size={13} aria-hidden="true" className="shrink-0" />
-                        <span>
-                          {t('warehouse')}:{' '}
-                          <span className="font-medium text-[var(--sc-text-primary)]">
-                            {child.warehouseName ?? t('warehouse_pending')}
-                          </span>
-                        </span>
-                      </p>
-                    </div>
-                    <OrderLifecycleBadge status={child.status} label={status(child.status)} />
-                  </div>
-                  {child.shipments.length ? (
-                    <div className="mt-3 space-y-2.5">
-                      {child.shipments.map((shipment) => (
-                        <div
-                          key={shipment.id}
-                          className={`rounded-lg border p-3 text-sm ${
-                            shipment.direction === 'RETURN'
-                              ? 'border-[var(--sc-warning-border)]/70 bg-[var(--sc-warning-bg)]/20'
-                              : 'border-[var(--sc-border-default)] bg-[var(--sc-bg-secondary)]/35'
-                          }`}
-                        >
-                          <div className="flex flex-wrap items-center justify-between gap-2">
-                            <div className="flex min-w-0 flex-wrap items-center gap-2">
-                              <span className="text-xs font-medium text-[var(--sc-text-secondary)]">
-                                {t(
-                                  shipment.direction === 'RETURN'
-                                    ? 'returnTracking'
-                                    : 'trackingLabel',
-                                )}
-                              </span>
-                              {shipment.trackingNumber ? (
-                                <WaybillTrackingChip trackingNumber={shipment.trackingNumber} />
-                              ) : (
-                                <span className="text-xs text-[var(--sc-text-secondary)]">
-                                  {t('tracking_pending')}
-                                </span>
-                              )}
-                            </div>
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <OrderLifecycleBadge
-                                status={shipment.status}
-                                label={shipmentStatus(shipment.status, shipment.direction)}
-                              />
-                              {!shipment.active && (
-                                <span className="inline-flex items-center rounded-md border border-[var(--sc-border-default)] bg-[var(--sc-bg-surface)] px-2 py-0.5 text-xs font-medium text-[var(--sc-text-secondary)]">
-                                  {t('inactiveShipment')}
-                                </span>
-                              )}
-                            </div>
-                          </div>
-                          {['UNKNOWN', 'CANCEL_UNKNOWN', 'FAILED', 'CANCEL_REQUESTED'].includes(
-                            shipment.bookingState,
-                          ) && (
-                            <p className="mt-2 text-xs font-medium text-[var(--sc-warning-dark)]">
-                              {t.has(`bookingStates.${shipment.bookingState}`)
-                                ? t(`bookingStates.${shipment.bookingState}`)
-                                : t('processing')}
-                            </p>
-                          )}
-                          {shipment.latestEvent && (
-                            <p className="mt-2 flex flex-wrap items-center gap-x-1.5 gap-y-0.5 text-xs text-[var(--sc-text-secondary)]">
-                              <Clock size={12} aria-hidden="true" className="shrink-0" />
-                              <span>{t('lastCarrierUpdate')}:</span>
-                              <span className="font-medium text-[var(--sc-text-primary)]">
-                                {shipmentStatus(
-                                  shipment.latestEvent.standardStatus,
-                                  shipment.direction,
-                                )}
-                              </span>
-                              <span aria-hidden="true">·</span>
-                              <time
-                                dateTime={shipment.latestEvent.eventTime}
-                                className="tabular-nums"
-                              >
-                                {formatOrderDate(shipment.latestEvent.eventTime, locale)}
-                              </time>
-                              {!shipment.latestEvent.isApplied && (
-                                <span>· {t('trackingRecordedOnly')}</span>
-                              )}
-                            </p>
-                          )}
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="mt-3 text-sm text-[var(--sc-text-secondary)]">
-                      {t('tracking_pending')}
-                    </p>
-                  )}
-                  {child.autoCod && (
-                    <dl className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1.5 rounded-lg border border-[var(--sc-border-default)] bg-[var(--sc-bg-secondary)]/55 px-3 py-2.5 text-sm">
-                      <dt className="text-[var(--sc-text-secondary)]">{t('goodsDueShort')}</dt>
-                      <dd className="text-right tabular-nums">
-                        {formatOrderMoney(child.autoCod.goodsDueVnd)}
-                      </dd>
-                      <dt className="text-[var(--sc-text-secondary)]">
-                        {t('excelShipping.quotedFee')}
-                      </dt>
-                      <dd className="text-right tabular-nums">
-                        {child.autoCod.quotedFeeVnd === null
-                          ? t('excelShipping.awaitingQuote')
-                          : formatOrderMoney(child.autoCod.quotedFeeVnd)}
-                      </dd>
-                      {child.autoCod.finalCodVnd !== null && (
-                        <>
-                          <dt
-                            className={`mt-1 border-t border-[var(--sc-border-default)] pt-1.5 font-medium ${
-                              child.autoCod.approvalShipmentId
-                                ? 'text-[var(--sc-warning-dark)]'
-                                : 'text-[var(--sc-text-primary)]'
-                            }`}
-                          >
-                            {t(
-                              child.autoCod.approvalShipmentId
-                                ? 'excelShipping.childCodApproval'
-                                : 'excelShipping.childFixedCod',
-                            )}
-                          </dt>
-                          <dd
-                            className={`mt-1 border-t border-[var(--sc-border-default)] pt-1.5 text-right font-semibold tabular-nums ${
-                              child.autoCod.approvalShipmentId
-                                ? 'text-[var(--sc-warning-dark)]'
-                                : 'text-[var(--sc-primary-dark)]'
-                            }`}
-                          >
-                            {formatOrderMoney(child.autoCod.finalCodVnd)}
-                          </dd>
-                        </>
-                      )}
-                    </dl>
-                  )}
-                  <details className="group mt-3 overflow-hidden rounded-lg border border-[var(--sc-border-default)] bg-[var(--sc-bg-secondary)]/25 text-sm">
-                    <summary className="flex list-none items-center justify-between gap-2 px-3 py-2.5 text-sm font-medium text-[var(--sc-text-primary)] transition-colors hover:bg-[var(--sc-bg-secondary)]/60 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--sc-primary)] [&::-webkit-details-marker]:hidden">
-                      <span>{t('deliveryDetails')}</span>
-                      <ChevronDown
-                        size={16}
-                        aria-hidden="true"
-                        className="shrink-0 text-[var(--sc-text-secondary)] transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
-                      />
-                    </summary>
-                    <div className="space-y-3 border-t border-[var(--sc-border-default)] p-3">
-                      {order.excelShipPolicy?.mode !== 'CUSTOMER_CARRIER_QUOTE' &&
-                        child.codAmount !== undefined && (
-                          <div className="flex items-baseline justify-between gap-3 rounded-lg border border-[var(--sc-border-default)] bg-[var(--sc-bg-surface)] px-3 py-2 text-xs">
-                            <span className="text-[var(--sc-text-secondary)]">{t('childCod')}</span>
-                            <span className="font-semibold tabular-nums text-[var(--sc-text-primary)]">
-                              {formatOrderMoney(child.codAmount)}
+              {order.fulfillmentOrders.map((child) => {
+                const displayStatus = resolveFulfillmentDisplayStatus(child);
+                const activeShipments = child.shipments
+                  .filter((s) => s.active)
+                  .sort(
+                    (a, b) =>
+                      (a.direction === 'RETURN' ? 1 : 0) - (b.direction === 'RETURN' ? 1 : 0),
+                  );
+                const inactiveShipments = child.shipments.filter((s) => !s.active);
+                return (
+                  <article
+                    key={child.id}
+                    className="rounded-xl border border-[var(--sc-border-default)] bg-[var(--sc-bg-surface)] p-4"
+                  >
+                    <div className="flex flex-wrap items-start justify-between gap-2 border-b border-[var(--sc-border-default)] pb-3">
+                      <div className="min-w-0 space-y-1">
+                        <h5 className="text-sm font-semibold text-[var(--sc-text-primary)]">
+                          {t('deliveryNumber', { number: child.sequenceNo })}
+                        </h5>
+                        <p className="flex items-center gap-1.5 break-words text-xs text-[var(--sc-text-secondary)]">
+                          <Warehouse size={13} aria-hidden="true" className="shrink-0" />
+                          <span>
+                            {t('warehouse')}:{' '}
+                            <span className="font-medium text-[var(--sc-text-primary)]">
+                              {child.warehouseName ?? t('warehouse_pending')}
                             </span>
-                          </div>
-                        )}
-                      {child.items.length > 0 && (
-                        <ul className="divide-y divide-[var(--sc-border-default)] overflow-hidden rounded-lg border border-[var(--sc-border-default)] bg-[var(--sc-bg-surface)]">
-                          {child.items.map((item) => (
-                            <li
-                              key={item.productId}
-                              className="flex items-start justify-between gap-3 px-3 py-2 text-sm"
-                            >
-                              <div className="min-w-0">
-                                <p className="break-words font-medium text-[var(--sc-text-primary)]">
-                                  {item.productName ?? item.sku ?? t('product_unavailable')}
-                                </p>
-                                {item.productName && item.sku && (
-                                  <p className="mt-0.5 break-all font-mono text-xs text-[var(--sc-text-secondary)]">
-                                    {item.sku}
-                                  </p>
-                                )}
-                              </div>
-                              <span className="shrink-0 rounded-md bg-[var(--sc-bg-secondary)] px-2 py-0.5 text-xs font-semibold tabular-nums text-[var(--sc-text-secondary)]">
-                                × {item.qty}
-                              </span>
-                            </li>
-                          ))}
-                        </ul>
-                      )}
-                      <div className="space-y-1.5">
-                        <p className="flex items-center gap-1.5 text-xs font-medium text-[var(--sc-text-secondary)]">
-                          <Package size={13} aria-hidden="true" className="shrink-0" />
-                          <span>{t('parcels')}</span>
+                          </span>
                         </p>
-                        {!child.parcels.length ? (
-                          <p className="text-xs text-[var(--sc-text-secondary)]">
-                            {t('packing_pending')}
-                          </p>
-                        ) : (
-                          <div className="flex flex-wrap gap-2">
-                            {child.parcels.map((parcel, index) => (
-                              <span
-                                key={parcel.id}
-                                className="inline-flex items-center gap-1.5 rounded-md border border-[var(--sc-border-default)] bg-[var(--sc-bg-surface)] px-2.5 py-1 text-xs font-medium tabular-nums text-[var(--sc-text-primary)]"
-                              >
-                                {t('parcel_number', { number: index + 1 })}
-                                <span aria-hidden="true" className="text-[var(--sc-text-tertiary)]">
-                                  ·
-                                </span>
-                                <span className="text-[var(--sc-text-secondary)]">
-                                  {parcel.actualWeightG === null
-                                    ? t('weight_pending')
-                                    : `${parcel.actualWeightG} g`}
+                      </div>
+                      <OrderLifecycleBadge status={displayStatus} label={status(displayStatus)} />
+                    </div>
+                    {activeShipments.length ? (
+                      <div className="mt-3 space-y-2.5">
+                        {activeShipments.map(renderShipmentCard)}
+                        {inactiveShipments.length > 0 && (
+                          <details className="group overflow-hidden rounded-lg border border-dashed border-[var(--sc-border-default)] bg-[var(--sc-bg-secondary)]/20 text-sm">
+                            <summary className="flex list-none items-center justify-between gap-2 px-3 py-2 text-xs font-medium text-[var(--sc-text-secondary)] transition-colors hover:bg-[var(--sc-bg-secondary)]/50 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--sc-primary)] [&::-webkit-details-marker]:hidden">
+                              <span className="flex items-center gap-2">
+                                <span>{t('previousShipments')}</span>
+                                <span className="inline-flex items-center rounded-full bg-[var(--sc-bg-secondary)] px-1.5 py-0.5 text-[11px] font-medium tabular-nums text-[var(--sc-text-secondary)]">
+                                  {inactiveShipments.length}
                                 </span>
                               </span>
-                            ))}
-                          </div>
+                              <ChevronDown
+                                size={14}
+                                aria-hidden="true"
+                                className="shrink-0 text-[var(--sc-text-secondary)] transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
+                              />
+                            </summary>
+                            <div className="space-y-2 border-t border-[var(--sc-border-default)] p-2.5">
+                              {inactiveShipments.map(renderShipmentCard)}
+                            </div>
+                          </details>
                         )}
                       </div>
-                    </div>
-                  </details>
-                </article>
-              ))}
+                    ) : inactiveShipments.length ? (
+                      <div className="mt-3 space-y-2.5">
+                        {inactiveShipments.map(renderShipmentCard)}
+                      </div>
+                    ) : (
+                      <p className="mt-3 text-sm text-[var(--sc-text-secondary)]">
+                        {t('tracking_pending')}
+                      </p>
+                    )}
+                    {child.autoCod && (
+                      <dl className="mt-3 grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-1.5 rounded-lg border border-[var(--sc-border-default)] bg-[var(--sc-bg-secondary)]/55 px-3 py-2.5 text-sm">
+                        <dt className="text-[var(--sc-text-secondary)]">{t('goodsDueShort')}</dt>
+                        <dd className="text-right tabular-nums">
+                          {formatOrderMoney(child.autoCod.goodsDueVnd)}
+                        </dd>
+                        <dt className="text-[var(--sc-text-secondary)]">
+                          {t('excelShipping.quotedFee')}
+                        </dt>
+                        <dd className="text-right tabular-nums">
+                          {child.autoCod.quotedFeeVnd === null
+                            ? t('excelShipping.awaitingQuote')
+                            : formatOrderMoney(child.autoCod.quotedFeeVnd)}
+                        </dd>
+                        {child.autoCod.finalCodVnd !== null && (
+                          <>
+                            <dt
+                              className={`mt-1 border-t border-[var(--sc-border-default)] pt-1.5 font-medium ${
+                                child.autoCod.approvalShipmentId
+                                  ? 'text-[var(--sc-warning-dark)]'
+                                  : 'text-[var(--sc-text-primary)]'
+                              }`}
+                            >
+                              {t(
+                                child.autoCod.approvalShipmentId
+                                  ? 'excelShipping.childCodApproval'
+                                  : 'excelShipping.childFixedCod',
+                              )}
+                            </dt>
+                            <dd
+                              className={`mt-1 border-t border-[var(--sc-border-default)] pt-1.5 text-right font-semibold tabular-nums ${
+                                child.autoCod.approvalShipmentId
+                                  ? 'text-[var(--sc-warning-dark)]'
+                                  : 'text-[var(--sc-primary-dark)]'
+                              }`}
+                            >
+                              {formatOrderMoney(child.autoCod.finalCodVnd)}
+                            </dd>
+                          </>
+                        )}
+                      </dl>
+                    )}
+                    <details className="group mt-3 overflow-hidden rounded-lg border border-[var(--sc-border-default)] bg-[var(--sc-bg-secondary)]/25 text-sm">
+                      <summary className="flex list-none items-center justify-between gap-2 px-3 py-2.5 text-sm font-medium text-[var(--sc-text-primary)] transition-colors hover:bg-[var(--sc-bg-secondary)]/60 focus-visible:outline-2 focus-visible:outline-offset-[-2px] focus-visible:outline-[var(--sc-primary)] [&::-webkit-details-marker]:hidden">
+                        <span>{t('deliveryDetails')}</span>
+                        <ChevronDown
+                          size={16}
+                          aria-hidden="true"
+                          className="shrink-0 text-[var(--sc-text-secondary)] transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
+                        />
+                      </summary>
+                      <div className="space-y-3 border-t border-[var(--sc-border-default)] p-3">
+                        {order.excelShipPolicy?.mode !== 'CUSTOMER_CARRIER_QUOTE' &&
+                          child.codAmount !== undefined && (
+                            <div className="flex items-baseline justify-between gap-3 rounded-lg border border-[var(--sc-border-default)] bg-[var(--sc-bg-surface)] px-3 py-2 text-xs">
+                              <span className="text-[var(--sc-text-secondary)]">
+                                {t('childCod')}
+                              </span>
+                              <span className="font-semibold tabular-nums text-[var(--sc-text-primary)]">
+                                {formatOrderMoney(child.codAmount)}
+                              </span>
+                            </div>
+                          )}
+                        {child.items.length > 0 && (
+                          <ul className="divide-y divide-[var(--sc-border-default)] overflow-hidden rounded-lg border border-[var(--sc-border-default)] bg-[var(--sc-bg-surface)]">
+                            {child.items.map((item) => (
+                              <li
+                                key={item.productId}
+                                className="flex items-start justify-between gap-3 px-3 py-2 text-sm"
+                              >
+                                <div className="min-w-0">
+                                  <p className="break-words font-medium text-[var(--sc-text-primary)]">
+                                    {item.productName ?? item.sku ?? t('product_unavailable')}
+                                  </p>
+                                  {item.productName && item.sku && (
+                                    <p className="mt-0.5 break-all font-mono text-xs text-[var(--sc-text-secondary)]">
+                                      {item.sku}
+                                    </p>
+                                  )}
+                                </div>
+                                <span className="shrink-0 rounded-md bg-[var(--sc-bg-secondary)] px-2 py-0.5 text-xs font-semibold tabular-nums text-[var(--sc-text-secondary)]">
+                                  × {item.qty}
+                                </span>
+                              </li>
+                            ))}
+                          </ul>
+                        )}
+                        <div className="space-y-1.5">
+                          <p className="flex items-center gap-1.5 text-xs font-medium text-[var(--sc-text-secondary)]">
+                            <Package size={13} aria-hidden="true" className="shrink-0" />
+                            <span>{t('parcels')}</span>
+                          </p>
+                          {!child.parcels.length ? (
+                            <p className="text-xs text-[var(--sc-text-secondary)]">
+                              {t('packing_pending')}
+                            </p>
+                          ) : (
+                            <div className="flex flex-wrap gap-2">
+                              {child.parcels.map((parcel, index) => (
+                                <span
+                                  key={parcel.id}
+                                  className="inline-flex items-center gap-1.5 rounded-md border border-[var(--sc-border-default)] bg-[var(--sc-bg-surface)] px-2.5 py-1 text-xs font-medium tabular-nums text-[var(--sc-text-primary)]"
+                                >
+                                  {t('parcel_number', { number: index + 1 })}
+                                  <span
+                                    aria-hidden="true"
+                                    className="text-[var(--sc-text-tertiary)]"
+                                  >
+                                    ·
+                                  </span>
+                                  <span className="text-[var(--sc-text-secondary)]">
+                                    {parcel.actualWeightG === null
+                                      ? t('weight_pending')
+                                      : `${parcel.actualWeightG} g`}
+                                  </span>
+                                </span>
+                              ))}
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    </details>
+                  </article>
+                );
+              })}
             </div>
           </section>
           <details className="group overflow-hidden rounded-xl border border-[var(--sc-border-default)] bg-[var(--sc-bg-surface)]">
