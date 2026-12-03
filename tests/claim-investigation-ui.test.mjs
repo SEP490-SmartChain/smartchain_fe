@@ -7,7 +7,7 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { NextIntlClientProvider } from 'next-intl';
 import { createServer } from 'vite';
 
-let server, Form, auth, policy;
+let server, Form, auth, policy, statusHelper;
 const messages = JSON.parse(readFileSync(new URL('../messages/vi.json', import.meta.url), 'utf8'));
 const claim = {
   id: '00001314-0000-4000-8000-000000000001',
@@ -32,6 +32,7 @@ before(async () => {
   ({ ClaimReviewForm: Form } = await server.ssrLoadModule(
     '/src/features/claims/components/ClaimReviewForm.tsx',
   ));
+  statusHelper = await server.ssrLoadModule('/src/features/claims/lib/claimStatus.ts');
   ({ useAuthStore: auth } = await server.ssrLoadModule('/src/stores/authStore.ts'));
   policy = await server.ssrLoadModule('/src/lib/accessPolicy.ts');
 });
@@ -144,4 +145,80 @@ test('Accountant decision waits for completed investigation and verified evidenc
   );
   assert.match(sellerLiability, /<option\b[^>]*value="APPROVE"[^>]*disabled/);
   assert.equal(render({ canDecide: true }, 'OPS_DISPATCHER', 'decide'), '');
+});
+
+test('carrier option is disabled with explanation when parcel has no confirmed shipment', () => {
+  const noShipment = render({
+    investigationNote: null,
+    investigationCompletedAt: null,
+    responsibility: null,
+    hasConfirmedShipment: false,
+    evidence: [],
+  });
+  assert.match(noShipment, /<option\b[^>]*value="CARRIER"[^>]*disabled/);
+  assert.match(noShipment, /chưa có vận đơn hợp lệ/);
+  assert.match(noShipment, /Cần có ít nhất 1 ảnh minh chứng đã xác minh/);
+
+  const withShipment = render({
+    investigationNote: null,
+    investigationCompletedAt: null,
+    responsibility: null,
+    hasConfirmedShipment: true,
+    carrierName: 'GHN',
+    shipmentTrackingNumber: 'GHN-001',
+  });
+  assert.doesNotMatch(withShipment, /<option\b[^>]*value="CARRIER"[^>]*disabled/);
+  assert.match(withShipment, /GHN · GHN-001/);
+});
+
+test('claimStatusBadge and deriveClaimProgress cover all claim lifecycle states', () => {
+  assert.equal(statusHelper.claimStatusBadge('OPEN'), 'info');
+  assert.equal(statusHelper.claimStatusBadge('INVESTIGATING'), 'warning');
+  assert.equal(statusHelper.claimStatusBadge('APPROVED'), 'info');
+  assert.equal(statusHelper.claimStatusBadge('CREDITED'), 'success');
+  assert.equal(statusHelper.claimStatusBadge('REJECTED'), 'error');
+
+  const needEvidence = statusHelper.deriveClaimProgress({
+    status: 'OPEN',
+    creditState: 'NOT_APPROVED',
+    investigationCompletedAt: null,
+    responsibility: null,
+    evidence: [],
+  });
+  assert.equal(needEvidence.nextStepKey, 'needEvidence');
+  assert.equal(needEvidence.steps[0].state, 'current');
+
+  const needDecision = statusHelper.deriveClaimProgress({
+    status: 'INVESTIGATING',
+    creditState: 'NOT_APPROVED',
+    investigationCompletedAt: '2026-11-03T12:00:00Z',
+    responsibility: 'ORCA_WAREHOUSE',
+    evidence: [{ verifiedAt: '2026-11-03T11:00:00Z' }],
+  });
+  assert.equal(needDecision.nextStepKey, 'needDecision');
+  assert.equal(needDecision.steps[2].state, 'current');
+
+  const credited = statusHelper.deriveClaimProgress({
+    status: 'CREDITED',
+    creditState: 'POSTED',
+    investigationCompletedAt: '2026-11-03T12:00:00Z',
+    responsibility: 'ORCA_WAREHOUSE',
+    evidence: [{ verifiedAt: '2026-11-03T11:00:00Z' }],
+  });
+  assert.equal(credited.nextStepKey, 'credited');
+  assert.deepEqual(
+    credited.steps.map((s) => s.state),
+    ['done', 'done', 'done', 'done'],
+  );
+
+  const rejected = statusHelper.deriveClaimProgress({
+    status: 'REJECTED',
+    creditState: 'NOT_APPROVED',
+    investigationCompletedAt: '2026-11-03T12:00:00Z',
+    responsibility: 'SELLER',
+    evidence: [{ verifiedAt: '2026-11-03T11:00:00Z' }],
+  });
+  assert.equal(rejected.nextStepKey, 'rejected');
+  assert.equal(rejected.steps[2].state, 'rejected');
+  assert.equal(rejected.steps[3].state, 'skipped');
 });

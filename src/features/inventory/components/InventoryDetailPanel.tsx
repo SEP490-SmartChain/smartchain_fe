@@ -1,4 +1,4 @@
-import { useId, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 
 import { ChevronDown, RefreshCw, Search, SlidersHorizontal } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
@@ -8,22 +8,25 @@ import { Button } from '@/components/Common/Button/Button';
 import DataTable, { type ColumnDef } from '@/components/Common/DataTable/DataTable';
 import { Input } from '@/components/Common/Input/Input';
 import { Select } from '@/components/Common/Select/Select';
+import { useAccess } from '@/hooks/useAccess';
 import { useDebounce } from '@/hooks/useDebounce';
 import { calendarRangeIssue } from '@/lib/dateValidation';
 
 import { InventoryPositionsTable } from './InventoryPositionsTable';
 import { InventoryReadError } from './InventoryReadError';
 import { InventoryState } from './InventoryState';
-import { useInventoryDetail } from '../hooks/useInventoryDetail';
-
-import type {
-  InventoryDetailFilters,
-  InventoryMovement,
-  InventoryPosition,
+import {
+  inventoryDetailApi,
+  type InventoryDetailFilters,
+  type InventoryMovement,
+  type InventoryPosition,
+  type InventoryWarehouseShop,
 } from '../api/inventoryDetailApi';
+import { useInventoryDetail } from '../hooks/useInventoryDetail';
 
 type DetailRow = InventoryPosition | InventoryMovement;
 const EMPTY_FILTERS: InventoryDetailFilters = {
+  tenantId: '',
   lotStatus: '',
   search: '',
   lotCode: '',
@@ -78,16 +81,42 @@ export function InventoryDetailPanel({
   const common = useTranslations('Inventory');
   const locale = useLocale();
   const filterId = useId();
+  const { actorScope } = useAccess();
+  const isPlatform = actorScope === 'PLATFORM';
   const [input, setInput] = useState(EMPTY_FILTERS);
   const [showFilters, setShowFilters] = useState(false);
+  const [shops, setShops] = useState<InventoryWarehouseShop[]>([]);
   const debounced = useDebounce(input, 400);
+  useEffect(() => {
+    if (!isPlatform || !warehouseId) {
+      setShops([]);
+      return;
+    }
+    const abort = new AbortController();
+    void inventoryDetailApi
+      .shops(warehouseId, abort.signal)
+      .then((rows) => {
+        if (!abort.signal.aborted) setShops(rows);
+      })
+      .catch(() => {
+        if (!abort.signal.aborted) setShops([]);
+      });
+    return () => abort.abort();
+  }, [isPlatform, warehouseId]);
   const dateFilters =
     kind === 'positions' ? (['expiresAfter', 'expiresBefore'] as const) : (['from', 'to'] as const);
   const [start, end] = dateFilters;
   const dateIssue = calendarRangeIssue(input[start], input[end]);
   const invalidDates = dateIssue !== null;
   const queryInvalid = calendarRangeIssue(debounced[start], debounced[end]) !== null;
-  const filters = useMemo(() => ({ ...debounced, warehouseId }), [debounced, warehouseId]);
+  const filters = useMemo(
+    () => ({
+      ...debounced,
+      warehouseId,
+      tenantId: isPlatform ? debounced.tenantId : undefined,
+    }),
+    [debounced, warehouseId, isPlatform],
+  );
   const { items, error, isLoading, isLoadingMore, hasNext, refetch, loadMore } = useInventoryDetail(
     kind,
     filters,
@@ -110,6 +139,7 @@ export function InventoryDetailPanel({
   const advancedCount =
     activeFilters -
     (input.search.trim() ? 1 : 0) -
+    (isPlatform && input.tenantId?.trim() ? 1 : 0) -
     (kind === 'positions' ? (input.lotStatus ? 1 : 0) : input.movementType ? 1 : 0);
   const change = (key: keyof InventoryDetailFilters, value: string) =>
     setInput((previous) => ({ ...previous, [key]: value }));
@@ -122,6 +152,11 @@ export function InventoryDetailPanel({
           <span className="font-medium">{row.sku}</span>
           {'productName' in row && (
             <p className="mb-0 mt-1 text-xs text-[var(--sc-text-secondary)]">{row.productName}</p>
+          )}
+          {isPlatform && row.tenantName && (
+            <p className="mb-0 mt-1 text-xs text-[var(--sc-primary-dark)]">
+              {t('shop')}: {row.tenantName}
+            </p>
           )}
         </div>
       ),
@@ -271,7 +306,13 @@ export function InventoryDetailPanel({
         </Button>
       </div>
       <div className="space-y-3 border-b border-[var(--sc-border-default)] p-4">
-        <div className="grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_220px_auto]">
+        <div
+          className={
+            isPlatform
+              ? 'grid items-end gap-3 sm:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_200px_200px_auto]'
+              : 'grid items-end gap-3 sm:grid-cols-[minmax(0,1fr)_220px_auto]'
+          }
+        >
           <Input
             type="search"
             aria-label={t('search')}
@@ -282,6 +323,17 @@ export function InventoryDetailPanel({
             leftIcon={<Search size={16} aria-hidden="true" />}
             onChange={(event) => change('search', event.target.value)}
           />
+          {isPlatform && (
+            <Select
+              aria-label={t('shop')}
+              label={kind === 'positions' ? t('shop') : undefined}
+              value={input.tenantId ?? ''}
+              placeholder={t('allShops')}
+              isPlaceholderDisabled={false}
+              options={shops.map((shop) => ({ value: shop.id, label: shop.name }))}
+              onChange={(event) => change('tenantId', event.target.value)}
+            />
+          )}
           {kind === 'positions' ? (
             <Select
               aria-label={t('lotStatus')}
@@ -385,6 +437,7 @@ export function InventoryDetailPanel({
                   )}
                   isLoading={isLoading}
                   emptyMessage={emptyMessage}
+                  showShop={isPlatform}
                 />
               ) : (
                 <DataTable

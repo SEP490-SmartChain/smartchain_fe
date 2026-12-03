@@ -36,6 +36,8 @@ after(async () => server?.close());
 
 const receiving = {
   id: '00000000-0000-4000-8000-000000000001',
+  tenantId: '00000000-0000-4000-8000-000000000099',
+  tenantName: 'Shop Minh Anh',
   sku: 'TV-01',
   productName: 'Tivi Xiaomi',
   warehouseCode: 'ORCA1',
@@ -49,12 +51,17 @@ const receiving = {
   availableQty: 10,
   eligibilityReason: 'NOT_STORAGE',
 };
-function render(row = receiving, locale = 'en') {
+function render(row = receiving, locale = 'en', showShop = false) {
   return renderToStaticMarkup(
     createElement(
       NextIntlClientProvider,
       { locale, messages: messages[locale], timeZone: 'UTC' },
-      createElement(Positions, { positions: [row], isLoading: false, emptyMessage: 'Empty' }),
+      createElement(Positions, {
+        positions: [row],
+        isLoading: false,
+        emptyMessage: 'Empty',
+        showShop,
+      }),
     ),
   );
 }
@@ -102,4 +109,14 @@ test('missing lot, bin and expiry remain explicit in both languages', () => {
       assert.ok(html.includes(messages[locale].InventoryDetail[key]), `${locale}.${key}`);
     }
   }
+});
+
+test('shows shop name only when showShop is enabled and renders QR button on rows', () => {
+  const hiddenShopHtml = render(receiving, 'vi', false);
+  assert.doesNotMatch(hiddenShopHtml, /Shop Minh Anh/);
+  assert.match(hiddenShopHtml, /Xem QR/);
+
+  const shownShopHtml = render(receiving, 'vi', true);
+  assert.match(shownShopHtml, /Shop: Shop Minh Anh/);
+  assert.match(shownShopHtml, /Xem QR/);
 });

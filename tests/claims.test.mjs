@@ -107,6 +107,15 @@ test('ambiguous, incomplete and exhausted claim searches never select a parcel i
 });
 test('claims retain exact VND strings and reject financial/recipient fields outside the contract', () => {
   assert.equal(schemas.claimSchema.parse(claim).declaredCostVnd, '9007199254740993');
+  const withShipment = schemas.claimSchema.parse({
+    ...claim,
+    hasConfirmedShipment: true,
+    shipmentTrackingNumber: 'GHN-TRACK-123',
+    carrierName: 'GHN',
+  });
+  assert.equal(withShipment.hasConfirmedShipment, true);
+  assert.equal(withShipment.shipmentTrackingNumber, 'GHN-TRACK-123');
+  assert.equal(withShipment.carrierName, 'GHN');
   for (const value of [
     { ...claim, declaredCostVnd: 9007199254740992 },
     { ...claim, contractCapVnd: '1e20' },

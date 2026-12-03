@@ -10,6 +10,7 @@ import { Alert, Button, Select } from '@/components/Common';
 import { useAccess } from '@/hooks/useAccess';
 import { notifyInvalidForm } from '@/lib/errorNotifications';
 import { ApiError } from '@/services/apiClient';
+import { useLocaleStore } from '@/stores/localeStore';
 
 import { getPendingClaim, retryClaimCommand, sendClaimCommand } from '../api/claimCommands';
 import { responsibilitySchema, type Claim, type ClaimScope } from '../api/claimsApi';
@@ -35,6 +36,7 @@ export function ClaimReviewForm({
   onChanged: () => void;
 }) {
   const t = useTranslations('Claims'),
+    locale = useLocaleStore((s) => s.locale),
     { can } = useAccess();
   const [busy, setBusy] = useState(false),
     [error, setError] = useState(''),
@@ -52,7 +54,12 @@ export function ClaimReviewForm({
     resolver: zodResolver(schema),
     defaultValues: defaults,
   });
-  const ready = Boolean(claim.investigationCompletedAt) && claim.evidence.some((e) => e.verifiedAt);
+  const hasVerifiedEvidence = claim.evidence.some((e) => Boolean(e.verifiedAt));
+  const ready = Boolean(claim.investigationCompletedAt) && hasVerifiedEvidence;
+  const carrierUnavailable =
+    claim.hasConfirmedShipment === false && claim.responsibility !== 'CARRIER';
+  const selectedDecision = form.watch('decision');
+  const formatVnd = (value: string) => `${new Intl.NumberFormat(locale).format(BigInt(value))} ₫`;
   const active = mode === 'investigate' ? claim.canInvestigate : claim.canDecide;
   const permitted = can(mode === 'investigate' ? 'claims.investigate' : 'claims.decide');
   const waiting = savedVersion !== null && claim.version < savedVersion;
@@ -202,29 +209,92 @@ export function ClaimReviewForm({
           <fieldset disabled={busy || Boolean(pending) || stale} className="space-y-4">
             {mode === 'investigate' ? (
               <>
-                <Select
-                  label={t('responsibility')}
-                  placeholder={t('required')}
-                  error={form.formState.errors.responsibility ? t('required') : undefined}
-                  options={['ORCA_WAREHOUSE', 'CARRIER', 'SELLER'].map((value) => ({
-                    value,
-                    label: t(`liability.${value}`),
-                  }))}
-                  {...form.register('responsibility')}
-                />
-                <label className="flex items-center gap-2 text-sm">
-                  <input
-                    type="checkbox"
-                    {...form.register('complete')}
-                    disabled={!claim.evidence.some((e) => e.verifiedAt) || busy || Boolean(pending)}
+                <div className="space-y-1.5">
+                  <Select
+                    label={t('responsibility')}
+                    placeholder={t('required')}
+                    error={form.formState.errors.responsibility ? t('required') : undefined}
+                    options={[
+                      { value: 'ORCA_WAREHOUSE', label: t('liability.ORCA_WAREHOUSE') },
+                      {
+                        value: 'CARRIER',
+                        label: carrierUnavailable
+                          ? `${t('liability.CARRIER')} (${t('carrierUnavailableShort')})`
+                          : t('liability.CARRIER'),
+                        disabled: carrierUnavailable,
+                      },
+                      { value: 'SELLER', label: t('liability.SELLER') },
+                    ]}
+                    {...form.register('responsibility')}
                   />
-                  {t('completeInvestigation')}
-                </label>
+                  {claim.hasConfirmedShipment === false ? (
+                    <p className="m-0 text-xs text-[var(--sc-warning-dark)]">
+                      {t('carrierNoShipmentHint')}
+                    </p>
+                  ) : claim.hasConfirmedShipment === true ? (
+                    <p className="m-0 text-xs text-[var(--sc-info-dark)]">
+                      {t('carrierHasShipmentHint', {
+                        carrier: claim.carrierName ?? t('liability.CARRIER'),
+                        tracking: claim.shipmentTrackingNumber ?? '—',
+                      })}
+                    </p>
+                  ) : (
+                    <p className="m-0 text-xs text-[var(--sc-text-secondary)]">
+                      {t('carrierRequirementHint')}
+                    </p>
+                  )}
+                </div>
+                <div className="space-y-1 rounded-lg border border-[var(--sc-border-default)] bg-[var(--sc-bg-secondary)]/50 p-3">
+                  <label className="flex items-center gap-2 text-sm font-medium">
+                    <input
+                      type="checkbox"
+                      {...form.register('complete')}
+                      disabled={!hasVerifiedEvidence || busy || Boolean(pending)}
+                    />
+                    {t('completeInvestigation')}
+                  </label>
+                  <p className="m-0 pl-6 text-xs text-[var(--sc-text-secondary)]">
+                    {t(hasVerifiedEvidence ? 'completeReadyHint' : 'completeNeedsEvidence')}
+                  </p>
+                </div>
               </>
             ) : (
               <>
+                <div className="space-y-1.5 rounded-lg border border-[var(--sc-border-default)] bg-[var(--sc-bg-secondary)]/50 p-3 text-xs">
+                  <p className="m-0 font-semibold text-[var(--sc-text-primary)]">
+                    {t('decisionReadiness')}
+                  </p>
+                  <p
+                    className={`m-0 ${
+                      hasVerifiedEvidence
+                        ? 'text-[var(--sc-success-dark)]'
+                        : 'text-[var(--sc-warning-dark)]'
+                    }`}
+                  >
+                    {hasVerifiedEvidence ? '✓' : '•'} {t('readinessEvidence')}
+                  </p>
+                  <p
+                    className={`m-0 ${
+                      claim.investigationCompletedAt
+                        ? 'text-[var(--sc-success-dark)]'
+                        : 'text-[var(--sc-warning-dark)]'
+                    }`}
+                  >
+                    {claim.investigationCompletedAt ? '✓' : '•'}{' '}
+                    {t('readinessInvestigation', {
+                      party: claim.responsibility
+                        ? t(`liability.${claim.responsibility}`)
+                        : t('unclassified'),
+                    })}
+                  </p>
+                </div>
                 <Alert variant="info">{t('approvalHint')}</Alert>
                 {!ready && <Alert variant="warning">{t('investigationPending')}</Alert>}
+                {claim.responsibility === 'SELLER' && (
+                  <Alert variant="warning" compact>
+                    {t('sellerLiabilityCannotApprove')}
+                  </Alert>
+                )}
                 <Select
                   isRequired
                   label={t('decision')}
@@ -239,6 +309,15 @@ export function ClaimReviewForm({
                   {...form.register('decision')}
                   error={form.formState.errors?.decision?.message}
                 />
+                {selectedDecision === 'APPROVE' &&
+                  claim.responsibility !== 'SELLER' &&
+                  claim.maximumCreditVnd && (
+                    <div className="rounded-lg border border-[var(--sc-info-border)] bg-[var(--sc-info-bg)] px-3 py-2 text-xs font-medium text-[var(--sc-info-dark)]">
+                      {t('approvalAmountPreview', {
+                        amount: formatVnd(claim.maximumCreditVnd),
+                      })}
+                    </div>
+                  )}
               </>
             )}
             <label className="block text-sm font-medium">
