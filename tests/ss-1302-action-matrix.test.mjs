@@ -143,8 +143,9 @@ const expected = {
   'inventory.trace.forward': ['OPS_DISPATCHER'],
   'inventory.recall': ['OPS_DISPATCHER'],
   'statements.view': O,
-  // SS-1012 / UC-131–134: Owner reviews; Accountant posts evidenced payout.
+  // Owner reconciles statements and initiates withdrawals. Accountant records transfer evidence.
   'statement.review': O,
+  'cashWithdrawal.request': O,
   'payout.manage': ['ORCA_ACCOUNTANT'],
   'warehouse.operations.view': ['WAREHOUSE_MANAGER', 'WAREHOUSE_STAFF'],
   'warehouse.asn.checkIn': S,

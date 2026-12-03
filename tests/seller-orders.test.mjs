@@ -1603,3 +1603,150 @@ test('OrderDetail separates outbound and return waybill statuses, applies info t
   assert.ok(enHtml.includes('Delivered'));
   assert.ok(enHtml.includes('Returned to warehouse'));
 });
+
+test('OrderDetail syncs handed-over delivery badge to active outbound progress, collapses inactive failed booking, and avoids pending/processing contradictions', () => {
+  const mixedShipmentsOverrides = {
+    status: 'DELIVERED',
+    fulfillmentOrders: [
+      {
+        id,
+        sequenceNo: 1,
+        status: 'HANDED_OVER',
+        warehouseName: 'Tân Sơn Nhất',
+        items: [],
+        parcels: [],
+        shipments: [
+          {
+            id: '00000000-0000-4000-8000-000000000021',
+            active: false,
+            trackingNumber: null,
+            status: 'BOOKING_PENDING',
+            direction: 'OUTBOUND',
+            bookingState: 'FAILED',
+            latestEvent: null,
+          },
+          {
+            id: '00000000-0000-4000-8000-000000000022',
+            active: true,
+            trackingNumber: 'S22439161.BO.1000065926',
+            status: 'DELIVERED',
+            direction: 'OUTBOUND',
+            bookingState: 'CONFIRMED',
+            latestEvent: {
+              standardStatus: 'DELIVERED',
+              eventTime: '2026-12-03T09:37:00.000Z',
+              isApplied: true,
+            },
+          },
+        ],
+      },
+    ],
+  };
+
+  const viHtml = renderDetail(mixedShipmentsOverrides, 'vi');
+  assert.ok(!viHtml.includes('data-order-status="HANDED_OVER"'));
+  assert.ok(viHtml.includes('data-order-status="DELIVERED" data-tone="success"'));
+  assert.ok(viHtml.includes('Vận đơn trước đó'));
+  assert.ok(viHtml.includes('Không có mã'));
+  assert.ok(viHtml.includes('data-order-status="BOOKING_FAILED" data-tone="error"'));
+  assert.ok(viHtml.includes('Đặt vận chuyển thất bại'));
+  assert.ok(!viHtml.includes('Đặt vận chuyển thất bại.'));
+  assert.ok(!viHtml.includes('Chờ mã vận đơn'));
+  assert.ok(!viHtml.includes('Đang xử lý'));
+  assert.ok(viHtml.indexOf('S22439161.BO.1000065926') < viHtml.indexOf('Vận đơn trước đó'));
+
+  const enMessages = JSON.parse(
+    readFileSync(new URL('../messages/en.json', import.meta.url), 'utf8'),
+  );
+  const enOrder = {
+    ...summary,
+    ...financial,
+    totalAmount: '400000',
+    codAmount: '400000',
+    declaredValue: '400000',
+    recipientName: 'Synthetic recipient',
+    recipientPhone: '0900000000',
+    recipientAddress: 'Synthetic address',
+    provinceName: 'Test province',
+    wardName: 'Test ward',
+    items: [
+      { productId: id, productName: 'Test product', sku: 'TEST-SKU', qty: 2, unitPrice: '200000' },
+    ],
+    statusHistory: [
+      { fromStatus: null, toStatus: 'RECEIVED', reason: null, changedAt: summary.createdAt },
+    ],
+    ...mixedShipmentsOverrides,
+  };
+  const enHtml = renderToStaticMarkup(
+    createElement(
+      NextIntlClientProvider,
+      { locale: 'en', messages: enMessages, timeZone: 'Asia/Ho_Chi_Minh' },
+      createElement(OrderDetail, { order: enOrder }),
+    ),
+  );
+  assert.ok(enHtml.includes('Previous shipments'));
+  assert.ok(enHtml.includes('Not issued'));
+  assert.ok(enHtml.includes('Booking failed'));
+  assert.ok(!enHtml.includes('Tracking pending'));
+  assert.ok(!enHtml.includes('Processing'));
+});
+
+test('OrderDetail shows inactive failed shipment directly when no active shipment exists, and keeps tracking pending for active bookings', () => {
+  const onlyFailedHtml = renderDetail({
+    status: 'PACKED_AWAITING_LABEL',
+    fulfillmentOrders: [
+      {
+        id,
+        sequenceNo: 1,
+        status: 'PACKED_AWAITING_LABEL',
+        warehouseName: 'Tân Sơn Nhất',
+        items: [],
+        parcels: [],
+        shipments: [
+          {
+            id: '00000000-0000-4000-8000-000000000031',
+            active: false,
+            trackingNumber: null,
+            status: 'BOOKING_PENDING',
+            direction: 'OUTBOUND',
+            bookingState: 'FAILED',
+            latestEvent: null,
+          },
+        ],
+      },
+    ],
+  });
+  assert.ok(!onlyFailedHtml.includes('Vận đơn trước đó'));
+  assert.ok(onlyFailedHtml.includes('Không có mã'));
+  assert.ok(onlyFailedHtml.includes('data-order-status="BOOKING_FAILED" data-tone="error"'));
+  assert.ok(!onlyFailedHtml.includes('Chờ mã vận đơn'));
+  assert.ok(!onlyFailedHtml.includes('Đang xử lý'));
+
+  const activePendingHtml = renderDetail({
+    status: 'PACKED',
+    fulfillmentOrders: [
+      {
+        id,
+        sequenceNo: 1,
+        status: 'PACKED',
+        warehouseName: 'Tân Sơn Nhất',
+        items: [],
+        parcels: [],
+        shipments: [
+          {
+            id: '00000000-0000-4000-8000-000000000032',
+            active: true,
+            trackingNumber: null,
+            status: 'BOOKING_PENDING',
+            direction: 'OUTBOUND',
+            bookingState: 'INTENT',
+            latestEvent: null,
+          },
+        ],
+      },
+    ],
+  });
+  assert.ok(activePendingHtml.includes('Chờ mã vận đơn'));
+  assert.ok(activePendingHtml.includes('data-order-status="BOOKING_PENDING" data-tone="info"'));
+  assert.ok(activePendingHtml.includes('Đang tạo vận đơn'));
+});

@@ -175,24 +175,28 @@ to enabled in every environment, including production; set it false to hide and 
 
 ## SS-1012 seller ledger and payout review
 
-SellerPayoutWorkspace replaces the /statements placeholder for Owner. The
-/billing ledger/statements tab exposes authorized Admin/Accountant reads and
-Accountant-only send/approval/manual transfer recording. Owner confirmation and
-line dispute use statement.review; monetary decisions use payout.manage. These
-capabilities do not grant Staff or warehouse financial access.
+The Seller Owner reviews the ledger and statements at `/statements`. The
+ledger and statements tab at `/billing` provides scoped Admin and Accountant
+reads. Owner confirmation and line disputes use `statement.review`. The
+Accountant can send statements and resolve line disputes using `payout.manage`.
+Previously recorded statement transfers stay visible in their statement.
 
-Queries and mutations use the typed /v1/billing/ledger and /statements API.
-The API owns balances, debt decisions, immutable amounts, version and status.
-The browser displays no wallet controls and never marks a statement PAID locally.
-Unknown outcomes retain the same operation reference for retry; 409 retains the
-form and offers refresh. Identity changes remount the feature; seller changes
-abort reads and discard previous data. Private PDF transfer evidence is uploaded
-before recording the approved amount and actual bank reference.
+The Seller Owner registers receiving accounts and submits cash withdrawal
+requests with `cashWithdrawal.request`. The Accountant uses `/payouts` to
+verify accounts, approve or reject requests, and record the actual bank
+reference and PDF receipt after transfer. These views use
+`/v1/billing/cash-withdrawals` and display server-calculated amounts and
+statuses. The Accountant detail response exposes the full receiving account
+number during account verification or to the Accountant assigned to an approved
+transfer. Identity changes cancel reads and discard forms. If a Seller
+submission has an uncertain outcome, the form retries with the same command.
 
 Regression: tests/payout-workspace.test.mjs checks seven-role scope, malformed
 money, review deadline, timezone, retry identity and 403/409 session behavior.
 
-SS-1012 closeout: Owner reads remaining blockers; Accountant records approved, privately evidenced deposit offsets and actual final refunds only for the current terminating contract. Existing contract closure remains an Admin decision. No free withdrawal from active accounts.
+The Owner reads the remaining closeout blockers. The Accountant records
+approved deposit offsets and actual final refunds for the current terminating
+contract with private evidence. The Admin closes the contract.
 
 ## SS-1299 contract lifecycle
 
