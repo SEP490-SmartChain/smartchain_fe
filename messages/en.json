@@ -2849,7 +2849,14 @@
     "workbookFile": "Excel workbook (.xlsx)",
     "selectWorkbook": "Choose an Excel workbook.",
     "workbookError": "Use a .xlsx workbook up to 1 MB, 1–100 data rows, valid headers and no formulas.",
-    "importHint": "First worksheet. Required headers: sku, name, weightG, lengthCm, widthCm, heightCm, declaredValue. Optional: isActive, trackLot, trackExpiry, shelfLifeDays, minInboundShelfLifePct, minOutboundDays, nearExpiryDays. Boolean cells: true/false or 1/0.",
+    "importHint": "First worksheet (1–100 rows, max 1 MB). Required headers: sku, name, weightG, lengthCm, widthCm, heightCm, declaredValue. Optional: barcode, declaredCostVnd, isActive, trackLot, trackExpiry, shelfLifeDays, minInboundShelfLifePct, minOutboundDays, nearExpiryDays. Boolean cells: true/false or 1/0.",
+    "templateSectionTitle": "Template & column guide",
+    "chooseFileAction": "Choose .xlsx file",
+    "changeFileAction": "Change file",
+    "fileDropHint": "Excel (.xlsx) only, up to 1 MB (1–100 data rows)",
+    "summaryCreated": "Created",
+    "summaryUnchanged": "Unchanged",
+    "summaryRejected": "Rejected",
     "importSummary": "Created: {created}; unchanged: {unchanged}; rejected: {rejected}.",
     "importResults": "SKU import results",
     "row": "Excel row",
@@ -3169,7 +3176,31 @@
       "INACTIVE": "Inactive",
       "SHELF_LIFE": "Insufficient shelf life",
       "NOT_STORAGE": "Awaiting putaway"
-    }
+    },
+    "shop": "Shop",
+    "allShops": "All shops",
+    "qrColumn": "QR",
+    "viewQr": "View QR",
+    "qrModalTitle": "Scan & Label QR",
+    "qrHint": "Scan the combined QR with the mobile app to autofill Bin, SKU, and Lot at once, or scan/print individual labels.",
+    "qrFilter": {
+      "all": "All",
+      "combined": "Combined QR",
+      "bin": "Bin",
+      "sku": "SKU",
+      "lot": "Lot"
+    },
+    "qrLabelCombined": "Combined · {sku}",
+    "qrLabelBin": "Bin · {value}",
+    "qrLabelSku": "SKU · {value}",
+    "qrLabelLot": "Lot · {value}",
+    "qrUnavailable": "Not enough code fields to generate a QR for this filter.",
+    "previousQr": "Previous",
+    "nextQr": "Next",
+    "qrProgress": "{step} / {total}",
+    "printQr": "Print QR labels",
+    "closeQr": "Close",
+    "printError": "Could not open print dialog."
   },
   "Warehouses": {
     "saveError": "Could not save working hours. Please try again.",
@@ -6070,7 +6101,10 @@
     "windowEnd": "Count window end",
     "round": "Round",
     "snapshotAt": "Snapshot taken",
-    "window": "Count window"
+    "window": "Count window",
+    "viewPlanQr": "View / Print QR",
+    "viewLineQr": "QR",
+    "countQrTitle": "Cycle count"
   },
   "Returns": {
     "returnReference": "Return reference",
@@ -6627,7 +6661,7 @@
     "credit": "Credit",
     "create": "Open claim",
     "description": "Incident description",
-    "createHint": "Add photos after opening the claim. Missing evidence keeps the case pending. The contract cap is recorded by the server.",
+    "createHint": "Attach photos above now or add them after opening the claim. Missing evidence keeps the claim pending. The contract cap is recorded automatically.",
     "manualCostReview": "This order has no recorded unit cost. Provide evidence for ORCA and the accountant to review.",
     "wholeVnd": "Enter whole nonnegative VND.",
     "required": "Choose a value.",
@@ -6738,7 +6772,50 @@
       "SCOPE_CHANGED": "The session or assignment changed. Reopen the claim."
     },
     "photoPreview": "Photo preview",
-    "closePreview": "Close photo"
+    "closePreview": "Close photo",
+    "searchQueuePlaceholder": "Search order code, SKU, product, or tracking no.",
+    "noMatchingClaims": "No claims match your search.",
+    "clearQueueSearch": "Clear search",
+    "noConfirmedShipmentBadge": "No carrier booking",
+    "noConfirmedShipment": "No confirmed carrier booking yet",
+    "shipmentStatus": "Carrier shipment",
+    "incidentOverview": "Incident & shipment details",
+    "compensationSummary": "Compensation calculation summary",
+    "estimatedRawCost": "Unit cost ({cost}) × {qty} units",
+    "formulaHint": "Maximum = lower of (unit cost × affected qty) and the contract cap.",
+    "nextStepLabel": "Current status & next step",
+    "steps": {
+      "evidence": "1. Evidence",
+      "investigation": "2. Investigation",
+      "decision": "3. Accountant review",
+      "credit": "4. Balance credit"
+    },
+    "nextStep": {
+      "needEvidence": "Upload and verify at least 1 evidence photo before completing the investigation.",
+      "needInvestigation": "Operations needs to classify liability and mark the investigation complete.",
+      "needDecision": "Evidence and investigation are complete. Waiting for the Accountant to approve or reject.",
+      "creditPending": "Compensation approved. Waiting for the ledger to post the credit to the operating balance.",
+      "approvedZero": "Approved at 0 VND; no balance credit is due.",
+      "credited": "Completed. The approved compensation has been credited to the shop balance.",
+      "rejected": "This claim was rejected. No compensation is issued."
+    },
+    "actorScopes": {
+      "TENANT": "Seller",
+      "PLATFORM": "ORCA Ops"
+    },
+    "carrierUnavailableShort": "no shipment",
+    "carrierNoShipmentHint": "This parcel has no confirmed carrier shipment with a tracking number yet, so Carrier liability cannot be assigned (choose ORCA / warehouse or Seller).",
+    "carrierHasShipmentHint": "Confirmed carrier shipment found: {carrier} · {tracking}. Carrier liability is available if the incident occurred in transit.",
+    "carrierRequirementHint": "Carrier liability requires a confirmed shipment booking with a tracking number.",
+    "completeNeedsEvidence": "At least 1 verified evidence photo is required to mark investigation complete. Leave unchecked to save a draft note.",
+    "completeReadyHint": "Verified evidence is present. Check this box to send the claim to Accountant review.",
+    "decisionReadiness": "Approval readiness",
+    "readinessEvidence": "At least 1 verified evidence photo",
+    "readinessInvestigation": "Investigation completed · Liability: {party}",
+    "sellerLiabilityCannotApprove": "Seller liability is not eligible for compensation approval.",
+    "approvalAmountPreview": "Approving will credit the capped maximum amount: {amount}.",
+    "estimatedIncidentValue": "Estimated incident value: {amount}",
+    "estimatedIncidentHint": "Final compensation is capped at the shop's contract limit."
   },
   "WarehouseEvidenceTasks": {
     "title": "Warehouse claim evidence",

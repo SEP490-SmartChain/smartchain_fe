@@ -6,6 +6,8 @@ const quantity = z.number().int().nonnegative();
 const positionSchema = z
   .object({
     id: z.guid(),
+    tenantId: z.guid().optional(),
+    tenantName: z.string().optional(),
     sku: z.string(),
     productName: z.string(),
     warehouseCode: z.string(),
@@ -31,6 +33,8 @@ const positionSchema = z
 const movementSchema = z
   .object({
     id: z.guid(),
+    tenantId: z.guid().optional(),
+    tenantName: z.string().optional(),
     sku: z.string(),
     warehouseCode: z.string(),
     lotCode: z.string().nullable(),
@@ -46,6 +50,12 @@ const movementSchema = z
     createdAt: z.string().datetime(),
   })
   .strict();
+const shopSchema = z
+  .object({
+    id: z.guid(),
+    name: z.string(),
+  })
+  .strict();
 const paginationSchema = z.object({
   limit: z.number().int().positive(),
   hasNext: z.boolean(),
@@ -53,8 +63,10 @@ const paginationSchema = z.object({
 });
 export type InventoryPosition = z.infer<typeof positionSchema>;
 export type InventoryMovement = z.infer<typeof movementSchema>;
+export type InventoryWarehouseShop = z.infer<typeof shopSchema>;
 export interface InventoryDetailFilters {
   warehouseId?: string;
+  tenantId?: string;
   lotStatus?: string;
   search: string;
   lotCode: string;
@@ -74,6 +86,14 @@ function paramsFor(filters: InventoryDetailFilters, cursor?: string): Record<str
   return params;
 }
 export const inventoryDetailApi = {
+  async shops(warehouseId: string, signal?: AbortSignal) {
+    const { data } = await apiClient.get<ApiResponse<unknown>>('/v1/inventory/shops', {
+      params: { warehouseId },
+      signal,
+      silent: true,
+    });
+    return z.array(shopSchema).parse(data);
+  },
   async positions(filters: InventoryDetailFilters, cursor?: string) {
     const { data, meta } = await apiClient.get<ApiResponse<unknown>>('/v1/inventory/positions', {
       params: paramsFor(filters, cursor),

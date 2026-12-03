@@ -12,6 +12,7 @@ import { useAccess } from '@/hooks/useAccess';
 import { notifyInvalidForm } from '@/lib/errorNotifications';
 import { createUuid } from '@/lib/uuid';
 import { ApiError } from '@/services/apiClient';
+import { useLocaleStore } from '@/stores/localeStore';
 
 import { ClaimSourceDropdown } from './ClaimSourceDropdown';
 import { getPendingClaim, retryClaimCommand, sendClaimCommand } from '../api/claimCommands';
@@ -37,6 +38,7 @@ export function CreateClaimForm({
   onCreated: (id: string) => void;
 }) {
   const t = useTranslations('Claims');
+  const locale = useLocaleStore((s) => s.locale);
   const { can } = useAccess();
   const [sources, setSources] = useState<ClaimSource[]>([]),
     [selectedSnapshot, setSelectedSnapshot] = useState<ClaimSource | undefined>(undefined),
@@ -62,9 +64,20 @@ export function CreateClaimForm({
     },
   });
   const selectedId = form.watch('fulfillmentItemId');
+  const watchedQty = form.watch('affectedQty');
+  const watchedCost = form.watch('declaredCostVnd');
   const selected =
     sources.find((s) => s.fulfillmentItemId === selectedId) ??
     (selectedSnapshot?.fulfillmentItemId === selectedId ? selectedSnapshot : undefined);
+  const unitCostText = selected?.declaredCostVnd ?? (watchedCost || '');
+  const formatVnd = (value: string) => `${new Intl.NumberFormat(locale).format(BigInt(value))} ₫`;
+  const estimatedIncidentTotal =
+    selected &&
+    /^(0|[1-9]\d{0,19})$/.test(unitCostText) &&
+    Number.isInteger(watchedQty) &&
+    watchedQty > 0
+      ? formatVnd((BigInt(unitCostText) * BigInt(watchedQty)).toString())
+      : null;
   const selectSource = (source: ClaimSource) => {
     if (source.fulfillmentItemId !== form.getValues('fulfillmentItemId')) {
       form.resetField('declaredCostVnd', { defaultValue: '' });
@@ -301,7 +314,7 @@ export function CreateClaimForm({
               <Input
                 key="snapshot-cost"
                 label={t('declaredCost')}
-                value={selected.declaredCostVnd}
+                value={formatVnd(selected.declaredCostVnd)}
                 readOnly
                 helperText={t('source.ORDER_SNAPSHOT')}
               />
@@ -315,6 +328,16 @@ export function CreateClaimForm({
                 error={form.formState.errors.declaredCostVnd ? t('wholeVnd') : undefined}
                 helperText={t('manualCostReview')}
               />
+            )}
+            {estimatedIncidentTotal && (
+              <div className="rounded-lg border border-[var(--sc-border-default)] bg-[var(--sc-bg-secondary)]/60 px-3.5 py-2.5 text-xs">
+                <p className="m-0 font-semibold text-[var(--sc-text-primary)]">
+                  {t('estimatedIncidentValue', { amount: estimatedIncidentTotal })}
+                </p>
+                <p className="mb-0 mt-0.5 text-[var(--sc-text-secondary)]">
+                  {t('estimatedIncidentHint')}
+                </p>
+              </div>
             )}
             <label className="block text-sm font-medium">
               {t('description')}

@@ -92,6 +92,27 @@ test('lot/bin request trims filters and authenticates without accepting a client
   assert.deepEqual((await api.positions(filters)).items, [position]);
 });
 
+test('warehouse positions accept tenant metadata, pass tenantId filter, and list warehouse shops', async () => {
+  const shopId = '00000000-0000-4000-8000-000000000099';
+  const positionWithShop = { ...position, tenantId: shopId, tenantName: 'Shop Minh Anh' };
+  globalThis.fetch = async (url) => {
+    const request = new URL(url, 'https://example.test');
+    if (request.pathname === '/api/v1/inventory/shops') {
+      assert.equal(request.searchParams.get('warehouseId'), id);
+      return ok([{ id: shopId, name: 'Shop Minh Anh' }]);
+    }
+    assert.equal(request.pathname, '/api/v1/inventory/positions');
+    assert.equal(request.searchParams.get('warehouseId'), id);
+    assert.equal(request.searchParams.get('tenantId'), shopId);
+    return ok([positionWithShop]);
+  };
+  assert.deepEqual(await api.shops(id), [{ id: shopId, name: 'Shop Minh Anh' }]);
+  assert.deepEqual(
+    (await api.positions({ ...filters, warehouseId: id, tenantId: shopId })).items,
+    [positionWithShop],
+  );
+});
+
 for (const extra of [
   { availableQty: -1 },
   { eligibilityReason: 'INVENTED' },

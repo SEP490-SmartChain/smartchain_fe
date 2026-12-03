@@ -1,10 +1,12 @@
 import type { ReactNode } from 'react';
 
-import { ChevronRight, Info, MapPin } from 'lucide-react';
+import { ChevronRight, Info, MapPin, Store } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 
 import { Badge } from '@/components/Common/Badge/Badge';
 import DataTable, { type ColumnDef } from '@/components/Common/DataTable/DataTable';
+
+import { StockQrLabels } from './StockQrLabels';
 
 import type { InventoryPosition } from '../api/inventoryDetailApi';
 
@@ -12,9 +14,10 @@ interface InventoryPositionsTableProps {
   positions: InventoryPosition[];
   isLoading: boolean;
   emptyMessage: ReactNode;
+  showShop?: boolean;
 }
 
-function PositionProduct({ row }: { row: InventoryPosition }) {
+function PositionProduct({ row, showShop }: { row: InventoryPosition; showShop?: boolean }) {
   const t = useTranslations('InventoryDetail');
   const shortLot =
     row.lotCode && row.lotCode.length > 24
@@ -24,6 +27,14 @@ function PositionProduct({ row }: { row: InventoryPosition }) {
   return (
     <div className="min-w-0 space-y-1.5 lg:min-w-40 lg:max-w-64">
       <p className="m-0 break-words text-sm font-semibold">{row.productName || row.sku}</p>
+      {showShop && row.tenantName && (
+        <p className="m-0 flex items-center gap-1 text-xs font-medium text-[var(--sc-primary-dark)]">
+          <Store size={13} aria-hidden="true" className="shrink-0" />
+          <span className="truncate">
+            {t('shop')}: {row.tenantName}
+          </span>
+        </p>
+      )}
       <p className="m-0 break-all text-xs text-[var(--sc-text-secondary)]">
         {t('sku')}: {row.sku}
       </p>
@@ -148,14 +159,30 @@ export function InventoryPositionsTable({
   positions,
   isLoading,
   emptyMessage,
+  showShop = false,
 }: InventoryPositionsTableProps) {
   const t = useTranslations('InventoryDetail');
   const common = useTranslations('Inventory');
+  const qrAction = (row: InventoryPosition) => (
+    <StockQrLabels
+      title={row.sku}
+      items={[
+        {
+          key: row.id,
+          sku: row.sku,
+          productName: row.productName,
+          binCode: row.binCode,
+          lotCode: row.lotCode,
+          shopName: showShop ? row.tenantName : null,
+        },
+      ]}
+    />
+  );
   const columns: ColumnDef<InventoryPosition>[] = [
     {
       key: 'productName',
       label: common('product'),
-      render: (row) => <PositionProduct row={row} />,
+      render: (row) => <PositionProduct row={row} showShop={showShop} />,
     },
     { key: 'binCode', label: t('locationExpiry'), render: (row) => <PositionLocation row={row} /> },
     { key: 'onHandQty', label: t('quantity'), render: (row) => <PositionQuantity row={row} /> },
@@ -163,6 +190,11 @@ export function InventoryPositionsTable({
       key: 'eligibilityReason',
       label: t('outbound'),
       render: (row) => <PositionEligibility row={row} />,
+    },
+    {
+      key: 'id',
+      label: t('qrColumn'),
+      render: (row) => qrAction(row),
     },
   ];
 
@@ -190,12 +222,13 @@ export function InventoryPositionsTable({
           {positions.map((row) => (
             <li key={row.id} className="space-y-4 p-4">
               <div className="grid grid-cols-2 gap-4">
-                <PositionProduct row={row} />
+                <PositionProduct row={row} showShop={showShop} />
                 <PositionLocation row={row} />
               </div>
               <PositionQuantity row={row} />
-              <div className="border-t border-[var(--sc-border-default)] pt-3">
+              <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--sc-border-default)] pt-3">
                 <PositionEligibility row={row} />
+                {qrAction(row)}
               </div>
             </li>
           ))}
