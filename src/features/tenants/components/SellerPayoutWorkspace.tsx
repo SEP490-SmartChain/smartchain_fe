@@ -32,6 +32,7 @@ import { CloseoutSettlement } from './CloseoutSettlement';
 import { DebtPaymentDialog, type DebtPaymentAction } from './DebtPaymentDialog';
 import { OnDemandStatementForm } from './OnDemandStatementForm';
 import { PayoutStatementDetail } from './PayoutStatementDetail';
+import { SellerCashWithdrawals } from './SellerCashWithdrawals';
 import { commercialApi } from '../api/commercialApi';
 import { payoutApi } from '../api/payoutApi';
 import {
@@ -351,6 +352,8 @@ function SellerMoney({
         )}
       </Card>
 
+      {!tenantId && can('cashWithdrawal.request') && <SellerCashWithdrawals />}
+
       {/* Unified Card 2: Statements & Ledger Explorer */}
       {!loading && summary && (
         <Card
@@ -476,7 +479,7 @@ function SellerMoney({
                     <div className="flex items-center gap-3">
                       <div className="text-right">
                         <div className="text-base font-semibold tabular-nums text-[var(--sc-text-primary)]">
-                          {t('payoutShort')}:{' '}
+                          {t(row.status === 'PAID' ? 'payoutShort' : 'statementEligibleShort')}:{' '}
                           {money(row.approvedAmountVnd ?? row.eligibleAmountVnd)}
                         </div>
                         {BigInt(row.approvedAmountVnd ?? row.eligibleAmountVnd) <= BigInt(0) &&
