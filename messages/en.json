@@ -817,7 +817,7 @@
     "suborder_number": "Sub-order {number}",
     "no_suborders": "Warehouse allocation and sub-order information are not available yet.",
     "warehouse": "Warehouse",
-    "parcels": "Parcels and shipments",
+    "parcels": "Parcels",
     "tracking_pending": "Tracking pending",
     "history": "Status history",
     "history_empty": "No status transitions recorded yet.",

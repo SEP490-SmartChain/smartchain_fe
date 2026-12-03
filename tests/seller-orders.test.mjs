@@ -1750,3 +1750,101 @@ test('OrderDetail shows inactive failed shipment directly when no active shipmen
   assert.ok(activePendingHtml.includes('data-order-status="BOOKING_PENDING" data-tone="info"'));
   assert.ok(activePendingHtml.includes('Đang tạo vận đơn'));
 });
+
+test('globals.css keeps ul/ol reset inside @layer base and OrderDetail renders unclipped timeline connectors and parcel label', () => {
+  const globalsCss = readFileSync(new URL('../src/styles/globals.css', import.meta.url), 'utf8');
+  const layerStart = globalsCss.indexOf('@layer base {');
+  const layerEnd = globalsCss.indexOf('\n}\n', layerStart);
+  const listResetMatch = /\bul,\s*ol\s*\{/.exec(globalsCss);
+  assert.ok(layerStart >= 0 && layerEnd > layerStart);
+  assert.ok(listResetMatch && listResetMatch.index > layerStart && listResetMatch.index < layerEnd);
+  const afterBase = globalsCss.slice(layerEnd + 3);
+  assert.ok(!/\bul,\s*ol\s*\{/.test(afterBase));
+
+  const html = renderDetail({
+    status: 'DELIVERED',
+    fulfillmentOrders: [
+      {
+        id,
+        sequenceNo: 1,
+        status: 'DELIVERED',
+        warehouseName: 'Tân Sơn Nhất',
+        items: [{ productId: id, productName: 'Short', sku: 'DCT-1', qty: 1 }],
+        parcels: [{ id, actualWeightG: 200 }],
+        shipments: [],
+      },
+    ],
+    statusHistory: [
+      {
+        fromStatus: null,
+        toStatus: 'RECEIVED',
+        changedAt: '2026-12-03T09:12:00.000Z',
+        reason: null,
+      },
+      {
+        fromStatus: 'RECEIVED',
+        toStatus: 'VALIDATED',
+        changedAt: '2026-12-03T09:13:00.000Z',
+        reason: null,
+      },
+      {
+        fromStatus: 'DISPATCHED',
+        toStatus: 'DELIVERED',
+        changedAt: '2026-12-03T09:37:00.000Z',
+        reason: null,
+      },
+    ],
+  });
+  assert.ok(html.includes('Kiện hàng'));
+  assert.ok(!html.includes('Kiện và vận đơn'));
+  assert.ok(!html.includes('-left-[25px]'));
+  assert.ok(html.includes('left-0 top-1.5'));
+  assert.equal(html.match(/w-px bg-\[var\(--sc-border-default\)\]/g)?.length, 2);
+
+  const enMessages = JSON.parse(
+    readFileSync(new URL('../messages/en.json', import.meta.url), 'utf8'),
+  );
+  const enHtml = renderToStaticMarkup(
+    createElement(
+      NextIntlClientProvider,
+      { locale: 'en', messages: enMessages, timeZone: 'Asia/Ho_Chi_Minh' },
+      createElement(OrderDetail, {
+        order: {
+          ...summary,
+          ...financial,
+          totalAmount: '400000',
+          codAmount: '400000',
+          declaredValue: '400000',
+          recipientName: 'Synthetic recipient',
+          recipientPhone: '0900000000',
+          recipientAddress: 'Synthetic address',
+          provinceName: 'Test province',
+          wardName: 'Test ward',
+          items: [{ productId: id, productName: 'Short', sku: 'DCT-1', qty: 1, unitPrice: '200000' }],
+          fulfillmentOrders: [
+            {
+              id,
+              sequenceNo: 1,
+              status: 'DELIVERED',
+              warehouseName: 'Tân Sơn Nhất',
+              items: [],
+              parcels: [{ id, actualWeightG: 200 }],
+              codAmount: '400000',
+              shipments: [],
+            },
+          ],
+          statusHistory: [
+            {
+              fromStatus: null,
+              toStatus: 'RECEIVED',
+              changedAt: '2026-12-03T09:12:00.000Z',
+              reason: null,
+            },
+          ],
+        },
+      }),
+    ),
+  );
+  assert.ok(enHtml.includes('Parcels'));
+  assert.ok(!enHtml.includes('Parcels and shipments'));
+});

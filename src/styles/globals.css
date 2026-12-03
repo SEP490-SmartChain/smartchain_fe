@@ -98,6 +98,14 @@ body {
   [role='switch']:not(:disabled) {
     cursor: pointer;
   }
+
+  /* Keep list reset inside @layer base so Tailwind utilities (pl-*, ml-*, space-y-*, list-disc) win. */
+  ul,
+  ol {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+  }
 }
 
 button,
@@ -151,13 +159,6 @@ textarea:focus-visible,
 a {
   color: inherit;
   text-decoration: none;
-}
-
-ul,
-ol {
-  margin: 0;
-  padding: 0;
-  list-style: none;
 }
 
 ::selection {

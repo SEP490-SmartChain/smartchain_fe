@@ -655,7 +655,7 @@ export function OrderDetail({
                           className="shrink-0 text-[var(--sc-text-secondary)] transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
                         />
                       </summary>
-                      <div className="space-y-3 border-t border-[var(--sc-border-default)] p-3">
+                      <div className="flex flex-col gap-3 border-t border-[var(--sc-border-default)] p-3">
                         {order.excelShipPolicy?.mode !== 'CUSTOMER_CARRIER_QUOTE' &&
                           child.codAmount !== undefined && (
                             <div className="flex items-baseline justify-between gap-3 rounded-lg border border-[var(--sc-border-default)] bg-[var(--sc-bg-surface)] px-3 py-2 text-xs">
@@ -746,7 +746,7 @@ export function OrderDetail({
               />
             </summary>
             <div className="border-t border-[var(--sc-border-default)] px-4 py-4">
-              <ol className="relative ml-1.5 space-y-4 border-l border-[var(--sc-border-default)] pl-5">
+              <ol className="flex flex-col gap-4">
                 {history.map((entry, index) => {
                   const reasonKey = orderHistoryReasonKey(entry.reason);
                   const isSavedCorrection =
@@ -756,12 +756,20 @@ export function OrderDetail({
                   return (
                     <li
                       key={`${entry.changedAt}-${entry.fromStatus}-${entry.toStatus}-${entry.reason}`}
-                      className="relative text-sm"
+                      className="relative pl-6 text-sm"
                     >
+                      {index < history.length - 1 && (
+                        <span
+                          aria-hidden="true"
+                          className="absolute -bottom-[22px] left-[4.5px] top-4 w-px bg-[var(--sc-border-default)]"
+                        />
+                      )}
                       <span
                         aria-hidden="true"
-                        className={`absolute -left-[25px] top-1.5 h-2.5 w-2.5 rounded-full border-2 border-[var(--sc-primary)] ${
-                          index === 0 ? 'bg-[var(--sc-primary)]' : 'bg-[var(--sc-bg-surface)]'
+                        className={`absolute left-0 top-1.5 h-2.5 w-2.5 rounded-full border-2 ${
+                          index === 0
+                            ? 'border-[var(--sc-primary)] bg-[var(--sc-primary)]'
+                            : 'border-[var(--sc-border-strong)] bg-[var(--sc-bg-surface)]'
                         }`}
                       />
                       <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5">
