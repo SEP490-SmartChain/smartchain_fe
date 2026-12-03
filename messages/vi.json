@@ -817,7 +817,7 @@
     "suborder_number": "Đơn con {number}",
     "no_suborders": "Chưa có thông tin phân bổ kho hoặc đơn con từ hệ thống.",
     "warehouse": "Kho",
-    "parcels": "Kiện và vận đơn",
+    "parcels": "Kiện hàng",
     "tracking_pending": "Chờ mã vận đơn",
     "history": "Lịch sử trạng thái",
     "history_empty": "Chưa ghi nhận chuyển trạng thái.",
