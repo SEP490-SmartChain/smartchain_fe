@@ -731,12 +731,20 @@ export const CAPABILITIES: readonly CapabilityDef[] = [
     'SS-1012 / UC-131–132: own statement confirmation and line disputes via statement_review.update / payout_review.create',
   ),
   capability(
+    'cashWithdrawal.request',
+    'finance',
+    'TENANT',
+    ['SELLER_OWNER'],
+    'APPROVED',
+    'Owner submits and reads own cash withdrawals and registers receiving bank accounts',
+  ),
+  capability(
     'payout.manage',
     'finance',
     'PLATFORM',
     ['ORCA_ACCOUNTANT'],
     'APPROVED',
-    'SS-1012 / UC-133–136: evidenced statement approval, manual transfers and approved closeout settlement via finance.create',
+    'Accountant verifies bank accounts, handles cash withdrawal requests and records evidenced transfers, and manages statement disputes and closeout',
   ),
   capability(
     'apikey.manage',

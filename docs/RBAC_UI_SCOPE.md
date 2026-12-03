@@ -211,19 +211,26 @@ Capability `orders.withdrawal.create` chỉ dành cho TENANT SELLER_OWNER, hiể
 
 `warehouse.asn.packagingAssist` is Staff-only, under live assigned warehouse and own verified receipt-session photo. Server actions are `receipt_ai.read/create/update`, not generic assistant access. Explicit reviewed values prefill an unsaved lot row; physical count, QC, stock and finance remain separate commands. Optional AI being disabled does not block manual receiving.
 
-## SS-1012 statement review and manual payout
+## SS-1012 statement review and cash withdrawal
 
 statement.review is TENANT Seller Owner only (UC-131/132), for
 POST /v1/billing/statements/:id/confirm and line disputes. The server checks
 current own-seller scope, version and deadline. payout.manage is PLATFORM
-Accountant only (UC-133–136), for send, approve, dispute resolution and evidenced
-manual transfer recording via finance.create. The existing /billing route
+Accountant only (UC-133–136), for sending statements and resolving line disputes
+via finance.create. The existing /billing route
 provides the financial workspace to Owner/Admin/Accountant; /statements keeps
 its Owner gate. Admin receives read access, never Accountant mutations.
 
-All actual financial effects remain server-owned. The UI uses Vietnam time,
-separate operating/deposit balances, exact integer-string money, and no
-simulated-time header or off-cycle override.
+cashWithdrawal.request allows the Seller Owner to register receiving accounts
+and submit own withdrawal requests via cash_withdrawal.create. Accountant
+payout.manage provides account verification and withdrawal decisions at /payouts
+via finance.create under /v1/billing/cash-withdrawals. The approving Accountant
+can access the approved request's full bank account number and record the
+transfer or confirm bank failure. Account verification also uses the full
+account number. Seller reads and Accountant queues use the masked projection.
+The server owns availability, holds and ledger posting. The UI uses Vietnam
+time and exact integer-string money, with operating funds and deposits tracked
+separately.
 
 ## SS-1029 role-scoped reports
 

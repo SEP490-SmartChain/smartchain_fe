@@ -13,7 +13,6 @@ import { Card } from '@/components/Common/Card/Card';
 import { Input } from '@/components/Common/Input/Input';
 import Modal from '@/components/Common/Modal/Modal';
 import { useAccess } from '@/hooks/useAccess';
-import { localDateTimeInput, parseLocalDateTime } from '@/lib/dateValidation';
 import { notifyInvalidForm } from '@/lib/errorNotifications';
 import { useLocaleStore } from '@/stores/localeStore';
 
@@ -22,10 +21,7 @@ import {
   payoutReasonSchema,
   payoutResolutionSchema,
   payoutReviewOpen,
-  payoutTransferFormSchema,
-  isPayoutTransferInWindow,
   ledgerEntryLabelKey,
-  payoutApprovalOpen,
   shortReference,
   type PayoutLine,
   type PayoutStatementDetail,
@@ -33,7 +29,7 @@ import {
 
 import type { z } from 'zod';
 
-type Action = Parameters<typeof payoutApi.command>[1];
+type Action = 'send' | 'confirm' | 'dispute' | 'resolve';
 
 interface Pending {
   action: Action;
@@ -53,7 +49,6 @@ export function PayoutStatementDetail({
   onChanged: () => void;
 }) {
   const t = useTranslations('Payouts');
-  const dateText = useTranslations('DateValidation');
   const locale = useLocaleStore((s) => s.locale);
   const { can } = useAccess();
   const [row, setRow] = useState<PayoutStatementDetail | null>(null),
@@ -65,8 +60,7 @@ export function PayoutStatementDetail({
     [revision, setRevision] = useState(0),
     [reasonTarget, setReasonTarget] = useState<{ lineId: string; disputeId?: string } | null>(null),
     [hasPending, setHasPending] = useState(false),
-    [now, setNow] = useState(() => new Date()),
-    [localTransferTime, setLocalTransferTime] = useState(() => localDateTimeInput(now, 'second'));
+    [now, setNow] = useState(() => new Date());
   const request = useRef<AbortController | null>(null),
     pending = useRef<Pending | null>(null),
     busyRef = useRef(false),
@@ -78,14 +72,6 @@ export function PayoutStatementDetail({
   const resolution = useForm<z.infer<typeof payoutResolutionSchema>>({
     resolver: zodResolver(payoutResolutionSchema),
     defaultValues: { reason: '', adjustmentVnd: '0' },
-  });
-  const transfer = useForm<z.infer<typeof payoutTransferFormSchema>>({
-    resolver: zodResolver(payoutTransferFormSchema),
-    defaultValues: {
-      bankReference: '',
-      transferredAt: new Date(Math.floor(now.getTime() / 1000) * 1000).toISOString(),
-      evidenceKey: '',
-    },
   });
 
   useEffect(() => {
@@ -142,6 +128,13 @@ export function PayoutStatementDetail({
       dateStyle: 'medium',
     }).format(new Date(`${value}T00:00:00+07:00`));
   const reviewOpen = row ? payoutReviewOpen(row, now) : false;
+  const canResolve = Boolean(
+    row &&
+    !row.isLegacy &&
+    can('payout.manage') &&
+    (['CONFIRMED', 'AUTO_CONFIRMED', 'APPROVED', 'PAID', 'CLOSED'].includes(row.status) ||
+      (row.status === 'SENT' && now >= new Date(row.reviewDeadlineAt))),
+  );
 
   const perform = async (
     action: Action,
@@ -198,31 +191,6 @@ export function PayoutStatementDetail({
       if (!current.signal.aborted) {
         setLines((old) => [...old, ...page.items]);
         setCursor(page.pagination.nextCursor);
-      }
-    } catch (failure) {
-      if (!current.signal.aborted) {
-        setError(failure instanceof Error ? failure.message : t('loadError'));
-      }
-    } finally {
-      busyRef.current = false;
-      if (!current.signal.aborted) setBusy(false);
-    }
-  };
-
-  const upload = async (file?: File) => {
-    const current = request.current;
-    if (!file || !current || busyRef.current) return;
-    if (file.size > 20 * 1024 * 1024 || file.type !== 'application/pdf') {
-      setError(t('pdfRequired'));
-      return;
-    }
-    busyRef.current = true;
-    setBusy(true);
-    setError(null);
-    try {
-      const result = await payoutApi.upload(id, file, tenantId, current.signal);
-      if (!current.signal.aborted) {
-        transfer.setValue('evidenceKey', result.evidenceKey, { shouldValidate: true });
       }
     } catch (failure) {
       if (!current.signal.aborted) {
@@ -324,17 +292,6 @@ export function PayoutStatementDetail({
                           {t('send')}
                         </Button>
                       )}
-                    {can('payout.manage') &&
-                      !row.isLegacy &&
-                      ['CONFIRMED', 'AUTO_CONFIRMED'].includes(row.status) && (
-                        <Button
-                          size="sm"
-                          disabled={busy || hasPending || !payoutApprovalOpen(row, now)}
-                          onClick={() => void perform('approve')}
-                        >
-                          {t('approve')}
-                        </Button>
-                      )}
                     <Button
                       size="sm"
                       variant="outline"
@@ -352,12 +309,14 @@ export function PayoutStatementDetail({
                 </div>
 
                 {/* 3-Column Balances Strip */}
-                <div className="grid divide-y border-b border-[var(--sc-border-default)] sm:grid-cols-3 sm:divide-x sm:divide-y-0">
+                <div className="grid divide-y border-b border-[var(--sc-border-default)] sm:auto-cols-fr sm:grid-flow-col sm:divide-x sm:divide-y-0">
                   {(
                     [
                       ['opening', row.openingBalanceVnd],
                       ['closing', row.closingBalanceVnd],
-                      ['approved', row.approvedAmountVnd],
+                      ...(row.approvedAmountVnd !== null
+                        ? [['approved', row.approvedAmountVnd] as const]
+                        : []),
                     ] as const
                   ).map(([label, amount]) => (
                     <div key={label} className="px-5 py-3.5">
@@ -424,10 +383,7 @@ export function PayoutStatementDetail({
                 )}
 
                 <div className="bg-[var(--sc-bg-secondary)]/40 px-5 py-2.5 text-xs text-[var(--sc-text-secondary)]">
-                  {row.isLegacy ? t('legacy') : t('reviewHelp')}{' '}
-                  {can('payout.manage') &&
-                    ['CONFIRMED', 'AUTO_CONFIRMED', 'APPROVED'].includes(row.status) &&
-                    (row.cycleKind === 'ON_DEMAND' ? t('onDemand.approveHint') : t('wednesday'))}
+                  {row.isLegacy ? t('legacy') : t('reviewHelp')}
                 </div>
               </Card>
 
@@ -516,8 +472,7 @@ export function PayoutStatementDetail({
                                 {t('dispute')}
                               </Button>
                             )}
-                          {can('payout.manage') &&
-                            ['PAID', 'CLOSED'].includes(row.status) &&
+                          {canResolve &&
                             line.disputes
                               .filter((d) => d.status === 'OPEN')
                               .map((dispute) => (
@@ -607,87 +562,6 @@ export function PayoutStatementDetail({
                     </form>
                   </Card>
                 </div>
-              )}
-
-              {can('payout.manage') && !row.isLegacy && row.status === 'APPROVED' && (
-                <Card>
-                  <h3 className="m-0 mb-1 text-sm font-semibold">{t('recordTransfer')}</h3>
-                  <p className="mb-3 mt-0 text-xs text-[var(--sc-text-secondary)]">
-                    {t('transferHelp')}
-                  </p>
-                  <form
-                    className="grid gap-3 sm:grid-cols-2"
-                    noValidate
-                    onSubmit={transfer.handleSubmit(
-                      (values) => {
-                        if (!isPayoutTransferInWindow(values.transferredAt, row)) {
-                          transfer.setError('transferredAt', { type: 'transferWindow' });
-                          return;
-                        }
-                        return perform('transfers', {
-                          ...values,
-                          amountVnd: row.approvedAmountVnd,
-                        });
-                      },
-                      () => notifyInvalidForm(),
-                    )}
-                  >
-                    <Input
-                      isRequired
-                      label={t('bankReference')}
-                      placeholder="VD: VCB-99887766"
-                      {...transfer.register('bankReference')}
-                      disabled={busy || hasPending}
-                      error={
-                        transfer.formState.errors.bankReference ? t('invalidReference') : undefined
-                      }
-                    />
-                    <Input
-                      isRequired
-                      type="datetime-local"
-                      label={t('transferredAt')}
-                      value={localTransferTime}
-                      step={1}
-                      max={localDateTimeInput(now, 'second')}
-                      onFocus={() => setNow(new Date())}
-                      disabled={busy || hasPending}
-                      onChange={(e) => {
-                        const raw = e.target.value;
-                        setLocalTransferTime(raw);
-                        const parsed = parseLocalDateTime(raw);
-                        transfer.setValue('transferredAt', parsed?.toISOString() ?? '', {
-                          shouldValidate: true,
-                        });
-                      }}
-                      error={
-                        transfer.formState.errors.transferredAt
-                          ? dateText(
-                              transfer.formState.errors.transferredAt.type === 'transferWindow'
-                                ? 'transferWindow'
-                                : 'recordedTime',
-                            )
-                          : undefined
-                      }
-                    />
-                    <Input
-                      isRequired
-                      type="file"
-                      accept="application/pdf"
-                      label={t('evidence')}
-                      disabled={busy || hasPending}
-                      onChange={(event) => void upload(event.target.files?.[0])}
-                      error={transfer.formState.errors.evidenceKey ? t('pdfRequired') : undefined}
-                    />
-                    <div className="flex items-end justify-between gap-3">
-                      <span className="text-xs text-[var(--sc-text-secondary)]">
-                        {transfer.watch('evidenceKey') ? t('evidenceReady') : t('pdfRequired')}
-                      </span>
-                      <Button type="submit" size="sm" disabled={busy || hasPending}>
-                        {t('recordTransfer')}
-                      </Button>
-                    </div>
-                  </form>
-                </Card>
               )}
             </>
           )

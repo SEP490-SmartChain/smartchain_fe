@@ -3,7 +3,7 @@ import { after, before, beforeEach, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 
-let server, api, schemas, policy, store;
+let server, api, cash, isUncertainWithdrawal, schemas, policy, store;
 const originalFetch = globalThis.fetch;
 const id = '10120001-0000-4000-8000-000000000001';
 const deadline = '2026-11-03T17:00:00Z';
@@ -48,6 +48,9 @@ before(async () => {
     server: { middlewareMode: true, watch: null, ws: false },
   });
   ({ payoutApi: api } = await server.ssrLoadModule('/src/features/tenants/api/payoutApi.ts'));
+  ({ cashWithdrawalApi: cash, isUncertainWithdrawal } = await server.ssrLoadModule(
+    '/src/features/tenants/api/cashWithdrawalApi.ts',
+  ));
   schemas = await server.ssrLoadModule('/src/features/tenants/schemas/payoutSchema.ts');
   policy = await server.ssrLoadModule('/src/lib/accessPolicy.ts');
   ({ useAuthStore: store } = await server.ssrLoadModule('/src/stores/authStore.ts'));
@@ -86,6 +89,78 @@ test('rejects numeric money and unknown financial state before rendering', async
   await assert.rejects(api.list({}));
   globalThis.fetch = async () => ok([{ ...row, status: 'TRANSFER_ASSUMED' }], page);
   await assert.rejects(api.list({}));
+});
+
+test('cash withdrawal follows masking in account reads and sends the processing withdrawal ID', async () => {
+  const account = {
+    id,
+    tenantId: id,
+    bankName: 'Example Bank',
+    accountHolder: 'Example',
+    accountLast4: '0034',
+    accountNumber: '0000120034',
+    status: 'VERIFIED',
+    createdAt: deadline,
+  };
+  const { accountNumber, ...masked } = account;
+  globalThis.fetch = async (url) => {
+    const detail = `/cash-withdrawals/accounts/${id}?tenantId=${id}`;
+    if (String(url).endsWith(`${detail}&withdrawalId=${id}`)) return ok(account);
+    if (String(url).endsWith(detail)) return ok(masked);
+    assert.ok(String(url).endsWith('/v1/billing/cash-withdrawals'));
+    return ok({
+      availableVnd: '9007199254740993',
+      heldVnd: '0',
+      accounts: [account],
+      requests: [],
+      nextCursor: null,
+    });
+  };
+  const seller = await cash.mine();
+  assert.equal(seller.availableVnd, '9007199254740993');
+  assert.equal(seller.accounts[0].accountLast4, '0034');
+  assert.equal(seller.accounts[0].accountNumber, undefined);
+  assert.equal((await cash.account(id, id)).accountNumber, undefined);
+  assert.equal((await cash.account(id, id, id)).accountNumber, accountNumber);
+});
+
+test('cash withdrawal submits the selected receiving account and exact VND with a stable operation key', async () => {
+  const command = { operationKey: id, bankAccountId: id, amountVnd: '9007199254740993' };
+  const request = {
+    id,
+    tenantId: id,
+    bankAccountId: id,
+    bankName: 'Example Bank',
+    accountHolder: 'Example',
+    accountLast4: '0034',
+    amountVnd: command.amountVnd,
+    status: 'REQUESTED',
+    createdAt: deadline,
+    approvedAt: null,
+    transferredAt: null,
+    bankReference: null,
+    reason: null,
+  };
+  const received = [];
+  globalThis.fetch = async (url, init) => {
+    assert.ok(String(url).endsWith('/v1/billing/cash-withdrawals'));
+    assert.equal(init.method, 'POST');
+    received.push(JSON.parse(init.body));
+    if (received.length === 1) throw new TypeError('Synthetic lost response');
+    return ok(request);
+  };
+  await assert.rejects(cash.request(command), (failure) => isUncertainWithdrawal(failure));
+  assert.equal((await cash.request(command)).status, 'REQUESTED');
+  assert.deepEqual(received, [command, command]);
+  await assert.rejects(cash.request({ ...command, amountVnd: '1.5' }));
+});
+
+test('cash withdrawal evidence uses Vietnam time and preserves the exact second', async () => {
+  const { vietnamTransferTime } = await server.ssrLoadModule(
+    '/src/features/tenants/schemas/cashWithdrawalSchema.ts',
+  );
+  assert.equal(vietnamTransferTime('2026-12-03T01:29:48'), '2026-12-02T18:29:48.000Z');
+  assert.equal(vietnamTransferTime('2026-02-30T01:29:48'), null);
 });
 
 test('reads immutable legacy PostgreSQL ledger IDs and cursors without rejecting their UUID version bits', async () => {
@@ -166,6 +241,7 @@ test('keeps Owner review and Accountant money decisions separate for all seven r
       role.startsWith('SELLER_') ? 'TENANT' : 'PLATFORM',
     );
     assert.equal(policy.can(roles, 'statement.review'), role === 'SELLER_OWNER', role);
+    assert.equal(policy.can(roles, 'cashWithdrawal.request'), role === 'SELLER_OWNER', role);
     assert.equal(policy.can(roles, 'payout.manage'), role === 'ORCA_ACCOUNTANT', role);
   }
   for (const roles of [
@@ -174,6 +250,7 @@ test('keeps Owner review and Accountant money decisions separate for all seven r
     policy.getEffectiveRoles(['TENANT_OWNER'], 'TENANT'),
   ]) {
     assert.equal(policy.can(roles, 'statement.review'), false);
+    assert.equal(policy.can(roles, 'cashWithdrawal.request'), false);
     assert.equal(policy.can(roles, 'payout.manage'), false);
   }
 });
