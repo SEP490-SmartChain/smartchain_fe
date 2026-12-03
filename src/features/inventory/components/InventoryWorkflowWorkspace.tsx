@@ -8,6 +8,7 @@ import { useAccess } from '@/hooks/useAccess';
 import { useAuthStore } from '@/stores/authStore';
 
 import { InventoryWorkflowAction, type WorkflowAction } from './InventoryWorkflowAction';
+import { StockQrLabels } from './StockQrLabels';
 import {
   inventoryWorkflowApi,
   type WorkflowCount,
@@ -216,10 +217,24 @@ function Workspace({ initialTab }: { initialTab?: 'counts' | 'disposals' | 'putb
                     {t('round')} {c.round ?? 1}
                   </span>
                 </div>
-                <details className="text-right text-xs text-[var(--sc-text-secondary)]">
-                  <summary className="cursor-pointer font-medium">{t('reference')}</summary>
-                  <p className="mt-1 break-all font-mono">{c.id}</p>
-                </details>
+                <div className="flex flex-wrap items-center gap-3">
+                  {c.lines.length > 0 && (
+                    <StockQrLabels
+                      title={`${t('countQrTitle')} · ${t('round')} ${c.round ?? 1}`}
+                      label={t('viewPlanQr')}
+                      items={c.lines.map((l) => ({
+                        key: l.id,
+                        sku: l.sku,
+                        binCode: l.binCode,
+                        lotCode: l.lotCode,
+                      }))}
+                    />
+                  )}
+                  <details className="text-right text-xs text-[var(--sc-text-secondary)]">
+                    <summary className="cursor-pointer font-medium">{t('reference')}</summary>
+                    <p className="mt-1 break-all font-mono">{c.id}</p>
+                  </details>
+                </div>
               </div>
               {(c.snapshotAt || c.countWindowStart || c.createReason || c.reviewReason) && (
                 <div className="grid gap-1.5 rounded-lg bg-[var(--sc-bg-secondary)] p-3 text-sm text-[var(--sc-text-secondary)] sm:grid-cols-2">
@@ -276,6 +291,18 @@ function Workspace({ initialTab }: { initialTab?: 'counts' | 'disposals' | 'putb
                           {l.observedQty ?? '—'}
                         </strong>
                       </span>
+                      <StockQrLabels
+                        title={`${l.sku}${l.binCode ? ` · ${l.binCode}` : ''}`}
+                        label={t('viewLineQr')}
+                        items={[
+                          {
+                            key: l.id,
+                            sku: l.sku,
+                            binCode: l.binCode,
+                            lotCode: l.lotCode,
+                          },
+                        ]}
+                      />
                       {l.hasEvidence && (
                         <Button
                           size="sm"

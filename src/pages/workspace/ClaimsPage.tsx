@@ -2,12 +2,14 @@ import { useEffect, useRef, useState } from 'react';
 
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 
+import { Search } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 
-import { Alert, Badge, Button, Card, PageHeader, Select } from '@/components/Common';
+import { Alert, Badge, Button, Card, Input, PageHeader, Select } from '@/components/Common';
 import { claimsApi, type Claim } from '@/features/claims/api/claimsApi';
 import { ClaimDetail } from '@/features/claims/components/ClaimDetail';
 import { CreateClaimForm } from '@/features/claims/components/CreateClaimForm';
+import { claimStatusBadge } from '@/features/claims/lib/claimStatus';
 import { useClaimSignal } from '@/features/claims/useClaimSignal';
 import { useAccess } from '@/hooks/useAccess';
 import { getAuthScopeKey } from '@/lib/authScope';
@@ -114,6 +116,7 @@ function ClaimsQueue({
   });
   const [items, setItems] = useState<Claim[]>([]),
     [status, setStatus] = useState(''),
+    [searchText, setSearchText] = useState(''),
     [cursor, setCursor] = useState<string | null>(null),
     [loading, setLoading] = useState(true),
     [error, setError] = useState(false),
@@ -159,10 +162,35 @@ function ClaimsQueue({
       `/claims/${encodeURIComponent(id)}${warehouse ? `?warehouseId=${encodeURIComponent(warehouse)}` : ''}`,
     );
   };
+  const needle = searchText.trim().toLowerCase();
+  const filteredItems = needle
+    ? items.filter((claim) =>
+        [
+          claim.orderReference,
+          claim.sku,
+          claim.productName,
+          claim.warehouseName,
+          claim.shipmentTrackingNumber,
+          claim.carrierName,
+          claim.id,
+        ].some((field) => field?.toLowerCase().includes(needle)),
+      )
+    : items;
+  const formatMoney = (value: string) => `${new Intl.NumberFormat(locale).format(BigInt(value))} ₫`;
   return (
     <>
       <Card className="flex flex-wrap items-end justify-between gap-3 p-4">
-        <div className="w-full sm:w-64">
+        <div className="grid flex-1 gap-3 sm:grid-cols-[minmax(0,1fr)_220px]">
+          <Input
+            type="search"
+            label={t('search')}
+            aria-label={t('searchQueuePlaceholder')}
+            placeholder={t('searchQueuePlaceholder')}
+            value={searchText}
+            maxLength={100}
+            leftIcon={<Search size={16} aria-hidden="true" />}
+            onChange={(e) => setSearchText(e.target.value)}
+          />
           <Select
             label={t('status')}
             placeholder={t('allStatuses')}
@@ -209,7 +237,7 @@ function ClaimsQueue({
             <h2 className="m-0 text-base font-semibold leading-6">{t('queue')}</h2>
             {!loading && !error && (
               <span className="rounded-full bg-[var(--sc-bg-secondary)] px-2.5 py-0.5 text-xs font-medium tabular-nums text-[var(--sc-text-secondary)]">
-                {items.length}
+                {needle ? `${filteredItems.length}/${items.length}` : items.length}
               </span>
             )}
           </div>
@@ -223,9 +251,16 @@ function ClaimsQueue({
             </div>
           ) : items.length === 0 ? (
             <p className="p-5 text-sm text-[var(--sc-text-secondary)]">{t('empty')}</p>
+          ) : filteredItems.length === 0 ? (
+            <div className="space-y-3 p-5">
+              <p className="m-0 text-sm text-[var(--sc-text-secondary)]">{t('noMatchingClaims')}</p>
+              <Button size="sm" variant="outline" onClick={() => setSearchText('')}>
+                {t('clearQueueSearch')}
+              </Button>
+            </div>
           ) : (
             <ul className="divide-y divide-[var(--sc-border-default)]">
-              {items.map((claim) => (
+              {filteredItems.map((claim) => (
                 <li key={claim.id}>
                   <button
                     type="button"
@@ -246,13 +281,7 @@ function ClaimsQueue({
                       </span>
                       <span className="shrink-0 whitespace-nowrap">
                         <Badge
-                          status={
-                            claim.status === 'CREDITED'
-                              ? 'success'
-                              : claim.status === 'REJECTED'
-                                ? 'error'
-                                : 'warning'
-                          }
+                          status={claimStatusBadge(claim.status)}
                           label={t(`statuses.${claim.status}`)}
                         />
                       </span>
@@ -268,6 +297,26 @@ function ClaimsQueue({
                       · {claim.warehouseName} ·{' '}
                       {t('openedOn', { date: dateFormat.format(new Date(claim.createdAt)) })}
                     </p>
+                    {((claim.approvedAmountVnd !== null &&
+                      ['APPROVED', 'CREDITED'].includes(claim.status)) ||
+                      claim.carrierName ||
+                      claim.shipmentTrackingNumber) && (
+                      <p className="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
+                        {claim.approvedAmountVnd !== null &&
+                          ['APPROVED', 'CREDITED'].includes(claim.status) && (
+                            <span className="font-semibold tabular-nums text-[var(--sc-success-dark)]">
+                              {t('approvedAmount')}: {formatMoney(claim.approvedAmountVnd)}
+                            </span>
+                          )}
+                        {(claim.carrierName || claim.shipmentTrackingNumber) && (
+                          <span className="text-[var(--sc-text-secondary)]">
+                            {[claim.carrierName, claim.shipmentTrackingNumber]
+                              .filter(Boolean)
+                              .join(' · ')}
+                          </span>
+                        )}
+                      </p>
+                    )}
                   </button>
                 </li>
               ))}
