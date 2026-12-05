@@ -4,6 +4,7 @@ import { useLocale, useTranslations } from 'next-intl';
 
 import { Alert, Badge, Button, Card, SearchableSelect, Select } from '@/components/Common';
 import Modal from '@/components/Common/Modal/Modal';
+import { payoutApi } from '@/features/tenants/api/payoutApi';
 import {
   periodCloseApi,
   type PeriodInvoice,
@@ -50,7 +51,8 @@ export function PeriodCloseWorkspace() {
     [downloadingId, setDownloadingId] = useState<string | null>(null),
     [preview, setPreview] = useState<PeriodPreview | null>(null),
     [previewLoading, setPreviewLoading] = useState(false),
-    [previewError, setPreviewError] = useState(false);
+    [previewError, setPreviewError] = useState(false),
+    [amountDue, setAmountDue] = useState<{ debtVnd: string; balanceVnd: string } | null>(null);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -69,9 +71,20 @@ export function PeriodCloseWorkspace() {
   const money = (value: string) => Number(value).toLocaleString(locale);
   const selectedSeller = sellers.find((seller) => seller.id === tenantId);
 
+  // What the seller actually owes is the negative ledger balance, not an invoice total.
+  async function loadAmountDue(seller: string) {
+    try {
+      const summary = await payoutApi.summary(seller);
+      setAmountDue({ debtVnd: summary.debtVnd, balanceVnd: summary.operatingBalanceVnd });
+    } catch {
+      setAmountDue(null);
+    }
+  }
+
   async function loadInvoices(seller: string) {
     setInvoicesLoading(true);
     setError(null);
+    void loadAmountDue(seller);
     try {
       setInvoices(await periodCloseApi.invoices(seller, null));
       setLoaded(true);
@@ -85,6 +98,7 @@ export function PeriodCloseWorkspace() {
   function chooseSeller(value: string) {
     setTenantId(value);
     setInvoices([]);
+    setAmountDue(null);
     setLoaded(false);
     setResult(null);
     setError(null);
@@ -111,6 +125,7 @@ export function PeriodCloseWorkspace() {
     try {
       const closed = await periodCloseApi.close(tenantId, month);
       setInvoices(await periodCloseApi.invoices(tenantId, null));
+      void loadAmountDue(tenantId);
       setLoaded(true);
       setResult({ month, count: closed.invoiceIds.length });
       setConfirming(false);
@@ -200,12 +215,32 @@ export function PeriodCloseWorkspace() {
           <p className="m-0 px-3 pt-3 text-sm font-medium">
             {t('invoicesOf', { seller: selectedSeller?.name ?? '' })}
           </p>
+          {amountDue && (
+            <div className="mx-3 mt-3 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 rounded-lg border border-[var(--sc-border-default)] bg-[var(--sc-bg-secondary)] px-4 py-3">
+              <div>
+                <p className="m-0 text-xs text-[var(--sc-text-secondary)]">{t('amountDue')}</p>
+                <p
+                  className={`m-0 text-lg font-bold tabular-nums ${
+                    BigInt(amountDue.debtVnd) > BigInt(0)
+                      ? 'text-[var(--sc-warning-dark)]'
+                      : 'text-[var(--sc-text-primary)]'
+                  }`}
+                >
+                  {money(amountDue.debtVnd)} VND
+                </p>
+              </div>
+              <p className="m-0 text-xs text-[var(--sc-text-secondary)]">
+                {t('ledgerBalance')}:{' '}
+                <span className="tabular-nums">{money(amountDue.balanceVnd)} VND</span>
+              </p>
+            </div>
+          )}
           <table className="w-full text-sm" aria-label={t('tableLabel')}>
             <thead className="text-left text-xs text-[var(--sc-text-secondary)]">
               <tr>
                 <th className="p-3 font-medium">{t('invoiceNo')}</th>
                 <th className="p-3 font-medium">{t('period')}</th>
-                <th className="p-3 text-right font-medium">{t('total')}</th>
+                <th className="p-3 text-right font-medium">{t('feeTotal')}</th>
                 <th className="p-3 text-right font-medium">{t('outstanding')}</th>
                 <th className="p-3 font-medium">{t('paymentStatus')}</th>
                 <th className="p-3 font-medium">{t('file')}</th>
@@ -223,7 +258,13 @@ export function PeriodCloseWorkspace() {
                       <Badge status="info" label={t('payment.NO_DUE')} />
                     ) : (
                       <Badge
-                        status={inv.paymentStatus === 'PAID' ? 'success' : 'warning'}
+                        status={
+                          inv.paymentStatus === 'PAID'
+                            ? 'success'
+                            : inv.paymentStatus === 'LEDGER'
+                              ? 'info'
+                              : 'warning'
+                        }
                         label={t(`payment.${inv.paymentStatus}`)}
                       />
                     )}
@@ -242,6 +283,11 @@ export function PeriodCloseWorkspace() {
               ))}
             </tbody>
           </table>
+          {invoices.some((inv) => inv.paymentStatus === 'LEDGER') && (
+            <p className="m-0 px-3 pb-3 text-xs text-[var(--sc-text-secondary)]">
+              {t('ledgerHint')}
+            </p>
+          )}
         </Card>
       )}
 
