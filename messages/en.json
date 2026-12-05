@@ -5309,6 +5309,8 @@
     "documentTotal": "Document value",
     "outstanding": "Amount due",
     "loadedOnly": "Across currently listed invoices",
+    "outstandingLedgerHint": "Debt on the money ledger, including unpaid plan invoices and deducted fees.",
+    "payDebt": "Pay in Statements & Ledger",
     "oneTimePeriod": "One-time",
     "statusFilters": {
       "all": "All",

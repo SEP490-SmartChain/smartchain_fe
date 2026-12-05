@@ -5309,6 +5309,8 @@
     "documentTotal": "Tổng giá trị chứng từ",
     "outstanding": "Cần thanh toán",
     "loadedOnly": "Theo danh sách đang hiển thị",
+    "outstandingLedgerHint": "Công nợ trên sổ tiền, đã gồm hóa đơn gói chưa trả và phí đã trừ.",
+    "payDebt": "Thanh toán tại Bảng kê & sổ tiền",
     "oneTimePeriod": "Một lần",
     "statusFilters": {
       "all": "Tất cả",
