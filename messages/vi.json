@@ -5309,7 +5309,7 @@
     "documentTotal": "Tổng giá trị chứng từ",
     "outstanding": "Cần thanh toán",
     "loadedOnly": "Theo danh sách đang hiển thị",
-    "outstandingLedgerHint": "Công nợ trên sổ tiền, đã gồm hóa đơn gói chưa trả và phí đã trừ.",
+    "outstandingLedgerHint": "Công nợ của shop (số dư đang âm), đã gồm hóa đơn gói chưa trả và các phí đã trừ.",
     "payDebt": "Thanh toán tại Bảng kê & sổ tiền",
     "oneTimePeriod": "Một lần",
     "statusFilters": {
@@ -5338,7 +5338,7 @@
     "detailTitle": "Chi tiết hóa đơn",
     "pdf": "Tải PDF",
     "pay": "Thanh toán",
-    "ledgerHelp": "Chứng từ này chỉ tổng hợp các phí trong kỳ. Mỗi phí đã được trừ vào sổ tiền của shop ngay khi phát sinh, nên không cần chuyển khoản riêng cho hóa đơn này. Nếu sổ tiền bị âm, shop thanh toán công nợ tại Bảng kê & sổ tiền.",
+    "ledgerHelp": "Chứng từ này chỉ tổng hợp các phí trong kỳ. Mỗi phí đã được trừ vào số dư của shop ngay khi phát sinh, nên không cần chuyển khoản riêng cho hóa đơn này. Nếu số dư bị âm, shop thanh toán công nợ tại Bảng kê & sổ tiền.",
     "qrAlt": "Mã QR chuyển khoản cho hóa đơn này",
     "qrLoading": "Đang tạo mã QR…",
     "qrError": "Không hiển thị được QR. Bạn có thể chuyển khoản theo thông tin bên cạnh.",
@@ -5384,7 +5384,7 @@
       "PARTIAL": "Thanh toán một phần",
       "PAID": "Đã thanh toán",
       "EXPIRED": "Quá hạn",
-      "LEDGER": "Đã trừ vào sổ tiền"
+      "LEDGER": "Đã trừ vào số dư"
     },
     "eyebrow": "Tài chính người bán",
     "reset": "Xóa bộ lọc",
@@ -5393,7 +5393,7 @@
     "sourceTraceable": "Có nguồn đối chiếu",
     "viewSource": "Xem nguồn",
     "included": "Trong hạn mức gói",
-    "ledgerDocument": "Tổng hợp phí đã trừ vào sổ tiền",
+    "ledgerDocument": "Tổng hợp phí đã trừ vào số dư",
     "noActiveObligation": "Hóa đơn chưa có nghĩa vụ thu đang hiệu lực. Liên hệ kế toán để đối chiếu trước khi thanh toán.",
     "feeTypes": {
       "FREIGHT": "Cước vận chuyển",
@@ -7676,7 +7676,7 @@
       "PARTIAL": "Trả một phần",
       "PAID": "Đã trả",
       "EXPIRED": "Hết hạn",
-      "LEDGER": "Đã trừ vào sổ tiền",
+      "LEDGER": "Đã trừ vào số dư",
       "NO_DUE": "Không có khoản phải trả"
     },
     "sellerSearch": "Tìm theo tên shop",
@@ -7686,9 +7686,9 @@
     "invoicesOf": "Hóa đơn của {seller}",
     "noInvoices": "Shop này chưa có hóa đơn nào.",
     "amountDue": "Shop cần thanh toán (công nợ hiện tại)",
-    "ledgerBalance": "Số dư sổ tiền",
+    "ledgerBalance": "Số dư của shop",
     "feeTotal": "Tổng phí",
-    "ledgerHint": "\"Đã trừ vào sổ tiền\": tổng phí của hóa đơn đã được trừ dần vào sổ tiền khi phát sinh, không thu thêm. Số shop cần thanh toán là phần sổ tiền đang âm ở trên (đã tính tiền COD, khoản đã trả và số dư cũ), nên có thể khác tổng phí.",
+    "ledgerHint": "\"Đã trừ vào số dư\": các phí trong hóa đơn đã được trừ vào số dư của shop ngay khi phát sinh, không thu thêm. Số shop cần thanh toán là phần số dư đang âm ở trên (đã tính tiền COD, khoản đã trả và số dư cũ), nên có thể khác tổng phí.",
     "downloadPdf": "Tải PDF",
     "file": "Tệp",
     "invoicesLoading": "Đang tải hóa đơn…",
