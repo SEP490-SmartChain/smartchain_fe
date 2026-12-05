@@ -5306,20 +5306,21 @@
     "title": "Invoices & service fees",
     "description": "Manage subscription and service invoices. Review each charge, download documents and track payments.",
     "documents": "Invoices",
-    "documentTotal": "Document value",
+    "documentTotal": "Total of listed invoices",
+    "documentTotalHint": "Includes paid invoices and fees already deducted from the balance; not the amount to pay.",
     "outstanding": "Amount due",
-    "loadedOnly": "Across currently listed invoices",
+    "loadedOnly": "Across the invoices listed below",
     "outstandingLedgerHint": "The shop's debt (negative balance), including unpaid plan invoices and deducted fees.",
     "payDebt": "Pay in Statements & Ledger",
-    "oneTimePeriod": "One-time",
+    "oneTimePeriod": "At sign-up",
     "statusFilters": {
       "all": "All",
-      "due": "Amount due",
+      "due": "Unpaid invoices",
       "overdue": "Overdue",
       "paid": "Paid"
     },
     "listTitle": "Invoice history",
-    "listHelp": "Issued documents remain unchanged. Corrections appear on a subsequent statement.",
+    "listHelp": "Issued invoices cannot be changed. Any correction appears on next month's invoice.",
     "loading": "Loading invoices…",
     "loadError": "Unable to load invoices. Please retry.",
     "retry": "Retry",
@@ -5373,9 +5374,9 @@
     "closeHelp": "Close a completed month after all billing sources have been processed.",
     "closed": "Period closed; {count} invoices.",
     "kinds": {
-      "ONBOARDING": "Onboarding",
+      "ONBOARDING": "Sign-up fee",
       "PLAN": "Subscription",
-      "SERVICE": "Fulfillment fees",
+      "SERVICE": "Fulfillment service fees",
       "ADJUSTMENT": "Adjustment"
     },
     "states": {
