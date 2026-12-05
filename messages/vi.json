@@ -7683,7 +7683,7 @@
     "sellersError": "Không tải được danh sách shop.",
     "invoicesOf": "Hóa đơn của {seller}",
     "noInvoices": "Shop này chưa có hóa đơn nào.",
-    "ledgerHint": "\"Đã trừ vào sổ tiền\": các phí trong hóa đơn đã được trừ vào sổ tiền của shop ngay khi phát sinh, không cần thu thêm. Nếu sổ tiền âm, phần thiếu là công nợ shop thanh toán tại Bảng kê & sổ tiền.",
+    "ledgerHint": "\"Đã trừ vào sổ tiền\": tổng hóa đơn chỉ để đối chiếu, các phí đã được trừ vào sổ tiền của shop ngay khi phát sinh. Shop không trả thêm số này; số cần trả (nếu có) là phần sổ tiền bị âm, xem và thanh toán tại Bảng kê & sổ tiền.",
     "downloadPdf": "Tải PDF",
     "file": "Tệp",
     "invoicesLoading": "Đang tải hóa đơn…",

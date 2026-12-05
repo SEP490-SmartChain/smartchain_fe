@@ -7683,7 +7683,7 @@
     "sellersError": "Could not load shops.",
     "invoicesOf": "Invoices of {seller}",
     "noInvoices": "This shop has no invoices yet.",
-    "ledgerHint": "\"Deducted from balance\": the fees on this invoice were already deducted from the shop's money ledger when they occurred; nothing more is collected. If the balance is negative, the shortfall is debt the shop pays in Statements & Ledger.",
+    "ledgerHint": "\"Deducted from balance\": the invoice total is for reference only; each fee was already deducted from the shop's money ledger when it occurred. The shop does not pay this amount again; what it owes, if anything, is the negative balance, shown and paid in Statements & Ledger.",
     "downloadPdf": "Download PDF",
     "file": "File",
     "invoicesLoading": "Loading invoices…",
