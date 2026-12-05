@@ -249,7 +249,9 @@ function InvoiceList({
               <p className="mb-0 mt-1.5 text-xl font-bold tabular-nums text-[var(--sc-text-primary)]">
                 {loading && !items.length ? '—' : money(totalAmount.toString())}
               </p>
-              <p className="mb-0 mt-1 text-xs text-[var(--sc-text-secondary)]">{t('loadedOnly')}</p>
+              <p className="mb-0 mt-1 text-xs text-[var(--sc-text-secondary)]">
+                {t('documentTotalHint')}
+              </p>
             </div>
 
             <div className="px-5 py-4 sm:px-6">

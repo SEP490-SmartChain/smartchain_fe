@@ -5306,20 +5306,21 @@
     "title": "Hóa đơn & phí dịch vụ",
     "description": "Quản lý hóa đơn phí gói và dịch vụ. Xem chi tiết từng khoản phí, tải chứng từ và theo dõi thanh toán.",
     "documents": "Số hóa đơn",
-    "documentTotal": "Tổng giá trị chứng từ",
+    "documentTotal": "Tổng tiền các hóa đơn",
+    "documentTotalHint": "Gồm cả hóa đơn đã thanh toán và phí đã trừ vào số dư; không phải số cần trả.",
     "outstanding": "Cần thanh toán",
-    "loadedOnly": "Theo danh sách đang hiển thị",
+    "loadedOnly": "Tính trên các hóa đơn đang hiện bên dưới",
     "outstandingLedgerHint": "Công nợ của shop (số dư đang âm), đã gồm hóa đơn gói chưa trả và các phí đã trừ.",
     "payDebt": "Thanh toán tại Bảng kê & sổ tiền",
-    "oneTimePeriod": "Một lần",
+    "oneTimePeriod": "Khi đăng ký",
     "statusFilters": {
       "all": "Tất cả",
-      "due": "Cần thanh toán",
+      "due": "Hóa đơn chưa trả",
       "overdue": "Quá hạn",
       "paid": "Đã thanh toán"
     },
     "listTitle": "Danh sách hóa đơn",
-    "listHelp": "Hóa đơn đã phát hành được giữ nguyên. Điều chỉnh được thể hiện ở kỳ tiếp theo.",
+    "listHelp": "Hóa đơn đã phát hành không sửa được. Nếu có sai sót, khoản điều chỉnh sẽ nằm ở hóa đơn tháng sau.",
     "loading": "Đang tải hóa đơn…",
     "loadError": "Không tải được hóa đơn. Vui lòng thử lại.",
     "retry": "Thử lại",
@@ -5373,9 +5374,9 @@
     "closeHelp": "Chỉ chốt tháng đã kết thúc, sau khi các nguồn phí đã xử lý xong.",
     "closed": "Đã chốt kỳ; có {count} hóa đơn.",
     "kinds": {
-      "ONBOARDING": "Khởi tạo dịch vụ",
+      "ONBOARDING": "Phí đăng ký ban đầu",
       "PLAN": "Phí gói thuê bao",
-      "SERVICE": "Phí fulfillment",
+      "SERVICE": "Phí dịch vụ kho vận",
       "ADJUSTMENT": "Điều chỉnh"
     },
     "states": {
