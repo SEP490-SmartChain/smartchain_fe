@@ -309,15 +309,6 @@ function SellerMoney({
                       ? t('debtHelp')
                       : `${t('debtHint')} · ${t('dueDays', { days: summary.debtDueDays })}`}
                   </p>
-                  {BigInt(summary.debtVnd) > BigInt(0) && (
-                    <details className="mt-2 rounded-lg bg-[var(--sc-bg-secondary)] px-3 py-2 text-xs text-[var(--sc-text-secondary)]">
-                      <summary className="cursor-pointer font-medium text-[var(--sc-text-primary)]">
-                        {t('debtVsInvoiceTitle')}
-                      </summary>
-                      <p className="mb-0 mt-1.5">{t('debtVsInvoiceBody')}</p>
-                      <p className="mb-0 mt-1">{t('debtVsInvoiceExample')}</p>
-                    </details>
-                  )}
                   {!tenantId && can('debt.payment.create') && (
                     <div className="mt-3 flex flex-wrap gap-2">
                       {BigInt(summary.debtVnd) > BigInt(0) && (
