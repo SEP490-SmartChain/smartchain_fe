@@ -5336,7 +5336,7 @@
     "detailTitle": "Invoice details",
     "pdf": "Download PDF",
     "pay": "Pay invoice",
-    "ledgerHelp": "This document summarizes fees already posted to the operating ledger. Issuing it does not debit them again; review debt and offsets in the ledger.",
+    "ledgerHelp": "This document only summarizes the period's fees. Each fee was already deducted from the seller's money ledger when it occurred, so no separate transfer is needed for this invoice. If the balance is negative, the seller pays the debt in Statements & Ledger.",
     "qrAlt": "Bank transfer QR for this invoice",
     "qrLoading": "Generating QR…",
     "qrError": "QR unavailable. Use the bank transfer details instead.",
@@ -5382,7 +5382,7 @@
       "PARTIAL": "Partially paid",
       "PAID": "Paid",
       "EXPIRED": "Overdue",
-      "LEDGER": "Posted to ledger"
+      "LEDGER": "Deducted from balance"
     },
     "eyebrow": "Seller finances",
     "reset": "Clear filters",
@@ -5391,7 +5391,7 @@
     "sourceTraceable": "Source linked",
     "viewSource": "View source",
     "included": "Included in plan",
-    "ledgerDocument": "Summary of posted fees",
+    "ledgerDocument": "Summary of fees deducted from balance",
     "noActiveObligation": "This invoice has no active collectible obligation. Contact Accounting to reconcile it before paying.",
     "feeTypes": {
       "FREIGHT": "Freight charge",
@@ -7674,7 +7674,7 @@
       "PARTIAL": "Partly paid",
       "PAID": "Paid",
       "EXPIRED": "Expired",
-      "LEDGER": "Posted to ledger",
+      "LEDGER": "Deducted from balance",
       "NO_DUE": "Nothing due"
     },
     "sellerSearch": "Search by shop name",
@@ -7683,6 +7683,7 @@
     "sellersError": "Could not load shops.",
     "invoicesOf": "Invoices of {seller}",
     "noInvoices": "This shop has no invoices yet.",
+    "ledgerHint": "\"Deducted from balance\": the fees on this invoice were already deducted from the shop's money ledger when they occurred; nothing more is collected. If the balance is negative, the shortfall is debt the shop pays in Statements & Ledger.",
     "downloadPdf": "Download PDF",
     "file": "File",
     "invoicesLoading": "Loading invoices…",

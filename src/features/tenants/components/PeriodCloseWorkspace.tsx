@@ -223,7 +223,13 @@ export function PeriodCloseWorkspace() {
                       <Badge status="info" label={t('payment.NO_DUE')} />
                     ) : (
                       <Badge
-                        status={inv.paymentStatus === 'PAID' ? 'success' : 'warning'}
+                        status={
+                          inv.paymentStatus === 'PAID'
+                            ? 'success'
+                            : inv.paymentStatus === 'LEDGER'
+                              ? 'info'
+                              : 'warning'
+                        }
                         label={t(`payment.${inv.paymentStatus}`)}
                       />
                     )}
@@ -242,6 +248,11 @@ export function PeriodCloseWorkspace() {
               ))}
             </tbody>
           </table>
+          {invoices.some((inv) => inv.paymentStatus === 'LEDGER') && (
+            <p className="m-0 px-3 pb-3 text-xs text-[var(--sc-text-secondary)]">
+              {t('ledgerHint')}
+            </p>
+          )}
         </Card>
       )}
 
