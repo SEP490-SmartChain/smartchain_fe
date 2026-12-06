@@ -7208,8 +7208,8 @@
     "proposalTierBalanced": "Applies to Balanced orders."
   },
   "DemandForecast": {
-    "title": "Demand forecast",
-    "description": "Estimate how many units you will sell in the next 30 days so you can send stock to the warehouse before you run out or overstock.",
+    "title": "Seasonal & Event-Driven Demand Forecasting",
+    "description": "30-day horizon: combines weekday sales cycles, recent sales trend and regional shopping events and seasons (Black Friday, Christmas, winter…) so you can send stock to the warehouse before you run out or overstock.",
     "formTitle": "Which product do you want to forecast?",
     "sku": "Product",
     "choose": "Select a product",

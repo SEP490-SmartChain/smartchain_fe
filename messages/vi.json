@@ -7208,8 +7208,8 @@
     "proposalTierBalanced": "Áp dụng cho đơn Cân bằng."
   },
   "DemandForecast": {
-    "title": "Dự báo nhu cầu",
-    "description": "Ước tính số lượng sẽ bán trong 30 ngày tới để bạn chủ động gửi thêm hàng vào kho, tránh hết hàng hoặc tồn quá nhiều.",
+    "title": "Dự báo nhu cầu theo mùa vụ & sự kiện",
+    "description": "Seasonal & Event-Driven Demand Forecasting, tầm nhìn 30 ngày: kết hợp chu kỳ bán theo thứ trong tuần, xu hướng bán gần đây và các sự kiện mua sắm, mùa vụ theo vùng (Black Friday, Noel, mùa đông…) để bạn chủ động gửi thêm hàng vào kho, tránh hết hàng hoặc tồn quá nhiều.",
     "formTitle": "Bạn muốn xem dự báo cho sản phẩm nào?",
     "sku": "Sản phẩm",
     "choose": "Chọn sản phẩm",
