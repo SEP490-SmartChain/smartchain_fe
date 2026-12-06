@@ -13,6 +13,10 @@ export interface SettlementBatch {
   processedRows: number;
   matchedRows: number;
   exceptionRows: number;
+  /** Totals of every row of the file as the carrier reported it, in whole VND. */
+  collectedCodVnd?: string;
+  feeVnd?: string;
+  remittedVnd?: string;
   createdAt: string;
   completedAt: string | null;
 }

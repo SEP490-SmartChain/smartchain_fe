@@ -150,3 +150,39 @@ test('approval window includes Thursday and closes exactly at the next Monday cu
   assert.equal(payout.payoutApprovalOpen(row, new Date('2026-11-05T02:00:00Z')), true);
   assert.equal(payout.payoutApprovalOpen(row, new Date('2026-11-08T23:00:00Z')), false);
 });
+
+test('settlement batch list keeps exact file totals and still reads batches without them', async () => {
+  const batch = {
+    id,
+    carrierCode: 'GHTK',
+    fileName: 'synthetic-ghtk.xlsx',
+    status: 'PROCESSING',
+    totalRows: 3,
+    processedRows: 3,
+    matchedRows: 2,
+    exceptionRows: 1,
+    createdAt: '2026-12-07T02:00:00.000Z',
+    completedAt: null,
+  };
+  const totals = {
+    collectedCodVnd: '9007199254740993',
+    feeVnd: '96000',
+    remittedVnd: '9007199254644993',
+  };
+  globalThis.fetch = async () =>
+    Response.json({
+      success: true,
+      data: [{ ...batch, ...totals }, batch],
+      meta: {
+        timestamp: '2026-12-07T02:00:00Z',
+        path: '',
+        requestId: 'synthetic',
+        pagination: { limit: 20, hasNext: false, nextCursor: null },
+      },
+    });
+
+  const page = await api.list(null);
+
+  assert.deepEqual(page.items[0], { ...batch, ...totals });
+  assert.equal(page.items[1].collectedCodVnd, undefined);
+});
