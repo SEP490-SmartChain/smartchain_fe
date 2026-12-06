@@ -32,44 +32,90 @@ const IMPACT_COLOR = {
   DOWN: 'text-[var(--sc-error)]',
   NEUTRAL: 'text-[var(--sc-text-tertiary)]',
 } as const;
+/** Factors shown inline; the dialog lists all of them. */
+const INLINE_FACTORS = 4;
 // Links in Google's suggestion chips must open the search page, not navigate the frame.
 const SUGGESTION_FRAME_PREFIX = '<base target="_blank">';
 
-/** One-line AI conclusion; the full research (factors, sources) opens in a dialog. */
+/**
+ * The forecast as three readable steps (seasonal baseline → event adjustment → result) with the
+ * main factors inline; the full research (analysis, sources) opens in a dialog.
+ */
 export function DemandMarketInsight({ insight, aiTotal, calculation }: DemandMarketInsightProps) {
   const t = useTranslations('DemandForecast');
   const [isOpen, setIsOpen] = useState(false);
   const sign = insight.adjustmentPct > 0 ? '+' : '';
   const isKnowledge = insight.mode === 'KNOWLEDGE';
-  const suggestion = t('marketSuggestion', {
-    pct: `${sign}${insight.adjustmentPct}`,
-    total: aiTotal,
-  });
+  const steps = [
+    { label: t('methodStep1'), value: t('unitsValue', { total: calculation.baselineTotal }) },
+    { label: t('methodStep2'), value: `${sign}${insight.adjustmentPct}%` },
+    { label: t('methodStep3'), value: t('unitsValue', { total: aiTotal }) },
+  ];
+  const inlineFactors = insight.factors.slice(0, INLINE_FACTORS);
 
   return (
     <section
       aria-labelledby="market-insight-title"
       className="space-y-3 rounded-xl border border-[var(--sc-border-default)] p-4"
     >
-      <div className="flex flex-wrap items-start justify-between gap-3">
-        <div className="min-w-0 flex-1">
-          <h3
-            id="market-insight-title"
-            className="flex items-center gap-2 text-base leading-6 font-semibold"
-          >
-            <Sparkles aria-hidden="true" size={16} className="text-[var(--sc-primary)]" />
-            {t('marketTitle')}
-          </h3>
-          <p className="text-sm text-[var(--sc-text-secondary)] tabular-nums">{suggestion}</p>
-        </div>
-        <div className="flex shrink-0 gap-2">
-          <Button variant="outline" size="sm" onClick={() => setIsOpen(true)}>
-            {t('marketDetail')}
-          </Button>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3
+          id="market-insight-title"
+          className="flex items-center gap-2 text-base leading-6 font-semibold"
+        >
+          <Sparkles aria-hidden="true" size={16} className="text-[var(--sc-primary)]" />
+          {t('methodTitle')}
+        </h3>
+        <Button variant="outline" size="sm" onClick={() => setIsOpen(true)}>
+          {t('marketDetail')}
+        </Button>
       </div>
 
-      <p className="line-clamp-1 text-sm" title={insight.summary}>
+      <ol className="grid gap-2 sm:grid-cols-3">
+        {steps.map((step, index) => (
+          <li
+            key={step.label}
+            className={cn(
+              'rounded-lg p-3',
+              index === steps.length - 1
+                ? 'bg-[var(--sc-accent-light)]'
+                : 'bg-[var(--sc-bg-secondary)]',
+            )}
+          >
+            <p className="text-xs text-[var(--sc-text-secondary)]">
+              {index + 1}. {step.label}
+            </p>
+            <p className="mt-0.5 text-lg font-semibold tabular-nums">{step.value}</p>
+          </li>
+        ))}
+      </ol>
+
+      {inlineFactors.length > 0 && (
+        <div className="space-y-2">
+          <h4 className="text-sm font-medium">{t('marketFactors')}</h4>
+          <ul className="flex flex-wrap gap-2">
+            {inlineFactors.map((factor) => {
+              const Icon = IMPACT_ICON[factor.impact];
+              return (
+                <li
+                  key={factor.text}
+                  title={factor.text}
+                  className="inline-flex max-w-full items-center gap-1.5 rounded-lg border border-[var(--sc-border-default)] px-2.5 py-1 text-sm"
+                >
+                  <Icon
+                    aria-label={t(`impact_${factor.impact}`)}
+                    size={14}
+                    className={cn('shrink-0', IMPACT_COLOR[factor.impact])}
+                  />
+                  <span className="line-clamp-1">{factor.text}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      )}
+
+      <p className="line-clamp-2 text-sm text-[var(--sc-text-secondary)]" title={insight.summary}>
         {insight.summary}
       </p>
 
