@@ -413,6 +413,26 @@ export function CarrierSettlementBatches() {
       ),
     },
     {
+      key: 'fileMoney',
+      label: t('fileMoney'),
+      render: (row) =>
+        row.collectedCodVnd === undefined ? (
+          <span className="text-[var(--sc-text-secondary)]">—</span>
+        ) : (
+          <div className="space-y-0.5 whitespace-nowrap text-xs tabular-nums">
+            <div className="text-[var(--sc-text-secondary)]">
+              {t('fileCod', { amount: formatMoney(row.collectedCodVnd) })}
+            </div>
+            <div className="text-[var(--sc-text-secondary)]">
+              {t('fileFee', { amount: formatMoney(row.feeVnd ?? null) })}
+            </div>
+            <div className="font-semibold text-[var(--sc-text-primary)]">
+              {t('fileRemitted', { amount: formatMoney(row.remittedVnd ?? null) })}
+            </div>
+          </div>
+        ),
+    },
+    {
       key: 'status',
       label: t('state'),
       render: (row) => (
