@@ -2,6 +2,7 @@ import { useMemo } from 'react';
 
 import { useNavigate } from 'react-router-dom';
 
+import { ArrowDownRight, ArrowUpRight, Minus } from 'lucide-react';
 import { useLocale, useTranslations } from 'next-intl';
 
 import { Alert, Badge, Button, Card } from '@/components/Common';
@@ -16,9 +17,11 @@ import {
   isForecastPending,
   type ForecastRun,
 } from '../api/demandForecastApi';
+import { useProductAvailableStock } from '../hooks/useProductAvailableStock';
 import {
   peakWeekdays,
   percentChange,
+  stockCoverage,
   summarizeForecast,
   sumUnits,
 } from '../lib/demandForecastSummary';
@@ -26,12 +29,18 @@ import {
 interface DemandForecastResultProps {
   run: ForecastRun;
   productLabel: string;
+  /** SKU used to look up available stock; null when the product is no longer listed. */
+  productSku: string | null;
   isBusy: boolean;
   onRetry: (jobId: string) => void;
 }
 
 /** Same window the sales-based formula uses for its level. */
 const RECENT_AVERAGE_DAYS = 28;
+
+/** Stock lasting fewer days than this is shown as a shortage, not just running low. */
+const SHORTAGE_DAYS = 7;
+const STOCK_BADGE = { OK: 'success', LOW: 'warning', OUT: 'error' } as const;
 
 /** Why no AI suggestion is shown next to the sales-based forecast. */
 const AI_STATUS_VARIANT = {
@@ -49,6 +58,7 @@ function aiStatusOf(run: ForecastRun): AiStatus | null {
 export function DemandForecastResult({
   run,
   productLabel,
+  productSku,
   isBusy,
   onRetry,
 }: DemandForecastResultProps) {
@@ -83,6 +93,21 @@ export function DemandForecastResult({
   const peaks = peakWeekdays(displayed);
   const attemptsLeft = FORECAST_MAX_ATTEMPTS - run.attempts;
   const aiStatus = aiStatusOf(run);
+  const stock = useProductAvailableStock(
+    run.productId,
+    productSku,
+    can('inventory.view') && displayed.length > 0,
+  );
+  const coverage = stock.available === null ? null : stockCoverage(displayed, stock.available);
+  const stockState = !coverage
+    ? null
+    : coverage.runsOutOn === null
+      ? 'OK'
+      : coverage.coveredDays < SHORTAGE_DAYS
+        ? 'OUT'
+        : 'LOW';
+  const ChangeIcon =
+    change === null || change === 0 ? Minus : change > 0 ? ArrowUpRight : ArrowDownRight;
 
   if (isForecastPending(run)) {
     return (
@@ -146,45 +171,95 @@ export function DemandForecastResult({
     <Card className="space-y-6">
       <ResultHeading productLabel={productLabel} region={t(run.region)} />
 
-      <section aria-labelledby="forecast-headline" className="space-y-4">
-        <div>
-          {summary.periodStart && summary.periodEnd && (
-            <p className="text-sm text-[var(--sc-text-secondary)]">
-              {t('period', {
-                from: formatDate(summary.periodStart),
-                to: formatDate(summary.periodEnd),
-              })}
-            </p>
-          )}
-          <h3
-            id="forecast-headline"
-            className="mt-1 text-3xl font-semibold tracking-tight tabular-nums"
-          >
-            {t('headline', { total: number.format(Math.round(displayedTotal)) })}
-          </h3>
-          <p className="mt-1 text-sm text-[var(--sc-text-secondary)] tabular-nums">
-            {t('dailyAverage', { value: number.format(displayedTotal / 30) })} ·{' '}
-            {t('sourceApplied')}
+      <section aria-labelledby="forecast-headline" className="space-y-3">
+        {summary.periodStart && summary.periodEnd && (
+          <p className="text-sm text-[var(--sc-text-secondary)]">
+            {t('period', {
+              from: formatDate(summary.periodStart),
+              to: formatDate(summary.periodEnd),
+            })}
           </p>
-        </div>
-        <dl className="grid gap-3 sm:grid-cols-2">
+        )}
+        <dl className="grid gap-3 md:grid-cols-3">
+          <div className="rounded-xl bg-[var(--sc-accent-light)] p-4">
+            <dt id="forecast-headline" className="text-sm font-medium text-[var(--sc-primary)]">
+              {t('forecastTileLabel')}
+            </dt>
+            <dd className="mt-1 space-y-1">
+              <p className="text-3xl font-semibold tracking-tight tabular-nums">
+                {t('unitsValue', { total: number.format(Math.round(displayedTotal)) })}
+              </p>
+              <p className="text-sm text-[var(--sc-text-secondary)] tabular-nums">
+                {t('dailyAverage', { value: number.format(displayedTotal / 30) })}
+              </p>
+              {peaks.length > 0 && (
+                <p className="text-sm text-[var(--sc-text-secondary)]">
+                  {t('peakShort', { days: peaks.map(weekdayName).join(', ') })}
+                </p>
+              )}
+            </dd>
+          </div>
+
           {summary.recentTotal !== null && change !== null && (
             <div className="rounded-xl bg-[var(--sc-bg-secondary)] p-4">
               <dt className="text-sm text-[var(--sc-text-secondary)]">{t('compareLabel')}</dt>
-              <dd className="mt-1 font-medium tabular-nums">
-                {change === 0
-                  ? t('compareFlat', { recent: number.format(summary.recentTotal) })
-                  : t(change > 0 ? 'compareUp' : 'compareDown', {
-                      pct: Math.abs(change),
-                      recent: number.format(summary.recentTotal),
-                    })}
+              <dd className="mt-1 space-y-1">
+                <p className="flex items-center gap-1.5 text-3xl font-semibold tracking-tight tabular-nums">
+                  <ChangeIcon aria-hidden="true" size={24} className="text-[var(--sc-primary)]" />
+                  {change === 0
+                    ? t('compareFlatValue')
+                    : t(change > 0 ? 'compareUpValue' : 'compareDownValue', {
+                        pct: Math.abs(change),
+                      })}
+                </p>
+                <p className="text-sm text-[var(--sc-text-secondary)] tabular-nums">
+                  {t('compareRecent', { recent: number.format(summary.recentTotal) })}
+                </p>
               </dd>
             </div>
           )}
-          {peaks.length > 0 && (
+
+          {can('inventory.view') && (
             <div className="rounded-xl bg-[var(--sc-bg-secondary)] p-4">
-              <dt className="text-sm text-[var(--sc-text-secondary)]">{t('peakLabel')}</dt>
-              <dd className="mt-1 font-medium">{peaks.map(weekdayName).join(', ')}</dd>
+              <dt className="flex flex-wrap items-center justify-between gap-2 text-sm text-[var(--sc-text-secondary)]">
+                {t('stockLabel')}
+                {stockState && (
+                  <Badge
+                    status={STOCK_BADGE[stockState]}
+                    variant="solid"
+                    size="sm"
+                    label={t(`stockStatus_${stockState}`)}
+                  />
+                )}
+              </dt>
+              <dd className="mt-1 space-y-1">
+                {stock.isLoading ? (
+                  <p role="status" className="text-sm text-[var(--sc-text-secondary)]">
+                    {t('stockLoading')}
+                  </p>
+                ) : stock.available === null || !coverage ? (
+                  <p className="text-sm text-[var(--sc-text-secondary)]">{t('stockError')}</p>
+                ) : (
+                  <>
+                    <p className="text-3xl font-semibold tracking-tight tabular-nums">
+                      {t('unitsValue', { total: number.format(stock.available) })}
+                    </p>
+                    <p className="text-sm text-[var(--sc-text-secondary)] tabular-nums">
+                      {coverage.runsOutOn === null
+                        ? t('stockEnough', { surplus: number.format(coverage.surplus) })
+                        : stock.available === 0
+                          ? t('stockEmpty')
+                          : t('stockLasts', {
+                              days: coverage.coveredDays,
+                              date: formatDate(coverage.runsOutOn),
+                            })}
+                    </p>
+                    <p className="text-xs text-[var(--sc-text-tertiary)]">
+                      {t('stockScope', { region: t(run.region) })}
+                    </p>
+                  </>
+                )}
+              </dd>
             </div>
           )}
         </dl>
@@ -273,7 +348,13 @@ export function DemandForecastResult({
           <h3 id="forecast-next" className="text-base leading-6 font-medium">
             {t('nextTitle')}
           </h3>
-          <p className="text-sm text-[var(--sc-text-secondary)]">{t('nextBody')}</p>
+          <p className="text-sm text-[var(--sc-text-secondary)] tabular-nums">
+            {coverage && coverage.shortfall > 0
+              ? t('nextShortfall', { qty: number.format(coverage.shortfall) })
+              : coverage
+                ? t('nextEnough')
+                : t('nextBody')}
+          </p>
         </div>
         <div className="flex shrink-0 gap-2">
           {can('inventory.view') && (
@@ -281,7 +362,14 @@ export function DemandForecastResult({
               {t('goInventory')}
             </Button>
           )}
-          {can('asns.view') && <Button onClick={() => navigate('/asns')}>{t('goAsn')}</Button>}
+          {can('asns.view') && (
+            <Button
+              variant={coverage && coverage.shortfall === 0 ? 'outline' : 'primary'}
+              onClick={() => navigate('/asns')}
+            >
+              {t('goAsn')}
+            </Button>
+          )}
         </div>
       </section>
     </Card>
@@ -289,10 +377,12 @@ export function DemandForecastResult({
 }
 
 function ResultHeading({ productLabel, region }: { productLabel: string; region: string }) {
+  const t = useTranslations('DemandForecast');
   return (
     <header className="flex flex-wrap items-center gap-2">
       <h2 className="text-lg leading-7 font-semibold">{productLabel}</h2>
       <Badge status="default" variant="solid" size="sm" label={region} />
+      <Badge status="info" variant="outline" size="sm" label={t('methodBadge')} />
     </header>
   );
 }

@@ -265,6 +265,9 @@ export function DemandForecast() {
               key={visible.jobId}
               run={visible}
               productLabel={productName(visible.productId)}
+              productSku={
+                catalog.products.find((item) => item.id === visible.productId)?.sku ?? null
+              }
               isBusy={busy}
               onRetry={(jobId) => void retryForecast(jobId)}
             />

@@ -67,6 +67,42 @@ export function summarizeForecast(run: ForecastRun): DemandForecastSummary {
   };
 }
 
+export interface StockCoverage {
+  /** Whole forecast days the available stock fully covers (0–30). */
+  coveredDays: number;
+  /** First forecast day the stock no longer covers, or null when it lasts the whole period. */
+  runsOutOn: string | null;
+  /** Units to send so the stock covers the whole period (0 when it already does). */
+  shortfall: number;
+  /** Units left after the whole period (0 when stock runs out). */
+  surplus: number;
+}
+
+/** How long the available stock lasts against the daily forecast. */
+export function stockCoverage(
+  forecast: readonly ForecastPoint[],
+  available: number,
+): StockCoverage {
+  let used = 0;
+  let coveredDays = 0;
+  let runsOutOn: string | null = null;
+  for (const point of forecast) {
+    used += point.units;
+    if (used > available) {
+      runsOutOn = point.date;
+      break;
+    }
+    coveredDays += 1;
+  }
+  const total = sumUnits(forecast);
+  return {
+    coveredDays,
+    runsOutOn,
+    shortfall: Math.max(0, Math.ceil(total - available)),
+    surplus: Math.max(0, Math.floor(available - total)),
+  };
+}
+
 /** Runs created on the given Vietnam business date count toward the daily quota. */
 export function forecastsLeftToday(runs: readonly ForecastRun[], today: string): number {
   const used = runs.filter((run) => run.forecastStartDate === today).length;
