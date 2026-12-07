@@ -7796,9 +7796,13 @@
       "reason": "Alert reason",
       "allReasons": "All reasons",
       "reasons": {
-        "SLA.HANDOVER_OVERDUE": "Handover overdue",
-        "SLA.TRACKING_STALLED": "Tracking stalled",
-        "DISPATCH.LABEL_RETRIES_EXHAUSTED": "Shipping label missing"
+        "SLA": {
+          "HANDOVER_OVERDUE": "Handover overdue",
+          "TRACKING_STALLED": "Tracking stalled"
+        },
+        "DISPATCH": {
+          "LABEL_RETRIES_EXHAUSTED": "Shipping label missing"
+        }
       },
       "state": "Status",
       "states": {

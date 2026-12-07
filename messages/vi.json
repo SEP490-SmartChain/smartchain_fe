@@ -7796,9 +7796,13 @@
       "reason": "Loại cảnh báo",
       "allReasons": "Tất cả lý do",
       "reasons": {
-        "SLA.HANDOVER_OVERDUE": "Quá hạn bàn giao",
-        "SLA.TRACKING_STALLED": "Chưa cập nhật hành trình",
-        "DISPATCH.LABEL_RETRIES_EXHAUSTED": "Chưa lấy được nhãn vận chuyển"
+        "SLA": {
+          "HANDOVER_OVERDUE": "Quá hạn bàn giao",
+          "TRACKING_STALLED": "Chưa cập nhật hành trình"
+        },
+        "DISPATCH": {
+          "LABEL_RETRIES_EXHAUSTED": "Chưa lấy được nhãn vận chuyển"
+        }
       },
       "state": "Trạng thái",
       "states": {

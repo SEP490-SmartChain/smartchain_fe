@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { after, before, test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { createTranslator } from 'next-intl';
 import ts from 'typescript';
 import { createServer } from 'vite';
 
@@ -485,6 +486,34 @@ test('vi and en ExceptionWorklist catalogs stay in sync and preserve pure Vietna
   assert.doesNotMatch(worklistSource, /@\/features\/orders\/|@\/features\/shipments\//);
   assert.doesNotMatch(worklistSource, /overdueOpenCount/);
   assert.match(worklistSource, /counts\?\.all \?\? '—'/);
+});
+
+test('resolves SLA filter labels in both locales through next-intl', async () => {
+  const expectedLabels = {
+    vi: ['Quá hạn bàn giao', 'Chưa cập nhật hành trình', 'Chưa lấy được nhãn vận chuyển'],
+    en: ['Handover overdue', 'Tracking stalled', 'Shipping label missing'],
+  };
+
+  for (const [locale, labels] of Object.entries(expectedLabels)) {
+    const { ExceptionWorklist } = JSON.parse(
+      await readFile(new URL(`../messages/${locale}.json`, import.meta.url), 'utf8'),
+    );
+    const t = createTranslator({
+      locale,
+      messages: { ExceptionWorklist },
+      namespace: 'ExceptionWorklist',
+    });
+
+    assert.deepEqual(
+      [
+        t('filters.reasons.SLA.HANDOVER_OVERDUE'),
+        t('filters.reasons.SLA.TRACKING_STALLED'),
+        t('filters.reasons.DISPATCH.LABEL_RETRIES_EXHAUSTED'),
+      ],
+      labels,
+      locale,
+    );
+  }
 });
 
 function createWorklistHookHarness({ listHandler }) {
