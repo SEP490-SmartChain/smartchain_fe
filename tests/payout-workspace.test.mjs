@@ -353,6 +353,7 @@ test('validates final refund evidence and exact money before issuing a closeout 
       reason: 'Approved refund',
       amountVnd: '100',
       evidenceKey: 'synthetic',
+      bankAccountId: id,
       bankReference: 'synthetic-bank',
       transferredAt: '2026-11-05T02:00:00',
     }).success,
@@ -371,11 +372,41 @@ test('validates final refund evidence and exact money before issuing a closeout 
       reason: 'Approved refund',
       amountVnd: '100',
       evidenceKey: 'synthetic',
+      bankAccountId: id,
       bankReference: 'synthetic-bank',
       transferredAt: '2026-11-05T02:00:00',
     }),
   );
   assert.equal(called, false);
+});
+test('requires a bank account for new refund commands and preserves the selected ID', async () => {
+  const payload = {
+    operationKey: id,
+    contractId: id,
+    expectedVersion: 1,
+    reason: 'Approved refund',
+    amountVnd: '100',
+    evidenceKey: 'synthetic',
+    bankReference: 'synthetic-bank',
+    transferredAt: '2026-11-05T02:00:00Z',
+  };
+  let sent;
+  globalThis.fetch = async (url, options) => {
+    assert.ok(String(url).endsWith('/v1/billing/closeout/refunds'));
+    sent = JSON.parse(options.body);
+    return ok({
+      contractId: id,
+      status: 'REFUNDED',
+      operatingBalanceVnd: '0',
+      depositBalanceVnd: '0',
+      entryIds: [id],
+      transferId: id,
+    });
+  };
+  await assert.rejects(api.settle('refunds', payload));
+  assert.equal(sent, undefined);
+  await api.settle('refunds', { ...payload, bankAccountId: id });
+  assert.deepEqual(sent, { ...payload, bankAccountId: id });
 });
 test('keeps closeout operation keys and exact money unchanged across transport retries', async () => {
   const payload = {

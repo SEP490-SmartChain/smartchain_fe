@@ -5,11 +5,13 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { AlertTriangle, CheckCircle2, RefreshCw, Scale } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { Link } from 'react-router-dom';
 
 import { Alert } from '@/components/Common/Alert/Alert';
 import { Badge } from '@/components/Common/Badge/Badge';
 import { Button } from '@/components/Common/Button/Button';
 import { Input } from '@/components/Common/Input/Input';
+import { Select } from '@/components/Common/Select/Select';
 import { useAccess } from '@/hooks/useAccess';
 import { localDateTimeInput, parseLocalDateTime } from '@/lib/dateValidation';
 import { notifyInvalidForm } from '@/lib/errorNotifications';
@@ -58,6 +60,7 @@ export function CloseoutSettlement({
       amountVnd: '',
       evidenceKey: '',
       reason: '',
+      bankAccountId: '',
       bankReference: '',
       transferredAt: new Date().toISOString(),
     },
@@ -76,6 +79,10 @@ export function CloseoutSettlement({
             'amountVnd',
             BigInt(row.refundableVnd) > BigInt(0) ? row.refundableVnd : row.depositBalanceVnd,
           );
+          const selectedAccount = refund.getValues('bankAccountId');
+          if (!row.refundAccounts.some(({ id }) => id === selectedAccount)) {
+            refund.setValue('bankAccountId', '');
+          }
           if (BigInt(row.debtVnd) === BigInt(0) && BigInt(row.refundableVnd) > BigInt(0)) {
             setAction('refunds');
           } else if (BigInt(row.debtVnd) > BigInt(0)) {
@@ -165,6 +172,13 @@ export function CloseoutSettlement({
 
   if (!state?.isTerminating && !error) return null;
   const disabled = busy || hasPending;
+  const canManagePayout = can('payout.manage');
+  const refundAccountStatus = state?.refundAccountStatus;
+  const awaitingRefundAccount =
+    refundAccountStatus === 'MISSING' || refundAccountStatus === 'PENDING';
+  const accountId = refund.watch('bankAccountId');
+  const refundAccount = state?.refundAccounts.find(({ id }) => id === accountId);
+  const refundFieldsDisabled = action === 'refunds' && !refundAccount;
   const fields = action === 'offsets' ? offset : refund;
   const hasEvidence = Boolean(
     action === 'offsets' ? offset.watch('evidenceKey') : refund.watch('evidenceKey'),
@@ -184,7 +198,7 @@ export function CloseoutSettlement({
               </h2>
               {state?.isTerminating && (
                 <span className="inline-flex items-center gap-1.5 rounded-md border border-[var(--sc-border-default)] bg-[var(--sc-bg-surface)] px-2.5 py-0.5 text-xs font-medium text-[var(--sc-text-secondary)]">
-                  <span>{t('refundable')}:</span>
+                  <span>{t(awaitingRefundAccount ? 'awaitingRefund' : 'refundable')}:</span>
                   <strong className="font-semibold tabular-nums text-[var(--sc-primary)]">
                     {money(state.refundableVnd)}
                   </strong>
@@ -234,6 +248,24 @@ export function CloseoutSettlement({
             </div>
           )}
 
+          {awaitingRefundAccount && (
+            <Alert variant="warning" compact>
+              {t(
+                refundAccountStatus === 'PENDING' ? 'refundAccountPending' : 'refundAccountMissing',
+              )}
+              {refundAccountStatus === 'PENDING' && canManagePayout && (
+                <Link to="/payouts" className="ml-2 font-semibold underline">
+                  {t('verifyRefundAccount')}
+                </Link>
+              )}
+              {refundAccountStatus === 'MISSING' && can('cashWithdrawal.request') && (
+                <a href="#seller-payout-accounts" className="ml-2 font-semibold underline">
+                  {t('addRefundAccount')}
+                </a>
+              )}
+            </Alert>
+          )}
+
           {hasPending && (
             <Alert variant="warning" compact>
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -245,7 +277,7 @@ export function CloseoutSettlement({
             </Alert>
           )}
 
-          {can('payout.manage') && (
+          {canManagePayout && (
             <div className="rounded-xl border border-[var(--sc-border-default)] bg-[var(--sc-bg-surface)] p-4">
               <div className="mb-3 flex flex-wrap items-center justify-between gap-2 border-b border-[var(--sc-border-light)] pb-3">
                 <div className="inline-flex rounded-lg bg-[var(--sc-bg-secondary)] p-1">
@@ -293,6 +325,33 @@ export function CloseoutSettlement({
                       )
                 }
               >
+                {action === 'refunds' && state.refundAccounts.length > 0 && (
+                  <div className="space-y-2 sm:col-span-2 lg:col-span-3">
+                    <Select
+                      isRequired
+                      label={t('refundAccount')}
+                      placeholder={t('selectRefundAccount')}
+                      options={state.refundAccounts.map((account) => ({
+                        value: account.id,
+                        label: t('refundAccountOption', {
+                          bank: account.bankName,
+                          holder: account.accountHolder,
+                          last4: account.accountNumber.slice(-4),
+                        }),
+                      }))}
+                      {...refund.register('bankAccountId')}
+                      disabled={disabled}
+                      error={
+                        refund.formState.errors.bankAccountId ? t('selectRefundAccount') : undefined
+                      }
+                    />
+                    {refundAccount && (
+                      <p className="m-0 text-xs text-[var(--sc-text-secondary)]">
+                        {t('refundAccountNumber', { number: refundAccount.accountNumber })}
+                      </p>
+                    )}
+                  </div>
+                )}
                 <Input
                   isRequired
                   key={`amount-${action}`}
@@ -301,7 +360,7 @@ export function CloseoutSettlement({
                   {...(action === 'offsets'
                     ? offset.register('amountVnd')
                     : refund.register('amountVnd'))}
-                  disabled={disabled}
+                  disabled={disabled || refundFieldsDisabled}
                   error={fields.formState.errors.amountVnd ? t('invalidAmount') : undefined}
                 />
                 <Input
@@ -311,7 +370,7 @@ export function CloseoutSettlement({
                   {...(action === 'offsets'
                     ? offset.register('reason')
                     : refund.register('reason'))}
-                  disabled={disabled}
+                  disabled={disabled || refundFieldsDisabled}
                   error={fields.formState.errors.reason ? t('invalidReason') : undefined}
                 />
                 <Input
@@ -319,7 +378,7 @@ export function CloseoutSettlement({
                   type="file"
                   accept="application/pdf"
                   label={t('evidence')}
-                  disabled={disabled}
+                  disabled={disabled || refundFieldsDisabled}
                   onChange={(e) => void upload(e.target.files?.[0])}
                   error={fields.formState.errors.evidenceKey ? t('pdfRequired') : undefined}
                 />
@@ -330,7 +389,7 @@ export function CloseoutSettlement({
                       label={t('bankReference')}
                       placeholder="VD: VCB-99887766"
                       {...refund.register('bankReference')}
-                      disabled={disabled}
+                      disabled={disabled || refundFieldsDisabled}
                       error={
                         refund.formState.errors.bankReference ? t('invalidReference') : undefined
                       }
@@ -341,7 +400,7 @@ export function CloseoutSettlement({
                       label={t('transferredAt')}
                       value={localTransferTime}
                       max={localDateTimeInput(new Date())}
-                      disabled={disabled}
+                      disabled={disabled || refundFieldsDisabled}
                       onChange={(e) => {
                         const raw = e.target.value;
                         setLocalTransferTime(raw);
@@ -363,7 +422,9 @@ export function CloseoutSettlement({
                     disabled={
                       disabled ||
                       (action === 'refunds'
-                        ? state.blockers.length > 0 || BigInt(state.refundableVnd) <= BigInt(0)
+                        ? refundFieldsDisabled ||
+                          state.blockers.length > 0 ||
+                          BigInt(state.refundableVnd) <= BigInt(0)
                         : BigInt(state.debtVnd) <= BigInt(0) ||
                           BigInt(state.depositBalanceVnd) <= BigInt(0))
                     }

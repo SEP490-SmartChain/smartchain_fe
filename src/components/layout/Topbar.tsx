@@ -167,7 +167,7 @@ export default function Topbar() {
       <button
         type="button"
         aria-label={sidebar('open_menu')}
-        className="sc-icon-button sc-mobile-menu-button mr-2"
+        className="sc-icon-button sc-mobile-menu-button mr-2 shrink-0"
         onClick={() => setSidebarOpen(true)}
       >
         <PanelOpenIcon />
@@ -177,8 +177,8 @@ export default function Topbar() {
         <RouteBreadcrumbs />
       </div>
 
-      <div ref={controlsRef} className="ml-auto flex items-center gap-2 sm:gap-3">
-        <div className="relative">
+      <div ref={controlsRef} className="ml-auto flex min-w-0 items-center gap-2 sm:gap-3">
+        <div className="relative w-[170px] min-w-0 sm:w-60">
           <label className="relative block">
             <span className="sr-only">{t('search')}</span>
             <Search
@@ -200,9 +200,9 @@ export default function Topbar() {
                 setSearchQuery(event.target.value);
                 setActivePopover('search');
               }}
-              className="h-9 w-[170px] rounded-lg border border-[var(--sc-border-default)] bg-[var(--sc-bg-surface)] py-[7px] pl-9 pr-12 text-sm leading-[18px] text-[var(--sc-text-primary)] shadow-[var(--sc-shadow-button)] outline-none transition-[border-color,box-shadow] placeholder:text-[var(--sc-text-tertiary)] hover:border-[var(--sc-primary)] focus:border-[var(--sc-primary)] focus:shadow-[var(--sc-shadow-focus)] sm:w-60"
+              className="h-9 w-full rounded-lg border border-[var(--sc-border-default)] bg-[var(--sc-bg-surface)] py-[7px] pl-9 pr-2 text-sm leading-[18px] text-[var(--sc-text-primary)] shadow-[var(--sc-shadow-button)] outline-none transition-[border-color,box-shadow] placeholder:text-[var(--sc-text-tertiary)] hover:border-[var(--sc-primary)] focus:border-[var(--sc-primary)] focus:shadow-[var(--sc-shadow-focus)] min-[375px]:pr-12"
             />
-            <span className="pointer-events-none absolute right-2.5 top-1/2 flex -translate-y-1/2 items-center gap-0.5 text-[var(--sc-text-tertiary)]">
+            <span className="pointer-events-none absolute right-2.5 top-1/2 hidden -translate-y-1/2 items-center gap-0.5 text-[var(--sc-text-tertiary)] min-[375px]:flex">
               <Command size={13} />
               <span className="text-[11px]">+ K</span>
             </span>

@@ -39,16 +39,16 @@ const paginationSchema = z.object({
 });
 
 export const tenantManagementApi = {
-  async getOverview(): Promise<SystemDashboardOverview> {
+  async getOverview(signal?: AbortSignal): Promise<SystemDashboardOverview> {
     const { data } = await apiClient.get<ApiResponse<SystemDashboardOverview>>(
       '/v1/platform/dashboard/overview',
-      { silent: true },
+      { signal, silent: true },
     );
     return data;
   },
 
-  async list(query: TenantListQuery): Promise<TenantListPage> {
-    const params: Record<string, string> = {};
+  async list(query: TenantListQuery, signal?: AbortSignal): Promise<TenantListPage> {
+    const params: Record<string, string> = { sortBy: 'createdAt', sortOrder: 'desc' };
     if (query.search?.trim()) params.search = query.search.trim();
     if (query.status) params.status = query.status;
     if (query.serviceStatus) params.serviceStatus = query.serviceStatus;
@@ -59,6 +59,7 @@ export const tenantManagementApi = {
 
     const { data, meta } = await apiClient.get<ApiResponse<unknown>>('/v1/platform/tenants', {
       params,
+      signal,
       silent: true,
     });
     return {
@@ -83,3 +84,38 @@ export const tenantManagementApi = {
     return data;
   },
 };
+
+export async function listTenantDirectoryPage(
+  query: TenantListQuery,
+  plan: string,
+  signal: AbortSignal,
+): Promise<TenantListPage> {
+  const limit = query.limit ?? 10;
+  if (plan === 'ALL') return tenantManagementApi.list({ ...query, limit }, signal);
+
+  // The directory API has no plan filter. Read its ordered pages until the UI page
+  // is full and we know whether one more matching tenant exists.
+  const items: TenantListPage['items'] = [];
+  let cursor = query.cursor;
+  while (true) {
+    const page = await tenantManagementApi.list({ ...query, cursor, limit: 50 }, signal);
+    for (const tenant of page.items) {
+      if ((tenant.subscription.planCode ?? 'UNASSIGNED') !== plan) continue;
+      if (items.length === limit) {
+        return {
+          items,
+          pagination: { limit, hasNext: true, nextCursor: items.at(-1)?.id ?? null },
+        };
+      }
+      items.push(tenant);
+    }
+
+    if (!page.pagination.hasNext) {
+      return { items, pagination: { limit, hasNext: false, nextCursor: null } };
+    }
+    if (!page.pagination.nextCursor || page.pagination.nextCursor === cursor) {
+      throw new Error('Invalid tenant directory cursor');
+    }
+    cursor = page.pagination.nextCursor;
+  }
+}

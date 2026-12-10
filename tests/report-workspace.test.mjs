@@ -221,6 +221,24 @@ test('dashboard formatting preserves exact money, genuine zero and unavailable v
   assert.equal(presentation.barPercent('-5', BigInt('10')), 0);
 });
 
+test('the dashboard count-up reaches the exact amount, including large VND values and losses', () => {
+  const { interpolateReportMoney, interpolateReportNumber } = presentation;
+  assert.equal(interpolateReportMoney('9007199254740993', 0), '0');
+  assert.equal(interpolateReportMoney('9007199254740993', 0.5), '4503599627370496');
+  assert.equal(interpolateReportMoney('9007199254740993', 1), '9007199254740993');
+  assert.equal(interpolateReportMoney('-8000', 0.5), '-4000');
+  assert.equal(interpolateReportMoney('12.5', 0.5), '12.5');
+
+  assert.equal(interpolateReportNumber('42840', 0), '0');
+  assert.equal(interpolateReportNumber('42840', 0.5), '21420');
+  assert.equal(interpolateReportNumber('42840', 1), '42840');
+  assert.equal(interpolateReportNumber('88.73', 0), '0.00');
+  assert.equal(interpolateReportNumber('88.73', 0.5), '44.37');
+  assert.equal(interpolateReportNumber('88.73', 1), '88.73');
+  assert.equal(interpolateReportNumber('-12.5', 0.5), '-6.3');
+  assert.equal(interpolateReportNumber('9007199254740993', 1), '9007199254740993');
+});
+
 test('carrier presentation aggregates returned statuses exactly without guessing carrier identities', () => {
   const first = '10000000-0000-4000-8000-000000000001';
   const second = '10000000-0000-4000-8000-000000000002';
@@ -292,4 +310,67 @@ test('carrier comparisons keep a consistent status order without changing cohort
   );
   assert.equal(data.carriers[0].total.toString(), '20');
   assert.equal(data.groups.find((row) => row.key === 'FAILED').value, '2');
+});
+
+test('compact chart formatter handles BigInt VND values, negatives and unavailable measurements safely', () => {
+  assert.equal(presentation.formatCompactReportValue(null, 'vi', 'VND'), '—');
+  assert.equal(presentation.formatCompactReportValue('0', 'vi'), '0');
+  assert.equal(presentation.formatCompactReportValue('850', 'en'), '850');
+  assert.equal(presentation.formatCompactReportValue('82000', 'vi', 'VND'), '82.000 ₫');
+  assert.equal(presentation.formatCompactReportValue('15000', 'en'), '15K');
+  assert.equal(presentation.formatCompactReportValue('2500000', 'vi', 'VND'), '2,5 Tr ₫');
+  assert.equal(presentation.formatCompactReportValue('-1200000000', 'vi', 'VND'), '-1,2 Tỷ ₫');
+  assert.equal(
+    presentation.formatCompactReportValue('9007199254740993', 'en', 'VND'),
+    '9,007,199.3B ₫',
+  );
+});
+
+test('bar chart scale never clips values like 82000 and handles BigInt and negative margins', () => {
+  const zeroScale = presentation.computeBarScale(['0', '0'], 4);
+  assert.equal(zeroScale.min, BigInt(0));
+  assert.equal(zeroScale.max, BigInt(4));
+  assert.equal(zeroScale.zeroRatio, 1);
+
+  const vndScale = presentation.computeBarScale(
+    ['82000', '52000', '67000', '44000', '8000', '15000'],
+    4,
+  );
+  assert.equal(vndScale.max, BigInt(100000));
+  assert.ok(vndScale.max >= BigInt(82000));
+  assert.equal(presentation.barValueGeometry('82000', vndScale).heightRatio, 0.82);
+
+  const bigScale = presentation.computeBarScale(['9007199254740993', '1000'], 4);
+  assert.ok(bigScale.max >= BigInt('9007199254740993'));
+  assert.equal(bigScale.ticks.length, 5);
+  const bigGeom = presentation.barValueGeometry('9007199254740993', bigScale);
+  assert.equal(bigGeom.isNegative, false);
+  assert.ok(bigGeom.heightRatio > 0.5 && bigGeom.heightRatio <= 1);
+
+  const mixedScale = presentation.computeBarScale(['120000', '-35000'], 4);
+  assert.ok(mixedScale.min < BigInt(0));
+  assert.ok(mixedScale.max > BigInt(0));
+  assert.ok(mixedScale.zeroRatio > 0 && mixedScale.zeroRatio < 1);
+  const negGeom = presentation.barValueGeometry('-35000', mixedScale);
+  assert.equal(negGeom.isNegative, true);
+  assert.equal(negGeom.topRatio, mixedScale.zeroRatio);
+  assert.ok(negGeom.heightRatio > 0);
+});
+
+test('donut segments compute exact BigInt shares and handle empty or zero groups', () => {
+  assert.deepEqual(presentation.computeDonutSegments([]), { total: BigInt(0), segments: [] });
+  assert.deepEqual(presentation.computeDonutSegments([{ key: 'DELIVERED', value: '0' }]), {
+    total: BigInt(0),
+    segments: [],
+  });
+  const donut = presentation.computeDonutSegments([
+    { key: 'DELIVERED', value: '75' },
+    { key: 'FAILED', value: '25' },
+  ]);
+  assert.equal(donut.total, BigInt(100));
+  assert.equal(donut.segments.length, 2);
+  assert.equal(donut.segments[0].share, 75);
+  assert.equal(donut.segments[1].share, 25);
+  assert.equal(donut.segments[0].startPercent, 0);
+  assert.equal(donut.segments[1].startPercent, 75);
 });
