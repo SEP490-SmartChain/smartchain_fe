@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 
 import { Controller, useForm } from 'react-hook-form';
-import { useLocation } from 'react-router-dom';
+import { Link, useLocation } from 'react-router-dom';
 
 import { zodResolver } from '@hookform/resolvers/zod';
 import {
@@ -32,6 +32,7 @@ import { useLocaleStore } from '@/stores/localeStore';
 import { InvoiceDetail } from './InvoiceDetail';
 import { commercialApi } from '../api/commercialApi';
 import { invoiceApi, type FeeInvoice } from '../api/invoiceApi';
+import { payoutApi } from '../api/payoutApi';
 import { closeInvoicePeriodSchema, invoiceFiltersSchema } from '../schemas/invoiceSchema';
 
 import type { z } from 'zod';
@@ -64,7 +65,8 @@ function InvoiceList({
     [selected, setSelected] = useState<string | null>(initialId),
     [revision, setRevision] = useState(0),
     [notice, setNotice] = useState<string | null>(null),
-    [statusFilter, setStatusFilter] = useState<'ALL' | 'DUE' | 'OVERDUE' | 'PAID'>('ALL');
+    [statusFilter, setStatusFilter] = useState<'ALL' | 'DUE' | 'OVERDUE' | 'PAID'>('ALL'),
+    [ledgerDebt, setLedgerDebt] = useState<string | null>(null);
   const request = useRef<AbortController | null>(null);
   const closeForm = useForm<z.infer<typeof closeInvoicePeriodSchema>>({
     resolver: zodResolver(closeInvoicePeriodSchema),
@@ -96,6 +98,24 @@ function InvoiceList({
       abort.abort();
     };
   }, [tenantId, filters, revision, t]);
+  // Every fee, including plan and onboarding invoices, is posted to the money ledger, so the
+  // ledger debt is what the seller actually owes; invoice outstanding alone shows 0 for fees.
+  useEffect(() => {
+    if (compact) return;
+    const abort = new AbortController();
+    setLedgerDebt(null);
+    void payoutApi
+      .summary(tenantId, abort.signal)
+      .then((summary) => {
+        if (!abort.signal.aborted) setLedgerDebt(summary.debtVnd);
+      })
+      .catch(() => {
+        if (!abort.signal.aborted) setLedgerDebt(null);
+      });
+    return () => {
+      abort.abort();
+    };
+  }, [tenantId, compact, revision]);
   useRealtimeSync(['commercial.billing', 'commercial.onboarding'], () => {
     setRevision((value) => value + 1);
   });
@@ -162,10 +182,11 @@ function InvoiceList({
     );
   });
   const totalAmount = items.reduce((sum, item) => sum + BigInt(item.totalVnd), BigInt(0));
-  const outstandingAmount = items.reduce(
+  const invoiceOutstanding = items.reduce(
     (sum, item) => sum + BigInt(item.outstandingVnd),
     BigInt(0),
   );
+  const outstandingAmount = ledgerDebt === null ? invoiceOutstanding : BigInt(ledgerDebt);
 
   return (
     <div className="space-y-3.5">
@@ -228,7 +249,9 @@ function InvoiceList({
               <p className="mb-0 mt-1.5 text-xl font-bold tabular-nums text-[var(--sc-text-primary)]">
                 {loading && !items.length ? '—' : money(totalAmount.toString())}
               </p>
-              <p className="mb-0 mt-1 text-xs text-[var(--sc-text-secondary)]">{t('loadedOnly')}</p>
+              <p className="mb-0 mt-1 text-xs text-[var(--sc-text-secondary)]">
+                {t('documentTotalHint')}
+              </p>
             </div>
 
             <div className="px-5 py-4 sm:px-6">
@@ -251,9 +274,25 @@ function InvoiceList({
                     : 'text-[var(--sc-primary)]'
                 }`}
               >
-                {loading && !items.length ? '—' : money(outstandingAmount.toString())}
+                {loading && !items.length && ledgerDebt === null
+                  ? '—'
+                  : money(outstandingAmount.toString())}
               </p>
-              <p className="mb-0 mt-1 text-xs text-[var(--sc-text-secondary)]">{t('loadedOnly')}</p>
+              <p className="mb-0 mt-1 text-xs text-[var(--sc-text-secondary)]">
+                {ledgerDebt === null ? t('loadedOnly') : t('outstandingLedgerHint')}
+              </p>
+              {ledgerDebt !== null &&
+                outstandingAmount > BigInt(0) &&
+                !tenantId &&
+                can('statements.view') && (
+                  <Link
+                    to="/statements"
+                    className="mt-2 inline-flex items-center gap-1 text-xs font-semibold text-[var(--sc-primary)] hover:underline"
+                  >
+                    {t('payDebt')}
+                    <ArrowUpRight size={13} aria-hidden="true" />
+                  </Link>
+                )}
             </div>
           </div>
 

@@ -270,6 +270,17 @@ export const closeoutSummarySchema = z.object({
   depositBalanceVnd: money,
   debtVnd: money,
   refundableVnd: money,
+  refundAccountStatus: z.enum(['MISSING', 'PENDING', 'VERIFIED']).nullable().default(null),
+  refundAccounts: z
+    .array(
+      z.object({
+        id: z.string().uuid(),
+        bankName: z.string(),
+        accountHolder: z.string(),
+        accountNumber: z.string().regex(/^\d{6,34}$/),
+      }),
+    )
+    .default([]),
   blockers: z.array(
     z.enum([
       'CLOSEOUT_NOT_REQUESTED',
@@ -287,7 +298,9 @@ export const closeoutOffsetSchema = payoutReasonSchema.extend({
   amountVnd: z.string().regex(/^[1-9]\d{0,19}$/),
   evidenceKey: z.string().min(1).max(500),
 });
-export const closeoutRefundSchema = closeoutOffsetSchema.merge(payoutTransferSchema);
+export const closeoutRefundSchema = closeoutOffsetSchema.merge(payoutTransferSchema).extend({
+  bankAccountId: z.string().uuid(),
+});
 export const closeoutRefundFormSchema = closeoutRefundSchema.extend({
   transferredAt: recordedTransferTime,
 });

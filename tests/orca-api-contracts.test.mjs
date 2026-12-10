@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { createServer } from 'vite';
 
 let server, warehouseApi, staffAccountApi, carrierCatalogApi, tenantManagementApi, store;
+let listTenantDirectoryPage;
 const originalFetch = globalThis.fetch;
 const id = 'cd882d2d-8dca-4111-add1-948cd7e9b095';
 const pagination = { limit: 50, hasNext: true, nextCursor: id };
@@ -91,10 +92,60 @@ before(async () => {
   ({ carrierCatalogApi } = await server.ssrLoadModule(
     '/src/features/catalog/api/carrierCatalogApi.ts',
   ));
-  ({ tenantManagementApi } = await server.ssrLoadModule(
+  ({ tenantManagementApi, listTenantDirectoryPage } = await server.ssrLoadModule(
     '/src/features/tenants/api/tenantManagementApi.ts',
   ));
   ({ useAuthStore: store } = await server.ssrLoadModule('/src/stores/authStore.ts'));
+});
+
+test('business pages use server registration order and forward the selected cursor', async () => {
+  const { signal } = new AbortController();
+  globalThis.fetch = async (url, options) => {
+    const { searchParams } = new URL(url, 'http://fixture.test');
+    assert.equal(searchParams.get('sortBy'), 'createdAt');
+    assert.equal(searchParams.get('sortOrder'), 'desc');
+    assert.equal(searchParams.get('limit'), '10');
+    assert.equal(searchParams.get('cursor'), id);
+    assert.equal(options.signal, signal);
+    return ok([tenant], { limit: 10, hasNext: false, nextCursor: null });
+  };
+  assert.deepEqual(await listTenantDirectoryPage({ cursor: id }, 'ALL', signal), {
+    items: [tenant],
+    pagination: { limit: 10, hasNext: false, nextCursor: null },
+  });
+});
+
+test('business plan filter finds later matches and resumes after the last displayed tenant', async () => {
+  const { signal } = new AbortController();
+  const plannedTenant = (suffix) => ({
+    ...tenant,
+    id: `00000000-0000-4000-8000-00000000000${suffix}`,
+    subscription: { ...tenant.subscription, planCode: 'BASIC' },
+  });
+  const first = plannedTenant(1);
+  const second = plannedTenant(2);
+  const expectedCursors = [null, id, first.id];
+  globalThis.fetch = async (url) => {
+    const { searchParams } = new URL(url, 'http://fixture.test');
+    const cursor = searchParams.get('cursor');
+    assert.equal(cursor, expectedCursors.shift());
+    assert.equal(searchParams.get('status'), 'ACTIVE');
+    if (cursor === null) return ok([tenant], { limit: 50, hasNext: true, nextCursor: id });
+    return ok(cursor === id ? [first, second] : [second], {
+      limit: 50,
+      hasNext: false,
+      nextCursor: null,
+    });
+  };
+  const query = { status: 'ACTIVE', limit: 1 };
+  const page = await listTenantDirectoryPage(query, 'BASIC', signal);
+  assert.deepEqual(page.items, [first]);
+  assert.deepEqual(page.pagination, { limit: 1, hasNext: true, nextCursor: first.id });
+  assert.deepEqual(await listTenantDirectoryPage({ ...query, cursor: first.id }, 'BASIC', signal), {
+    items: [second],
+    pagination: { limit: 1, hasNext: false, nextCursor: null },
+  });
+  assert.deepEqual(expectedCursors, []);
 });
 after(async () => {
   globalThis.fetch = originalFetch;

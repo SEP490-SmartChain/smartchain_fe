@@ -2,6 +2,8 @@ import { useState } from 'react';
 
 import {
   Check,
+  ChevronLeft,
+  ChevronRight,
   Copy,
   Download,
   Eye,
@@ -35,13 +37,21 @@ import { tenantCsvExport } from '../lib/tenantCsvExport';
 import type { TenantStatus, TenantSummary } from '../types/tenant.types';
 
 export function TenantDirectory() {
+  const revision = useAuthStore((state) => state.revision);
+  return <ScopedTenantDirectory key={revision} />;
+}
+
+function ScopedTenantDirectory() {
   const t = useTranslations('AdminTenants');
+  const common = useTranslations('Common');
   const notifications = useTranslations('Notifications');
   const [copyErrorSlug, setCopyErrorSlug] = useState('');
   const { can } = useAccess();
   const {
     query,
     setQuery,
+    selectedPlan,
+    setSelectedPlan,
     tenants,
     overview,
     selectedTenant,
@@ -52,11 +62,14 @@ export function TenantDirectory() {
     isLoading,
     isUpdatingStatus,
     error,
+    currentPage,
+    hasNextPage,
+    goToNextPage,
+    goToPreviousPage,
     refetch,
   } = useTenantManagement();
 
   const [searchInput, setSearchInput] = useState(query.search || '');
-  const [selectedPlan, setSelectedPlan] = useState<string>('ALL');
   const [openContract, setOpenContract] = useState(false);
   const [statusModalTenant, setStatusModalTenant] = useState<TenantSummary | null>(null);
   const [copiedSlug, setCopiedSlug] = useState<string | null>(null);
@@ -64,10 +77,6 @@ export function TenantDirectory() {
   useRealtimeSync(['commercial.onboarding'], () => {
     refetch();
   });
-
-  const pendingActivationCount = tenants.filter(
-    (item) => item.serviceStatus === 'PENDING_ACTIVATION',
-  ).length;
 
   const handleSearchSubmit = (e: React.FormEvent) => {
     e.preventDefault();
@@ -98,10 +107,6 @@ export function TenantDirectory() {
     setTimeout(() => setCopiedSlug(null), 2000);
   };
 
-  const displayedTenants = tenants.filter((tn) => {
-    if (selectedPlan === 'ALL') return true;
-    return (tn.subscription.planCode ?? 'UNASSIGNED') === selectedPlan;
-  });
   const matchesFailedDetail = (tenant: (typeof tenants)[number]) =>
     detailErrorRef === tenant.id || detailErrorRef === tenant.slug;
 
@@ -114,7 +119,7 @@ export function TenantDirectory() {
       setExportError(t('exportDenied'));
       return;
     }
-    if (displayedTenants.length === 0) {
+    if (tenants.length === 0) {
       setExportError(t('exportEmpty'));
       return;
     }
@@ -131,7 +136,7 @@ export function TenantDirectory() {
     ].map((key) => t(`exportHeaders.${key}`));
     let csvContent: string;
     try {
-      csvContent = tenantCsvExport(displayedTenants, user, headers);
+      csvContent = tenantCsvExport(tenants, user, headers);
     } catch {
       setExportError(t('exportDenied'));
       return;
@@ -145,12 +150,6 @@ export function TenantDirectory() {
     document.body.removeChild(link);
     toast.success(t('exportSuccess'));
   };
-
-  const totalCount = overview?.tenants.total ?? tenants.length;
-  const activeCount =
-    overview?.tenants.active ?? tenants.filter((t) => t.status === 'ACTIVE').length;
-  const suspendedCount =
-    overview?.tenants.suspended ?? tenants.filter((t) => t.status === 'SUSPENDED').length;
 
   const columns: ColumnDef<TenantSummary>[] = [
     {
@@ -355,7 +354,7 @@ export function TenantDirectory() {
         actions={
           <div className="flex flex-wrap items-center gap-2">
             {can('platform.tenants.manage') && (
-              <Button variant="outline" size="sm" onClick={handleExportCSV}>
+              <Button variant="outline" size="sm" disabled={isLoading} onClick={handleExportCSV}>
                 <Download size={14} className="mr-1.5" />
                 {t('exportCsv')}
               </Button>
@@ -369,7 +368,7 @@ export function TenantDirectory() {
       />
 
       {exportError && <Alert variant="error">{exportError}</Alert>}
-      {detailErrorRef && !displayedTenants.some(matchesFailedDetail) && (
+      {detailErrorRef && !tenants.some(matchesFailedDetail) && (
         <Alert variant="error">{t('detailLoadFailed')}</Alert>
       )}
       {error && (
@@ -425,7 +424,7 @@ export function TenantDirectory() {
 
           <div className="flex flex-wrap items-center gap-2">
             {/* Subscription Plan Filter */}
-            <div className="flex items-center rounded-xl bg-[var(--sc-bg-secondary)] p-1 text-xs">
+            <div className="flex flex-wrap items-center rounded-xl bg-[var(--sc-bg-secondary)] p-1 text-xs">
               {(['ALL', 'UNASSIGNED', 'BASIC', 'STANDARD', 'PRO', 'ENTERPRISE'] as const).map(
                 (plan) => (
                   <button
@@ -461,11 +460,6 @@ export function TenantDirectory() {
               }
             >
               {t('serviceStatus.PENDING_ACTIVATION')}
-              {pendingActivationCount > 0 && (
-                <span className="ml-1.5 inline-flex min-w-5 items-center justify-center rounded-full bg-[var(--sc-warning-bg)] px-1.5 py-0.5 text-[11px] font-semibold tabular-nums text-[var(--sc-warning-dark)]">
-                  {pendingActivationCount}
-                </span>
-              )}
             </Button>
 
             {/* Status Filter */}
@@ -479,7 +473,8 @@ export function TenantDirectory() {
                     : 'text-[var(--sc-text-secondary)] hover:text-[var(--sc-text-primary)]'
                 }`}
               >
-                {t('filter_all')} ({totalCount})
+                {t('filter_all')}
+                {overview && ` (${overview.tenants.total})`}
               </button>
               <button
                 type="button"
@@ -490,7 +485,8 @@ export function TenantDirectory() {
                     : 'text-[var(--sc-text-secondary)] hover:text-[var(--sc-text-primary)]'
                 }`}
               >
-                {t('status_active')} ({activeCount})
+                {t('status_active')}
+                {overview && ` (${overview.tenants.active})`}
               </button>
               <button
                 type="button"
@@ -501,7 +497,8 @@ export function TenantDirectory() {
                     : 'text-[var(--sc-text-secondary)] hover:text-[var(--sc-text-primary)]'
                 }`}
               >
-                {t('status_suspended')} ({suspendedCount})
+                {t('status_suspended')}
+                {overview && ` (${overview.tenants.suspended})`}
               </button>
             </div>
           </div>
@@ -509,8 +506,8 @@ export function TenantDirectory() {
       </Card>
 
       {/* Tenant Data Table Card */}
-      <Card className="overflow-hidden">
-        {displayedTenants.length === 0 && !isLoading ? (
+      <Card padding="none" className="overflow-hidden">
+        {!error && tenants.length === 0 && !isLoading ? (
           <div className="p-12 text-center">
             <p className="text-sm font-medium text-[var(--sc-text-primary)]">
               Không tìm thấy doanh nghiệp phù hợp
@@ -522,9 +519,9 @@ export function TenantDirectory() {
               variant="outline"
               size="sm"
               onClick={() => {
-                handleClearSearch();
+                setSearchInput('');
                 setSelectedPlan('ALL');
-                handleStatusFilter('');
+                setQuery((current) => ({ ...current, search: '', status: '', serviceStatus: '' }));
               }}
               className="mt-4"
             >
@@ -535,10 +532,45 @@ export function TenantDirectory() {
           <DataTable
             ariaLabel={t('page_title')}
             columns={columns}
-            data={displayedTenants}
+            data={tenants}
+            dense
+            getRowKey={(tenant) => tenant.id}
             isLoading={isLoading}
           />
         )}
+        <nav
+          aria-label={t('directoryPagination')}
+          className="flex flex-wrap items-center justify-between gap-2 border-t border-[var(--sc-border-default)] px-4 py-3"
+        >
+          <span className="text-xs font-medium text-[var(--sc-text-secondary)]">
+            {t('newestFirst')}
+          </span>
+          <div className="flex items-center gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-label={common('previous_page')}
+              disabled={isLoading || currentPage === 1}
+              onClick={goToPreviousPage}
+            >
+              <ChevronLeft size={16} aria-hidden="true" />
+            </Button>
+            <span aria-current="page" className="px-1 text-sm tabular-nums" aria-live="polite">
+              {t('directoryPage', { page: currentPage })}
+            </span>
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              aria-label={common('next_page')}
+              disabled={isLoading || !hasNextPage}
+              onClick={goToNextPage}
+            >
+              <ChevronRight size={16} aria-hidden="true" />
+            </Button>
+          </div>
+        </nav>
       </Card>
 
       {/* Tenant Detail Modal */}

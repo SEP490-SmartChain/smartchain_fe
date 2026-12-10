@@ -120,7 +120,7 @@ export function SellerCashWithdrawals() {
   };
 
   return (
-    <Card className="space-y-4" aria-busy={loading}>
+    <Card id="seller-payout-accounts" className="space-y-4 scroll-mt-24" aria-busy={loading}>
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div>
           <h2 className="m-0 text-lg font-semibold">{t('title')}</h2>

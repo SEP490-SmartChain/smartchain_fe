@@ -37,6 +37,9 @@ const batchSchema = z.object({
   processedRows: z.number().int().nonnegative(),
   matchedRows: z.number().int().nonnegative(),
   exceptionRows: z.number().int().nonnegative(),
+  collectedCodVnd: money.optional(),
+  feeVnd: money.optional(),
+  remittedVnd: money.optional(),
   createdAt: z.string().datetime(),
   completedAt: z.string().datetime().nullable(),
 });

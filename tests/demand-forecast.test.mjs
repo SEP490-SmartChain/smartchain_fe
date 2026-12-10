@@ -162,6 +162,24 @@ test('peak weekdays are found only when they clearly stand out', () => {
   assert.equal(summary.percentChange(5, null), null);
 });
 
+test('stock coverage counts the days available stock lasts and the units still needed', () => {
+  const forecast = points(0, 30, () => 4);
+
+  assert.deepEqual(summary.stockCoverage(forecast, 50), {
+    coveredDays: 12,
+    runsOutOn: day(12),
+    shortfall: 70,
+    surplus: 0,
+  });
+  assert.deepEqual(summary.stockCoverage(forecast, 130), {
+    coveredDays: 30,
+    runsOutOn: null,
+    shortfall: 0,
+    surplus: 10,
+  });
+  assert.equal(summary.stockCoverage(forecast, 0).runsOutOn, day(0));
+});
+
 test('run payload with a grounded market insight is accepted and insecure sources are rejected', async () => {
   const market = {
     mode: 'WEB_SEARCH',
