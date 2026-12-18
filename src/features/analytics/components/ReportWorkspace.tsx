@@ -606,7 +606,17 @@ function ReportPanel({ view, options }: { view: ReportKind; options: ReportOptio
         </div>
       )}
 
-      {!loading && !error && data && <ReportVisuals report={data} />}
+      {!loading &&
+        !error &&
+        data &&
+        (data.sandboxPreview ? (
+          <>
+            <Alert variant="warning">{t('carrierSandboxPreview')}</Alert>
+            <ReportVisuals report={{ ...data, sections: [data.sandboxPreview] }} />
+          </>
+        ) : (
+          <ReportVisuals report={data} />
+        ))}
 
       {!loading && !error && data && view === 'health' && (
         <>

@@ -14,7 +14,7 @@ export const reportKindSchema = z.enum([
 ]);
 export type ReportKind = z.infer<typeof reportKindSchema>;
 export const decimal = z.string().regex(/^-?\d+(\.\d+)?$/);
-export const reportSchema = z.object({
+const baseReportSchema = z.object({
   schemaVersion: z.literal(1),
   kind: reportKindSchema,
   generatedAt: z.string().datetime(),
@@ -55,6 +55,23 @@ export const reportSchema = z.object({
     }),
   ),
 });
+export const reportSchema = baseReportSchema
+  .extend({
+    sandboxPreview: baseReportSchema.shape.sections.element
+      .extend({ id: z.literal('carriers') })
+      .optional(),
+  })
+  .refine(
+    ({ kind, sections, sandboxPreview }) =>
+      !sandboxPreview ||
+      (kind === 'carriers' &&
+        sections.length === 1 &&
+        sections[0]?.id === 'carriers' &&
+        sections[0].metrics.find(({ key }) => key === 'parcels')?.value === '0' &&
+        sandboxPreview.metrics.some(
+          ({ key, value }) => key === 'parcels' && value !== null && /^[1-9]\d*$/.test(value),
+        )),
+  );
 export type ReportView = z.infer<typeof reportSchema>;
 const reportBusinessDate = calendarDateSchema.refine(
   (date) => date >= '2000-01-01' && date <= '2100-12-31',

@@ -81,6 +81,41 @@ test('report API uses GET, keeps warehouse as a filter and forwards cancellation
   assert.equal(captured.init.signal, abort.signal);
   assert.equal(captured.init.method, 'GET');
 });
+test('carrier preview stays separate from live KPIs and cannot replace a nonempty production report', async () => {
+  const section = (value) => ({
+    id: 'carriers',
+    status: 'AVAILABLE',
+    metrics: [
+      { key: 'parcels', value, unit: 'count', basis: 'active_confirmed_outbound_booking_cohort' },
+    ],
+    groups: value === '0' ? [] : [{ key: id + ':DELIVERED', value }],
+  });
+  const response = {
+    schemaVersion: 1,
+    kind: 'carriers',
+    generatedAt: '2026-10-22T00:00:00Z',
+    from: filters.from,
+    to: filters.to,
+    timezone: 'Asia/Ho_Chi_Minh',
+    sections: [section('0')],
+    sandboxPreview: section('21'),
+  };
+  globalThis.fetch = async () => ok(response);
+  const report = await api.read('carriers', filters);
+  assert.equal(presentation.headlineMetrics(report)[0].value, '0');
+  assert.equal(report.sandboxPreview?.metrics[0].value, '21');
+  assert.equal(presentation.carrierBreakdown(report.sandboxPreview.groups).carriers[0].total, 21n);
+  assert.equal(schemas.reportSchema.safeParse({ ...response, kind: 'finance' }).success, false);
+  assert.equal(
+    schemas.reportSchema.safeParse({ ...response, sections: [section('1')] }).success,
+    false,
+  );
+  assert.equal(
+    schemas.reportSchema.safeParse({ ...response, sandboxPreview: undefined }).success,
+    true,
+  );
+});
+
 test('VND and missing measurements remain exact strings and null', () => {
   const value = schemas.reportSchema.parse({
     schemaVersion: 1,
