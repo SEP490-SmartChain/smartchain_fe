@@ -5708,6 +5708,7 @@
     }
   },
   "Reports": {
+    "carrierSandboxPreview": "Không có kiện giao thực tế phù hợp với bộ lọc. Các số liệu và biểu đồ dưới đây chỉ gồm vận đơn thử nghiệm (Sandbox).",
     "eyebrow": "ORCA · Trung tâm báo cáo",
     "title": "Nắm rõ nhịp vận hành",
     "subtitle": "Theo dõi kết quả đã ghi nhận, truy ngược bằng chứng và tập trung vào những việc cần chú ý.",

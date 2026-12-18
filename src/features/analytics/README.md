@@ -23,6 +23,10 @@ their original meanings. Charts also provide an accessible daily data table.
 The tenant-administration /platform/dashboard/overview API is not a report API
 and is unchanged. This UI change has no backend mutation or migration.
 
+When UC-150 returns an empty production cohort with a separate `sandboxPreview`,
+the dashboard labels the preview and uses it for both headlines and charts.
+Production metrics and sandbox metrics are never combined.
+
 Carrier charts aggregate only the returned carrier/status groups. Neutral
 numbered carrier labels do not guess a provider name; full identifiers remain
 in expandable reference details. The ring total describes displayed records,
