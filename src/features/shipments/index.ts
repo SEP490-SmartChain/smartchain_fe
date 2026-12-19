@@ -8,6 +8,7 @@ import { shipmentApi } from './api/shipmentApi';
 
 export {};
 export { ShipmentManager } from './components/ShipmentManager';
+export { getCarrierDisplayInfo } from './lib/carrierTracking';
 export { CarrierBreakerPanel } from './components/CarrierBreakerPanel';
 export {
   SlaExceptionsPanel,

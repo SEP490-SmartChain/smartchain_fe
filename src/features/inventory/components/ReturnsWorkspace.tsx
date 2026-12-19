@@ -16,6 +16,7 @@ import { useLocale, useTranslations } from 'next-intl';
 
 import { Alert, Badge, Button, Input, PageHeader, Select } from '@/components/Common';
 import { SellerWithdrawalForm, orderScope } from '@/features/orders';
+import { getCarrierDisplayInfo } from '@/features/shipments';
 import { useAccess } from '@/hooks/useAccess';
 import { createUuid } from '@/lib/uuid';
 import { useAuthStore } from '@/stores/authStore';
@@ -384,6 +385,22 @@ function ReturnQueue({
         const hasContextInfo =
           showReason || Boolean(r.reverseTrackingNumber) || showDueInfo || showNotice;
         const sellerHintKey = !isOps ? getSellerHintKey(r.status) : null;
+        const { trackingUrl } = getCarrierDisplayInfo(
+          r.reverseCarrierCode,
+          r.reverseTrackingNumber,
+        );
+        const trackingCode = trackingUrl ? (
+          <a
+            href={trackingUrl}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="break-all font-mono text-xs text-[var(--sc-primary)] underline underline-offset-2"
+          >
+            {r.reverseTrackingNumber}
+          </a>
+        ) : (
+          <span className="break-all font-mono text-xs">{r.reverseTrackingNumber}</span>
+        );
 
         return (
           <section key={r.id} className="sc-surface overflow-hidden">
@@ -420,7 +437,10 @@ function ReturnQueue({
             </header>
 
             <div className="space-y-4 p-5">
-              <ReturnProgressStepper status={r.status} />
+              <ReturnProgressStepper
+                status={r.status}
+                trackingCode={r.reverseTrackingNumber ? trackingCode : null}
+              />
 
               {r.inspectionOverdue && <Alert variant="warning" title={t('overdue')} />}
 
@@ -450,9 +470,7 @@ function ReturnQueue({
                         {t('reverseTracking')}
                       </dt>
                       <dd className="m-0 mt-1 flex flex-wrap items-center gap-2">
-                        <span className="font-mono text-xs text-[var(--sc-text-primary)]">
-                          {r.reverseTrackingNumber}
-                        </span>
+                        {trackingCode}
                         <Badge
                           size="sm"
                           status={

@@ -1,3 +1,5 @@
+import type { ReactNode } from 'react';
+
 import { Check, XCircle } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 
@@ -7,7 +9,13 @@ export { getReturnProgressStep } from '../lib/returnDisplay';
 
 const STEP_KEYS = ['stepRequested', 'stepTransit', 'stepInspection', 'stepDone'] as const;
 
-export function ReturnProgressStepper({ status }: { status: string }) {
+export function ReturnProgressStepper({
+  status,
+  trackingCode,
+}: {
+  status: string;
+  trackingCode?: ReactNode;
+}) {
   const t = useTranslations('Returns');
   const { stage, completedAll, cancelled } = getReturnProgressStep(status);
 
@@ -44,7 +52,7 @@ export function ReturnProgressStepper({ status }: { status: string }) {
               {isDone ? <Check size={13} strokeWidth={2.5} /> : index + 1}
             </span>
             <span
-              className={`truncate text-xs ${
+              className={`min-w-0 text-xs ${
                 isCurrent
                   ? 'font-semibold text-[var(--sc-text-primary)]'
                   : isDone
@@ -53,6 +61,9 @@ export function ReturnProgressStepper({ status }: { status: string }) {
               }`}
             >
               {t(key)}
+              {key === 'stepTransit' && trackingCode && (
+                <span className="mt-1 block">{trackingCode}</span>
+              )}
             </span>
             {hasNext && (
               <span

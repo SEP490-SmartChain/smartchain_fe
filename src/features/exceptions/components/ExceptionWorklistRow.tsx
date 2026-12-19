@@ -279,9 +279,6 @@ export function ExceptionWorklistRow({
             {formatProblemTitle()}
           </button>
           <span className={styles.rowBadges}>
-            {isOverdueActiveItem(item) ? (
-              <Badge status="error" label={t('row.badges.overdue')} />
-            ) : null}
             {!isOverdueActiveItem(item) && item.status !== 'RESOLVED' && item.priorityTier === 2 ? (
               <Badge status="warning" label={t('row.badges.priorityHigh')} />
             ) : null}
@@ -306,12 +303,8 @@ export function ExceptionWorklistRow({
           {item.parcelNo !== null ? (
             <span>{t('row.context.parcel', { no: item.parcelNo })}</span>
           ) : null}
-          {warehouseDisplay ? (
-            <span>{t('row.context.warehouse', { name: warehouseDisplay })}</span>
-          ) : null}
-          {item.sellerName ? (
-            <span>{t('row.context.seller', { name: item.sellerName })}</span>
-          ) : null}
+          {warehouseDisplay ? <span title={t('filters.warehouse')}>{warehouseDisplay}</span> : null}
+          {item.sellerName ? <span>{item.sellerName}</span> : null}
           {item.trackingNumber && item.reasonCode === 'SLA.TRACKING_STALLED' ? (
             <span>{t('row.context.tracking', { code: item.trackingNumber })}</span>
           ) : null}

@@ -7839,7 +7839,7 @@
     "collection": {
       "partial": "Dữ liệu đang được đồng bộ một phần ({count} hàng đợi đã quét). Một số cảnh báo mới có thể chưa hiển thị ngay.",
       "unavailable": "Chưa đồng bộ được danh sách cảnh báo từ bộ thu thập tự động. Dữ liệu hiện có vẫn giữ nguyên để bạn kiểm tra.",
-      "notReady": "Bộ thu thập cảnh báo đang khởi tạo. Danh sách sẽ cập nhật ngay khi sẵn sàng.",
+      "notReady": "Cảnh báo giao hàng đang được cập nhật.",
       "lastChecked": "Kiểm tra lúc {time}",
       "lastSuccess": "Đồng bộ gần nhất {time}"
     },

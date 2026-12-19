@@ -230,19 +230,12 @@ export function WebhookFormModal({
                             className="shrink-0"
                             tabIndex={-1}
                           />
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center justify-between gap-2">
-                              <span
-                                className="text-xs font-semibold leading-tight text-[var(--sc-text-primary)]"
-                                title={t(topic.descKey as any)}
-                              >
-                                {t(topic.nameKey as any)}
-                              </span>
-                              <span className="shrink-0 rounded bg-[var(--sc-bg-secondary)] px-1.5 py-0.5 font-mono text-[10px] text-[var(--sc-text-tertiary)]">
-                                {topic.id}
-                              </span>
-                            </div>
-                          </div>
+                          <span
+                            className="min-w-0 text-xs font-semibold leading-tight text-[var(--sc-text-primary)]"
+                            title={t(topic.descKey as any)}
+                          >
+                            {t(topic.nameKey as any)}
+                          </span>
                         </div>
                       );
                     })}

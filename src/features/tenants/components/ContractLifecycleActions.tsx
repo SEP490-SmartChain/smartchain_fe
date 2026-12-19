@@ -247,7 +247,7 @@ export function ContractLifecycleActions({
               ) : null}
             </div>
 
-            <div className="space-y-3 pt-1">
+            <div className="flex flex-col gap-4 pt-1">
               <p className="m-0 text-xs text-[var(--sc-text-secondary)]">{t('changeShortHint')}</p>
               <div className="flex justify-end">
                 <Button
@@ -323,7 +323,7 @@ export function ContractLifecycleActions({
             </div>
           </div>
 
-          <div className="space-y-3 pt-1">
+          <div className="flex flex-col gap-4 pt-1">
             <p className="m-0 text-xs text-[var(--sc-text-secondary)]">{t('closeShortHint')}</p>
             <div className="flex justify-end">
               <Button type="submit" variant="danger" isLoading={busy}>

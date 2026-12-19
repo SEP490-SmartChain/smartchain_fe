@@ -1,7 +1,7 @@
 {
   "schemaVersion": 1,
-  "sourceSha": "dd2ef9ff6d874dfc983606410660cf269a7cccecd08b4b2158ff3fdc2fbcc7ed",
-  "wireSha": "92f811460f19b15880c340455a5db28d3b6fe03696403cb90323bb781a7f3eca",
+  "sourceSha": "c9f453d62b9fa54ddf4f37484bf0afb2116f48dcbe34e5b6b1dcfcd126b7f429",
+  "wireSha": "395ecb5f5a2b2882708165503eea4dc1a99800176a371e21f6553832d6a503d8",
   "requests": {
     "countPlan": {
       "operationId": "00000000-0000-4000-8000-000000000101",
@@ -326,6 +326,7 @@
           "inspectionOverdue": false,
           "reverseBookingState": "UNKNOWN",
           "reverseTrackingNumber": "RETURN-TRACK-P3-001",
+          "reverseCarrierCode": "GHN",
           "reverseShipmentStatus": "INTENT",
           "warehouseNoticeStatus": "SENT",
           "lines": [

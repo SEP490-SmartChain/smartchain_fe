@@ -37,6 +37,7 @@ const header = z
     inspectionOverdue: z.boolean(),
     reverseBookingState: z.string().nullable(),
     reverseTrackingNumber: z.string().nullable(),
+    reverseCarrierCode: z.string().nullish(),
     reverseShipmentStatus: z.string().nullable(),
     warehouseNoticeStatus: z.string().nullable(),
     lines: z.array(line),
