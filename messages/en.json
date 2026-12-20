@@ -4097,8 +4097,12 @@
     },
     "shipmentId": "Shipment ID",
     "packageId": "Package ID",
+    "viewLabel": "View PDF label",
     "download": "Download PDF label",
     "downloading": "Downloading…",
+    "labelPreviewError": "Unable to open the PDF label. Please try again later.",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
     "loading": "Loading…",
     "states": {
       "INTENT": "Waiting to book",
@@ -7839,7 +7843,7 @@
     "collection": {
       "partial": "Data is partially synced ({count} queues scanned). Some recent alerts may not appear yet.",
       "unavailable": "Could not sync alerts from the automated collector. Existing items remain available for review.",
-      "notReady": "The alert collector is initializing. The queue will update once ready.",
+      "notReady": "Shipping alerts are updating.",
       "lastChecked": "Checked at {time}",
       "lastSuccess": "Last synced {time}"
     },

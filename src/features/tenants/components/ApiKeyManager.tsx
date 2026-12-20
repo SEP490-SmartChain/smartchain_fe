@@ -156,7 +156,7 @@ export function ApiKeyManager() {
               {t('description')}
             </p>
           </div>
-          <div className="flex shrink-0 items-center gap-2">
+          <div className="flex shrink-0 flex-wrap items-center gap-3">
             <Button
               type="button"
               variant="outline"
@@ -274,7 +274,7 @@ export function ApiKeyManager() {
             isLoading={isLoading}
             getRowKey={(row) => row.id}
             emptyMessage={
-              <div className="space-y-3 py-6 text-center">
+              <div className="flex flex-col items-center gap-4 py-6 text-center">
                 <p className="m-0 text-sm text-[var(--sc-text-secondary)]">{t('empty')}</p>
                 <Button type="button" size="sm" onClick={() => setIsCreateOpen(true)}>
                   {t('create')}

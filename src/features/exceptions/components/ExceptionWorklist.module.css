@@ -45,38 +45,6 @@
   outline-offset: 2px;
 }
 
-.statsGrid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 0.875rem;
-}
-
-.statCard {
-  display: flex;
-  flex-direction: column;
-  gap: 0.35rem;
-  padding: 0.95rem 1.05rem;
-  border: 1px solid var(--sc-border-default);
-  border-radius: var(--sc-radius-lg);
-  background: var(--sc-bg-surface);
-  box-shadow: var(--sc-shadow-section);
-}
-
-.statLabel {
-  font-size: 0.8125rem;
-  font-weight: var(--sc-font-weight-medium);
-  color: var(--sc-text-secondary);
-}
-
-.statValue {
-  font-size: 1.625rem;
-  font-weight: var(--sc-font-weight-bold);
-  line-height: 1.15;
-  letter-spacing: -0.02em;
-  color: var(--sc-text-primary);
-  font-variant-numeric: tabular-nums;
-}
-
 .toolbarCard {
   display: flex;
   flex-direction: column;
@@ -468,12 +436,6 @@
   flex-wrap: wrap;
   align-items: center;
   gap: 0.625rem;
-}
-
-@media (max-width: 640px) {
-  .statsGrid {
-    grid-template-columns: 1fr;
-  }
 }
 
 @media (max-width: 720px) {

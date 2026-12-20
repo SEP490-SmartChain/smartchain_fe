@@ -37,6 +37,8 @@ const header = z
     inspectionOverdue: z.boolean(),
     reverseBookingState: z.string().nullable(),
     reverseTrackingNumber: z.string().nullable(),
+    reverseCarrierCode: z.string().nullish(),
+    reverseLabelShipmentId: z.uuid().nullish(),
     reverseShipmentStatus: z.string().nullable(),
     warehouseNoticeStatus: z.string().nullable(),
     lines: z.array(line),
@@ -63,6 +65,12 @@ export type ReturnRecord = z.infer<typeof header>;
 export type ReturnLine = z.infer<typeof line>;
 export type ReturnEligibleSource = z.infer<typeof eligible>;
 export const returnWorkflowApi = {
+  label(warehouseId: string, returnId: string, shipmentId: string, signal: AbortSignal) {
+    return apiClient.downloadPdf(
+      `${base(warehouseId)}/${z.uuid().parse(returnId)}/labels/${z.uuid().parse(shipmentId)}`,
+      { signal, silent: true },
+    );
+  },
   async list(wh: string, cursor?: string, signal?: AbortSignal) {
     const { data } = await apiClient.get<ApiResponse<unknown>>(base(wh), {
       params: cursor ? { cursor } : undefined,

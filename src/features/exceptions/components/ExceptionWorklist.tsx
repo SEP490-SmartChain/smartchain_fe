@@ -80,9 +80,9 @@ export function ExceptionWorklist() {
     readonly key: WorklistOwnershipFilter;
     readonly countText: string;
   }[] = [
-    { key: 'ALL', countText: counts ? String(counts.all) : '—' },
-    { key: 'MINE', countText: counts ? String(counts.mine) : '—' },
-    { key: 'UNASSIGNED', countText: counts ? String(counts.unassigned) : '—' },
+    { key: 'ALL', countText: String(counts?.all ?? '—') },
+    { key: 'MINE', countText: String(counts?.mine ?? '—') },
+    { key: 'UNASSIGNED', countText: String(counts?.unassigned ?? '—') },
   ];
 
   const isHighlightMissing = Boolean(
@@ -93,22 +93,17 @@ export function ExceptionWorklist() {
     !items.some((entry) => matchesWorklistHighlight(entry, filters.highlight)),
   );
 
-  const warehouseOptions = [
-    { value: '', label: t('filters.allWarehouses') },
-    ...warehouses.map((warehouse) => ({
-      value: warehouse.id,
-      label: warehouse.code ? `${warehouse.name} (${warehouse.code})` : warehouse.name,
-    })),
-  ];
+  const warehouseOptions = warehouses.map((warehouse) => ({
+    value: warehouse.id,
+    label: warehouse.code ? `${warehouse.name} (${warehouse.code})` : warehouse.name,
+  }));
 
   const sourceOptions = [
-    { value: '', label: t('filters.allSources') },
     { value: 'OPERATIONS', label: t('filters.sources.OPERATIONS') },
     { value: 'SLA', label: t('filters.sources.SLA') },
   ];
 
   const typeOptions = [
-    { value: '', label: t('filters.allTypes') },
     { value: 'ORDER', label: t('filters.types.ORDER') },
     { value: 'DISPATCH', label: t('filters.types.DISPATCH') },
     { value: 'PICK_WAVE', label: t('filters.types.PICK_WAVE') },
@@ -117,7 +112,6 @@ export function ExceptionWorklist() {
   ];
 
   const reasonOptions = [
-    { value: '', label: t('filters.allReasons') },
     { value: 'SLA.HANDOVER_OVERDUE', label: t('filters.reasons.SLA.HANDOVER_OVERDUE') },
     { value: 'SLA.TRACKING_STALLED', label: t('filters.reasons.SLA.TRACKING_STALLED') },
     {
@@ -147,7 +141,6 @@ export function ExceptionWorklist() {
     <div ref={worklistRegionRef} tabIndex={-1} className={styles.root}>
       <PageHeader
         title={t('title')}
-        description={t('subtitle')}
         actions={
           <div className={styles.headerActions}>
             {backToOutboundPath ? (
@@ -177,26 +170,16 @@ export function ExceptionWorklist() {
         }
       />
 
-      <section className={styles.statsGrid} aria-label={t('title')}>
-        <div className={styles.statCard}>
-          <span className={styles.statLabel}>{t('stats.open')}</span>
-          <strong className={styles.statValue}>{counts?.all ?? '—'}</strong>
-        </div>
-        <div className={styles.statCard}>
-          <span className={styles.statLabel}>{t('stats.mine')}</span>
-          <strong className={styles.statValue}>{counts?.mine ?? '—'}</strong>
-        </div>
-        <div className={styles.statCard}>
-          <span className={styles.statLabel}>{t('stats.unassigned')}</span>
-          <strong className={styles.statValue}>{counts?.unassigned ?? '—'}</strong>
-        </div>
-      </section>
       {counts === null && loadError ? (
         <p className={styles.footerNote}>{t('states.countsUnknownHint')}</p>
       ) : null}
 
       {collectionNotice ? (
-        <Alert variant={collectionNotice === 'unavailable' ? 'warning' : 'info'} notify={false}>
+        <Alert
+          compact
+          variant={collectionNotice === 'unavailable' ? 'warning' : 'info'}
+          notify={false}
+        >
           <div>
             {collectionNotice === 'partial'
               ? t('collection.partial', { count: collection?.queuesScanned ?? 0 })
@@ -271,12 +254,16 @@ export function ExceptionWorklist() {
           <Select
             label={t('filters.warehouse')}
             value={filters.warehouseId ?? ''}
+            placeholder={t('filters.allWarehouses')}
+            isPlaceholderDisabled={false}
             options={warehouseOptions}
             onChange={(event) => updateFilters({ warehouseId: event.target.value || null })}
           />
           <Select
             label={t('filters.source')}
             value={filters.source ?? ''}
+            placeholder={t('filters.allSources')}
+            isPlaceholderDisabled={false}
             options={sourceOptions}
             onChange={(event) => {
               const nextSource = (event.target.value || null) as WorklistSource | null;
@@ -293,6 +280,8 @@ export function ExceptionWorklist() {
             <Select
               label={t('filters.type')}
               value={filters.type ?? ''}
+              placeholder={t('filters.allTypes')}
+              isPlaceholderDisabled={false}
               options={typeOptions}
               onChange={(event) => {
                 const nextType = (event.target.value || null) as WorklistType | null;
@@ -307,6 +296,8 @@ export function ExceptionWorklist() {
             <Select
               label={t('filters.reason')}
               value={filters.reason ?? ''}
+              placeholder={t('filters.allReasons')}
+              isPlaceholderDisabled={false}
               options={reasonOptions}
               onChange={(event) => {
                 const nextReason = (event.target.value || null) as WorklistSlaReason | null;

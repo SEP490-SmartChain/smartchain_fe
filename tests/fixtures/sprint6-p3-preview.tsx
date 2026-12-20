@@ -56,7 +56,9 @@ const record = (n: number): ReturnRecord => ({
   inspectionDueAt: '2026-10-30T07:30:00.000Z',
   inspectionOverdue: false,
   reverseBookingState: 'CONFIRMED',
-  reverseTrackingNumber: 'GHN-synthetic-reverse',
+  reverseTrackingNumber: 'GHTK-synthetic-return',
+  reverseCarrierCode: 'GHTK',
+  reverseLabelShipmentId: role === 'SELLER_OWNER' ? id(n + 2000) : null,
   reverseShipmentStatus: 'DELIVERED',
   warehouseNoticeStatus: 'DELIVERED',
   lines: [line(n + 1)],
@@ -122,16 +124,22 @@ const ok = (data: unknown, pagination?: unknown) =>
       ...(pagination ? { pagination } : {}),
     },
   });
+const previewFetch = window.fetch.bind(window);
 window.fetch = async (input, init = {}) => {
   const url = new URL(
     typeof input === 'string' ? input : input instanceof URL ? input.href : input.url,
     location.origin,
   );
+  if (url.protocol === 'blob:') return previewFetch(input, init);
+  if (url.pathname.includes('/labels/'))
+    return previewFetch(new URL('./return-label-preview.pdf', import.meta.url), init);
   if (url.hostname === 'private.example.test') return new Response('', { status: 200 });
   if (url.pathname.endsWith('/commercial/quotas'))
     return ok({
       selectedWarehouses: [{ id: id(1), code: 'HN-01', name: 'Kho Hà Nội', isActive: true }],
     });
+  if (url.pathname.endsWith('/returns/warehouses'))
+    return ok({ items: [{ id: id(1), code: 'HN-01', name: 'Kho Hà Nội' }] });
   if (url.pathname.endsWith('/warehouses'))
     return ok([{ id: id(1), code: 'HN-01', name: 'Kho Hà Nội' }], {
       limit: 50,
