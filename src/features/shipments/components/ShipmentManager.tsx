@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 
 import {
   AlertTriangle,
@@ -26,6 +26,7 @@ import Modal from '@/components/Common/Modal/Modal';
 import { useAccess } from '@/hooks/useAccess';
 import { useAuthStore } from '@/stores/authStore';
 
+import LabelPreview from './LabelPreview';
 import { ShipmentJourneyStepper } from './ShipmentJourneyStepper';
 import { ShipmentTimeline } from './ShipmentTimeline';
 import { shipmentApi } from '../api/shipmentApi';
@@ -824,24 +825,37 @@ function ShipmentDetail({
     }
   }
 
-  async function download() {
+  const [preview, setPreview] = useState(false);
+  const [downloading, setDownloading] = useState(false);
+  async function downloadLabel() {
     const authRevision = useAuthStore.getState().revision;
-    setBusy(true);
+    setDownloading(true);
     setError(false);
     try {
       const pdf = await shipmentApi.label(id);
       if (authRevision !== useAuthStore.getState().revision) return;
+      const link = document.createElement('a');
       const url = URL.createObjectURL(pdf);
-      const anchor = document.createElement('a');
-      anchor.href = url;
-      anchor.download = `shipment-${id}.pdf`;
-      anchor.click();
+      link.href = url;
+      link.download = `shipment-${id}.pdf`;
+      link.click();
       setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch {
       setError(true);
     } finally {
-      setBusy(false);
+      setDownloading(false);
     }
+  }
+  const loadLabel = useCallback((signal: AbortSignal) => shipmentApi.label(id, signal), [id]);
+  if (preview && row?.id === id && can('shipments.label.download')) {
+    return (
+      <LabelPreview
+        key={id}
+        trackingNumber={row.trackingNumber}
+        load={loadLabel}
+        onClose={() => setPreview(false)}
+      />
+    );
   }
 
   const weightLabel = row ? formatWeightG(row.chargeableWeightG, locale) : null;
@@ -1020,17 +1034,25 @@ function ShipmentDetail({
               </div>
             </dl>
 
-            {/* Actions: Download Label, Cancel */}
             <div className="flex flex-wrap items-center justify-between gap-3 border-t border-[var(--sc-border-default)] pt-4">
               <div className="flex flex-wrap items-center gap-2">
                 {can('shipments.label.download') && (
-                  <Button
-                    variant="primary"
-                    disabled={busy || !row.labelAvailable}
-                    onClick={() => void download()}
-                  >
-                    {busy ? t('downloading') : t('download')}
-                  </Button>
+                  <>
+                    <Button
+                      variant="primary"
+                      disabled={busy || downloading || !row.labelAvailable}
+                      onClick={() => setPreview(true)}
+                    >
+                      {t('viewLabel')}
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      disabled={busy || downloading || !row.labelAvailable}
+                      onClick={() => void downloadLabel()}
+                    >
+                      {downloading ? t('downloading') : t('download')}
+                    </Button>
+                  </>
                 )}
                 {can('shipments.cancel') &&
                   (row.bookingState === 'CONFIRMED' || row.bookingState === 'CANCEL_UNKNOWN') &&

@@ -16,7 +16,7 @@ import { useLocale, useTranslations } from 'next-intl';
 
 import { Alert, Badge, Button, Input, PageHeader, Select } from '@/components/Common';
 import { SellerWithdrawalForm, orderScope } from '@/features/orders';
-import { getCarrierDisplayInfo } from '@/features/shipments';
+import { getCarrierDisplayInfo, LabelPreview } from '@/features/shipments';
 import { useAccess } from '@/hooks/useAccess';
 import { createUuid } from '@/lib/uuid';
 import { useAuthStore } from '@/stores/authStore';
@@ -236,6 +236,11 @@ function ReturnQueue({
     { can } = useAccess();
   const isOps = can('returns.operations.view');
   const canCancel = can('returns.request') && !isOps;
+  const shipments = useTranslations('Shipments');
+  const [label, setLabel] = useState<{
+    shipmentId: string;
+    load: (signal: AbortSignal) => Promise<Blob>;
+  } | null>(null);
   const [cancelId, setCancelId] = useState<string | null>(null),
     [cancelError, setCancelError] = useState(false),
     [cancelling, setCancelling] = useState(false);
@@ -385,6 +390,7 @@ function ReturnQueue({
         const hasContextInfo =
           showReason || Boolean(r.reverseTrackingNumber) || showDueInfo || showNotice;
         const sellerHintKey = !isOps ? getSellerHintKey(r.status) : null;
+        const shipmentId = can('returns.view') && r.reverseLabelShipmentId;
         const { trackingUrl } = getCarrierDisplayInfo(
           r.reverseCarrierCode,
           r.reverseTrackingNumber,
@@ -404,6 +410,14 @@ function ReturnQueue({
 
         return (
           <section key={r.id} className="sc-surface overflow-hidden">
+            {shipmentId && label?.shipmentId === shipmentId && (
+              <LabelPreview
+                key={shipmentId}
+                trackingNumber={r.reverseTrackingNumber}
+                load={label.load}
+                onClose={() => setLabel(null)}
+              />
+            )}
             <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-2 border-b border-[var(--sc-border-default)] bg-[var(--sc-bg-secondary)]/40 px-5 py-3.5">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded border border-[var(--sc-border-default)] bg-[var(--sc-bg-secondary)] px-2 py-0.5 font-mono text-xs text-[var(--sc-text-secondary)]">
@@ -471,6 +485,21 @@ function ReturnQueue({
                       </dt>
                       <dd className="m-0 mt-1 flex flex-wrap items-center gap-2">
                         {trackingCode}
+                        {shipmentId && (
+                          <Button
+                            size="sm"
+                            variant="outline"
+                            onClick={() =>
+                              setLabel({
+                                shipmentId,
+                                load: (signal) =>
+                                  returnWorkflowApi.label(warehouseId, r.id, shipmentId, signal),
+                              })
+                            }
+                          >
+                            {shipments('viewLabel')}
+                          </Button>
+                        )}
                         <Badge
                           size="sm"
                           status={

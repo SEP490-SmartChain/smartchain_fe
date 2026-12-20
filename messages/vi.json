@@ -4097,8 +4097,12 @@
     },
     "shipmentId": "ID vận đơn",
     "packageId": "ID kiện hàng",
+    "viewLabel": "Xem nhãn PDF",
     "download": "Tải nhãn PDF",
     "downloading": "Đang tải…",
+    "labelPreviewError": "Chưa mở được nhãn PDF. Vui lòng thử lại sau.",
+    "zoomIn": "Phóng to",
+    "zoomOut": "Thu nhỏ",
     "loading": "Đang tải…",
     "states": {
       "INTENT": "Chờ gửi hãng",

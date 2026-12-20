@@ -96,6 +96,22 @@ test('return queue validates nullable reverse status and rejects unapproved priv
     ok({ items: [{ ...header, lines: [{ ...line, phone: '0000000000' }] }], nextCursor: null });
   await assert.rejects(returns.list(wh));
 });
+test('label preview imports without browser PDF globals and fetches only the scoped PDF', async () => {
+  const { LabelPreview } = await server.ssrLoadModule('/src/features/shipments/index.ts');
+  assert.equal(typeof LabelPreview, 'function');
+  const shipmentId = '10280000-0000-4000-8000-000000000003';
+  const controller = new AbortController();
+  const pdf = readFileSync(new URL('./fixtures/return-label-preview.pdf', import.meta.url));
+  globalThis.fetch = async (input) => {
+    assert.ok(String(input).endsWith(`/warehouses/${wh}/returns/${id}/labels/${shipmentId}`));
+    return new Response(pdf, { headers: { 'Content-Type': 'application/pdf' } });
+  };
+  const label = await returns.label(wh, id, shipmentId, controller.signal);
+  assert.deepEqual(Buffer.from(await label.arrayBuffer()), pdf);
+  globalThis.fetch = async () =>
+    new Response('<html></html>', { headers: { 'Content-Type': 'text/html' } });
+  await assert.rejects(returns.label(wh, id, shipmentId, controller.signal));
+});
 test('mutations preserve the same operation reference, expected version and original line across retry', async () => {
   const sent = [];
   globalThis.fetch = async (url, init) => {

@@ -4097,8 +4097,12 @@
     },
     "shipmentId": "Shipment ID",
     "packageId": "Package ID",
+    "viewLabel": "View PDF label",
     "download": "Download PDF label",
     "downloading": "Downloading…",
+    "labelPreviewError": "Unable to open the PDF label. Please try again later.",
+    "zoomIn": "Zoom in",
+    "zoomOut": "Zoom out",
     "loading": "Loading…",
     "states": {
       "INTENT": "Waiting to book",
