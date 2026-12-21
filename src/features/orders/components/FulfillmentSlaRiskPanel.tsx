@@ -1359,21 +1359,6 @@ export function FulfillmentSlaRiskPanel({
 
           {/* Action Footer */}
           <div className={styles.modalFooter}>
-            {sourceKind === 'GEMINI' && (
-              <span
-                data-cta-source="GEMINI"
-                title={t('geminiCtaCueAria')}
-                aria-label={t('geminiCtaCueAria')}
-                className={styles.geminiBadgePill}
-              >
-                <Sparkles
-                  aria-hidden="true"
-                  size={11}
-                  className="shrink-0 text-[var(--sc-primary)]"
-                />
-                <span>{t('geminiCtaCue')}</span>
-              </span>
-            )}
             <div className={styles.modalFooterActions}>
               <Button type="button" variant="secondary" size="sm" onClick={handleCloseParcelModal}>
                 {t('modalClose')}
